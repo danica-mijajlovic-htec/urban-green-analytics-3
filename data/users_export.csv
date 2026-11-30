@@ -1,0 +1,85 @@
+email,full_name,role,assigned_farms,initial_password
+erika.beckmann@urbangreen.de,Erika Beckmann,admin,,urbangreen
+irena.schinke@urbangreen.de,Irena Schinke,admin,,urbangreen
+wilfriede.ackermann@urbangreen.de,Wilfriede Ackermann,manager,UG Farm 001;UG Farm 002;UG Farm 003;UG Farm 004;UG Farm 005;UG Farm 006;UG Farm 007;UG Farm 008;UG Farm 009;UG Farm 010;UG Farm 011;UG Farm 012;UG Farm 013;UG Farm 014;UG Farm 015;UG Farm 016,urbangreen
+jakob.trupp@urbangreen.de,Jakob Trupp,manager,UG Farm 017;UG Farm 018;UG Farm 019;UG Farm 020;UG Farm 021;UG Farm 022;UG Farm 023;UG Farm 024;UG Farm 025;UG Farm 026;UG Farm 027;UG Farm 028;UG Farm 029,urbangreen
+denise.rudolph@urbangreen.de,Denise Rudolph,manager,UG Farm 030;UG Farm 031;UG Farm 032;UG Farm 033;UG Farm 034;UG Farm 035;UG Farm 036;UG Farm 037;UG Farm 038;UG Farm 039;UG Farm 040;UG Farm 041,urbangreen
+verena.tintzmann@urbangreen.de,Verena Tintzmann,manager,UG Farm 042;UG Farm 043;UG Farm 044;UG Farm 045;UG Farm 046;UG Farm 047;UG Farm 048;UG Farm 049;UG Farm 050;UG Farm 051,urbangreen
+sabri.kramer@urbangreen.de,Sabri Kramer,manager,UG Farm 052;UG Farm 053;UG Farm 054;UG Farm 055;UG Farm 056;UG Farm 057;UG Farm 058;UG Farm 059;UG Farm 060,urbangreen
+anto.freudenberger@urbangreen.de,Anto Freudenberger,manager,UG Farm 061;UG Farm 062;UG Farm 063;UG Farm 064;UG Farm 065;UG Farm 066;UG Farm 067;UG Farm 068,urbangreen
+gregor.meyer@urbangreen.de,Gregor Meyer,manager,UG Farm 069;UG Farm 070;UG Farm 071;UG Farm 072;UG Farm 073;UG Farm 074;UG Farm 075,urbangreen
+gottlob.reuter@urbangreen.de,Gottlob Reuter,operator,UG Farm 001,urbangreen
+donald.stolze@urbangreen.de,Donald Stolze,operator,UG Farm 002,urbangreen
+enno.etzler@urbangreen.de,Enno Etzler,operator,UG Farm 003,urbangreen
+diethelm.kitzmann@urbangreen.de,Diethelm Kitzmann,operator,UG Farm 004,urbangreen
+christine.kraus@urbangreen.de,Christine Kraus,operator,UG Farm 005,urbangreen
+dino.bohnbach@urbangreen.de,Dino Bohnbach,operator,UG Farm 006,urbangreen
+erica.junken@urbangreen.de,Erica Junken,operator,UG Farm 007,urbangreen
+magnus.kuhl@urbangreen.de,Magnus Kuhl,operator,UG Farm 008,urbangreen
+ramona.staude@urbangreen.de,Ramona Staude,operator,UG Farm 009,urbangreen
+swantje.holzapfel@urbangreen.de,Swantje Holzapfel,operator,UG Farm 010,urbangreen
+eugenie.kabus@urbangreen.de,Eugenie Kabus,operator,UG Farm 011,urbangreen
+karl-ludwig.jockel@urbangreen.de,Karl-Ludwig Jockel,operator,UG Farm 012,urbangreen
+karl-otto.gerlach@urbangreen.de,Karl-Otto Gerlach,operator,UG Farm 013,urbangreen
+dirk.van-der-dussen@urbangreen.de,Dirk van der Dussen,operator,UG Farm 014,urbangreen
+francisco.hellwig@urbangreen.de,Francisco Hellwig,operator,UG Farm 015,urbangreen
+klaus-guenter.wieloch@urbangreen.de,Klaus-Günter Wieloch,operator,UG Farm 016,urbangreen
+isabella.girschner@urbangreen.de,Isabella Girschner,operator,UG Farm 017,urbangreen
+gundolf.kuhl@urbangreen.de,Gundolf Kuhl,operator,UG Farm 018,urbangreen
+andrew.huebel@urbangreen.de,Andrew Hübel,operator,UG Farm 019,urbangreen
+inken.schmiedecke@urbangreen.de,Inken Schmiedecke,operator,UG Farm 020,urbangreen
+giovanna.schaefer@urbangreen.de,Giovanna Schäfer,operator,UG Farm 021,urbangreen
+gerta.jacob@urbangreen.de,Gerta Jacob,operator,UG Farm 022,urbangreen
+wilhelmine.jacob@urbangreen.de,Wilhelmine Jacob,operator,UG Farm 023,urbangreen
+mirella.riehl@urbangreen.de,Mirella Riehl,operator,UG Farm 024,urbangreen
+louise.hertrampf@urbangreen.de,Louise Hertrampf,operator,UG Farm 025,urbangreen
+alban.wirth@urbangreen.de,Alban Wirth,operator,UG Farm 026,urbangreen
+amalia.gierschner@urbangreen.de,Amalia Gierschner,operator,UG Farm 027,urbangreen
+luzia.seip@urbangreen.de,Luzia Seip,operator,UG Farm 028,urbangreen
+renate.muelichen@urbangreen.de,Renate Mülichen,operator,UG Farm 029,urbangreen
+ernst-otto.barkholz@urbangreen.de,Ernst-Otto Barkholz,operator,UG Farm 030,urbangreen
+ditmar.roskoth@urbangreen.de,Ditmar Roskoth,operator,UG Farm 031,urbangreen
+francis.schottin@urbangreen.de,Francis Schottin,operator,UG Farm 032,urbangreen
+rabea.mude@urbangreen.de,Rabea Mude,operator,UG Farm 033,urbangreen
+hannelore.eberth@urbangreen.de,Hannelore Eberth,operator,UG Farm 034,urbangreen
+franz.wieloch@urbangreen.de,Franz Wieloch,operator,UG Farm 035,urbangreen
+hans-albert.killer@urbangreen.de,Hans-Albert Killer,operator,UG Farm 036,urbangreen
+goran.rust@urbangreen.de,Goran Rust,operator,UG Farm 037,urbangreen
+ira.ebert@urbangreen.de,Ira Ebert,operator,UG Farm 038,urbangreen
+christl.jaentsch@urbangreen.de,Christl Jäntsch,operator,UG Farm 039,urbangreen
+nikola.steckel@urbangreen.de,Nikola Steckel,operator,UG Farm 040,urbangreen
+siglinde.ruppersberger@urbangreen.de,Siglinde Ruppersberger,operator,UG Farm 041,urbangreen
+milka.flantz@urbangreen.de,Milka Flantz,operator,UG Farm 042,urbangreen
+klaus-ulrich.klemm@urbangreen.de,Klaus-Ulrich Klemm,operator,UG Farm 043,urbangreen
+tamara.poelitz@urbangreen.de,Tamara Pölitz,operator,UG Farm 044,urbangreen
+gilda.schuchhardt@urbangreen.de,Gilda Schuchhardt,operator,UG Farm 045,urbangreen
+patrick.heintze@urbangreen.de,Patrick Heintze,operator,UG Farm 046,urbangreen
+ilias.benthin@urbangreen.de,Ilias Benthin,operator,UG Farm 047,urbangreen
+stanislaus.paffrath@urbangreen.de,Stanislaus Paffrath,operator,UG Farm 048,urbangreen
+janina.finke@urbangreen.de,Janina Finke,operator,UG Farm 049,urbangreen
+istvan.bauer@urbangreen.de,Istvan Bauer,operator,UG Farm 050,urbangreen
+klaus-dieter.wohlgemut@urbangreen.de,Klaus Dieter Wohlgemut,operator,UG Farm 051,urbangreen
+ana.schoenland@urbangreen.de,Ana Schönland,operator,UG Farm 052,urbangreen
+kunigunda.ruppert@urbangreen.de,Kunigunda Ruppert,operator,UG Farm 053,urbangreen
+arnfried.hahn@urbangreen.de,Arnfried Hahn,operator,UG Farm 054,urbangreen
+ercan.karz@urbangreen.de,Ercan Karz,operator,UG Farm 055,urbangreen
+patrik.bachmann@urbangreen.de,Patrik Bachmann,operator,UG Farm 056,urbangreen
+harriet.eimer@urbangreen.de,Harriet Eimer,operator,UG Farm 057,urbangreen
+harry.preiss@urbangreen.de,Harry Preiß,operator,UG Farm 058,urbangreen
+ursel.briemer@urbangreen.de,Ursel Briemer,operator,UG Farm 059,urbangreen
+nico.pieper@urbangreen.de,Nico Pieper,operator,UG Farm 060,urbangreen
+franca.grein-groth@urbangreen.de,Franca Grein Groth,operator,UG Farm 061,urbangreen
+constance.nohlmans@urbangreen.de,Constance Nohlmans,operator,UG Farm 062,urbangreen
+nadeshda.matthaei@urbangreen.de,Nadeshda Matthäi,operator,UG Farm 063,urbangreen
+anatolij.wieloch@urbangreen.de,Anatolij Wieloch,operator,UG Farm 064,urbangreen
+manfred.kusch@urbangreen.de,Manfred Kusch,operator,UG Farm 065,urbangreen
+gertrude.baerer@urbangreen.de,Gertrude Bärer,operator,UG Farm 066,urbangreen
+fernando.gumprich@urbangreen.de,Fernando Gumprich,operator,UG Farm 067,urbangreen
+freddy.fliegner@urbangreen.de,Freddy Fliegner,operator,UG Farm 068,urbangreen
+filippo.buchholz@urbangreen.de,Filippo Buchholz,operator,UG Farm 069,urbangreen
+hedi.renner@urbangreen.de,Hedi Renner,operator,UG Farm 070,urbangreen
+anett.rosemann@urbangreen.de,Anett Rosemann,operator,UG Farm 071,urbangreen
+tino.striebitz@urbangreen.de,Tino Striebitz,operator,UG Farm 072,urbangreen
+wolf.pechel@urbangreen.de,Wolf Pechel,operator,UG Farm 073,urbangreen
+silvia.luebs@urbangreen.de,Silvia Lübs,operator,UG Farm 074,urbangreen
+caecilia.weitzel@urbangreen.de,Cäcilia Weitzel,operator,UG Farm 075,urbangreen

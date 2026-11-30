@@ -1,0 +1,526 @@
+farm_name,serial_number,sensor_type
+UG Farm 001,UG-001-1-4E80F1,Temperature
+UG Farm 001,UG-001-2-D8B993,Humidity
+UG Farm 001,UG-001-3-55986A,Light Intensity
+UG Farm 001,UG-001-4-3C20DC,pH Level
+UG Farm 001,UG-001-5-B99F76,Energy Usage
+UG Farm 001,UG-001-6-425429,CO2 Concentration
+UG Farm 001,UG-001-7-DAEAD6,Water Usage
+UG Farm 002,UG-002-1-FD222C,Temperature
+UG Farm 002,UG-002-2-73B2FA,Humidity
+UG Farm 002,UG-002-3-9580D9,Light Intensity
+UG Farm 002,UG-002-4-5F7722,pH Level
+UG Farm 002,UG-002-5-5AEFB2,Energy Usage
+UG Farm 002,UG-002-6-B205FD,CO2 Concentration
+UG Farm 002,UG-002-7-7430AB,Water Usage
+UG Farm 003,UG-003-1-4FDD6B,Temperature
+UG Farm 003,UG-003-2-9FC072,Humidity
+UG Farm 003,UG-003-3-61FD49,Light Intensity
+UG Farm 003,UG-003-4-95D63A,pH Level
+UG Farm 003,UG-003-5-5D9382,Energy Usage
+UG Farm 003,UG-003-6-F55AEC,CO2 Concentration
+UG Farm 003,UG-003-7-F59AA2,Water Usage
+UG Farm 004,UG-004-1-C6EB17,Temperature
+UG Farm 004,UG-004-2-971ABB,Humidity
+UG Farm 004,UG-004-3-2A16DA,Light Intensity
+UG Farm 004,UG-004-4-030C18,pH Level
+UG Farm 004,UG-004-5-FD0984,Energy Usage
+UG Farm 004,UG-004-6-AE2DFB,CO2 Concentration
+UG Farm 004,UG-004-7-6DC4E8,Water Usage
+UG Farm 005,UG-005-1-B141AC,Temperature
+UG Farm 005,UG-005-2-D669E2,Humidity
+UG Farm 005,UG-005-3-783AC8,Light Intensity
+UG Farm 005,UG-005-4-756467,pH Level
+UG Farm 005,UG-005-5-C13244,Energy Usage
+UG Farm 005,UG-005-6-07A9A0,CO2 Concentration
+UG Farm 005,UG-005-7-0F19C1,Water Usage
+UG Farm 006,UG-006-1-E379BB,Temperature
+UG Farm 006,UG-006-2-C2D33B,Humidity
+UG Farm 006,UG-006-3-0803CF,Light Intensity
+UG Farm 006,UG-006-4-7C8D55,pH Level
+UG Farm 006,UG-006-5-7D6CE8,Energy Usage
+UG Farm 006,UG-006-6-4D574B,CO2 Concentration
+UG Farm 006,UG-006-7-7E4F4C,Water Usage
+UG Farm 007,UG-007-1-F17C03,Temperature
+UG Farm 007,UG-007-2-D24CB2,Humidity
+UG Farm 007,UG-007-3-E73AFC,Light Intensity
+UG Farm 007,UG-007-4-89F827,pH Level
+UG Farm 007,UG-007-5-387DDA,Energy Usage
+UG Farm 007,UG-007-6-C9E15A,CO2 Concentration
+UG Farm 007,UG-007-7-F1102D,Water Usage
+UG Farm 008,UG-008-1-46643C,Temperature
+UG Farm 008,UG-008-2-904945,Humidity
+UG Farm 008,UG-008-3-B8977C,Light Intensity
+UG Farm 008,UG-008-4-741089,pH Level
+UG Farm 008,UG-008-5-B54B9E,Energy Usage
+UG Farm 008,UG-008-6-F4A898,CO2 Concentration
+UG Farm 008,UG-008-7-B5528A,Water Usage
+UG Farm 009,UG-009-1-8A7C49,Temperature
+UG Farm 009,UG-009-2-ACEFD3,Humidity
+UG Farm 009,UG-009-3-C966EA,Light Intensity
+UG Farm 009,UG-009-4-ACF1A6,pH Level
+UG Farm 009,UG-009-5-714BBE,Energy Usage
+UG Farm 009,UG-009-6-C7A583,CO2 Concentration
+UG Farm 009,UG-009-7-620991,Water Usage
+UG Farm 010,UG-010-1-780F4A,Temperature
+UG Farm 010,UG-010-2-95D619,Humidity
+UG Farm 010,UG-010-3-052D74,Light Intensity
+UG Farm 010,UG-010-4-D3EE4A,pH Level
+UG Farm 010,UG-010-5-2B6DB7,Energy Usage
+UG Farm 010,UG-010-6-A90224,CO2 Concentration
+UG Farm 010,UG-010-7-C05AE9,Water Usage
+UG Farm 011,UG-011-1-ADC45E,Temperature
+UG Farm 011,UG-011-2-0F502E,Humidity
+UG Farm 011,UG-011-3-FF4778,Light Intensity
+UG Farm 011,UG-011-4-5DDDBB,pH Level
+UG Farm 011,UG-011-5-58F1C0,Energy Usage
+UG Farm 011,UG-011-6-10A0AE,CO2 Concentration
+UG Farm 011,UG-011-7-62B2B1,Water Usage
+UG Farm 012,UG-012-1-F044E8,Temperature
+UG Farm 012,UG-012-2-03A66B,Humidity
+UG Farm 012,UG-012-3-69E392,Light Intensity
+UG Farm 012,UG-012-4-F9D1D8,pH Level
+UG Farm 012,UG-012-5-E5FD11,Energy Usage
+UG Farm 012,UG-012-6-3EF33D,CO2 Concentration
+UG Farm 012,UG-012-7-ED1110,Water Usage
+UG Farm 013,UG-013-1-C36218,Temperature
+UG Farm 013,UG-013-2-A065A9,Humidity
+UG Farm 013,UG-013-3-7FC81E,Light Intensity
+UG Farm 013,UG-013-4-1D71F1,pH Level
+UG Farm 013,UG-013-5-D6883E,Energy Usage
+UG Farm 013,UG-013-6-BA28F9,CO2 Concentration
+UG Farm 013,UG-013-7-5AC2A6,Water Usage
+UG Farm 014,UG-014-1-194EC6,Temperature
+UG Farm 014,UG-014-2-062D06,Humidity
+UG Farm 014,UG-014-3-A08800,Light Intensity
+UG Farm 014,UG-014-4-FB59AA,pH Level
+UG Farm 014,UG-014-5-08520A,Energy Usage
+UG Farm 014,UG-014-6-B74B3E,CO2 Concentration
+UG Farm 014,UG-014-7-99AA49,Water Usage
+UG Farm 015,UG-015-1-F89858,Temperature
+UG Farm 015,UG-015-2-005135,Humidity
+UG Farm 015,UG-015-3-3FE166,Light Intensity
+UG Farm 015,UG-015-4-B7A874,pH Level
+UG Farm 015,UG-015-5-97FE78,Energy Usage
+UG Farm 015,UG-015-6-922127,CO2 Concentration
+UG Farm 015,UG-015-7-F55585,Water Usage
+UG Farm 016,UG-016-1-B3EDC5,Temperature
+UG Farm 016,UG-016-2-68D834,Humidity
+UG Farm 016,UG-016-3-612C33,Light Intensity
+UG Farm 016,UG-016-4-08069E,pH Level
+UG Farm 016,UG-016-5-289405,Energy Usage
+UG Farm 016,UG-016-6-2A0412,CO2 Concentration
+UG Farm 016,UG-016-7-74E852,Water Usage
+UG Farm 017,UG-017-1-29E5F1,Temperature
+UG Farm 017,UG-017-2-8A3E43,Humidity
+UG Farm 017,UG-017-3-18427F,Light Intensity
+UG Farm 017,UG-017-4-AF798A,pH Level
+UG Farm 017,UG-017-5-1CD1AA,Energy Usage
+UG Farm 017,UG-017-6-D9E0C1,CO2 Concentration
+UG Farm 017,UG-017-7-231160,Water Usage
+UG Farm 018,UG-018-1-168F89,Temperature
+UG Farm 018,UG-018-2-5A35DB,Humidity
+UG Farm 018,UG-018-3-9375FE,Light Intensity
+UG Farm 018,UG-018-4-6261D6,pH Level
+UG Farm 018,UG-018-5-175A6B,Energy Usage
+UG Farm 018,UG-018-6-F89F34,CO2 Concentration
+UG Farm 018,UG-018-7-118BF6,Water Usage
+UG Farm 019,UG-019-1-A06AEA,Temperature
+UG Farm 019,UG-019-2-53E9F4,Humidity
+UG Farm 019,UG-019-3-5094C9,Light Intensity
+UG Farm 019,UG-019-4-665074,pH Level
+UG Farm 019,UG-019-5-E1A0FE,Energy Usage
+UG Farm 019,UG-019-6-AB65BE,CO2 Concentration
+UG Farm 019,UG-019-7-EE924D,Water Usage
+UG Farm 020,UG-020-1-D9CB2C,Temperature
+UG Farm 020,UG-020-2-F13D30,Humidity
+UG Farm 020,UG-020-3-486309,Light Intensity
+UG Farm 020,UG-020-4-A171B1,pH Level
+UG Farm 020,UG-020-5-54F944,Energy Usage
+UG Farm 020,UG-020-6-47FC36,CO2 Concentration
+UG Farm 020,UG-020-7-4FA8C0,Water Usage
+UG Farm 021,UG-021-1-480410,Temperature
+UG Farm 021,UG-021-2-2C4A1C,Humidity
+UG Farm 021,UG-021-3-176DE8,Light Intensity
+UG Farm 021,UG-021-4-F1AAE0,pH Level
+UG Farm 021,UG-021-5-D552AB,Energy Usage
+UG Farm 021,UG-021-6-B9F27C,CO2 Concentration
+UG Farm 021,UG-021-7-21B83C,Water Usage
+UG Farm 022,UG-022-1-3C8FCF,Temperature
+UG Farm 022,UG-022-2-4ACE81,Humidity
+UG Farm 022,UG-022-3-C3CEB7,Light Intensity
+UG Farm 022,UG-022-4-B9751A,pH Level
+UG Farm 022,UG-022-5-D3E86E,Energy Usage
+UG Farm 022,UG-022-6-2E6F90,CO2 Concentration
+UG Farm 022,UG-022-7-2AEFF7,Water Usage
+UG Farm 023,UG-023-1-6663CB,Temperature
+UG Farm 023,UG-023-2-06CF1D,Humidity
+UG Farm 023,UG-023-3-4B9DE1,Light Intensity
+UG Farm 023,UG-023-4-B6C726,pH Level
+UG Farm 023,UG-023-5-EF9CAC,Energy Usage
+UG Farm 023,UG-023-6-9D1B8A,CO2 Concentration
+UG Farm 023,UG-023-7-AA0192,Water Usage
+UG Farm 024,UG-024-1-974BEE,Temperature
+UG Farm 024,UG-024-2-A84AF7,Humidity
+UG Farm 024,UG-024-3-4C9C28,Light Intensity
+UG Farm 024,UG-024-4-F8A028,pH Level
+UG Farm 024,UG-024-5-F9BAA2,Energy Usage
+UG Farm 024,UG-024-6-4C86CC,CO2 Concentration
+UG Farm 024,UG-024-7-D9561A,Water Usage
+UG Farm 025,UG-025-1-8AD1BC,Temperature
+UG Farm 025,UG-025-2-CBC0AD,Humidity
+UG Farm 025,UG-025-3-41A5E2,Light Intensity
+UG Farm 025,UG-025-4-0228C0,pH Level
+UG Farm 025,UG-025-5-C5C0FA,Energy Usage
+UG Farm 025,UG-025-6-817C54,CO2 Concentration
+UG Farm 025,UG-025-7-2D7709,Water Usage
+UG Farm 026,UG-026-1-CD0F31,Temperature
+UG Farm 026,UG-026-2-A6481D,Humidity
+UG Farm 026,UG-026-3-E31663,Light Intensity
+UG Farm 026,UG-026-4-79EEA0,pH Level
+UG Farm 026,UG-026-5-1ECEE8,Energy Usage
+UG Farm 026,UG-026-6-05FC8F,CO2 Concentration
+UG Farm 026,UG-026-7-1791B1,Water Usage
+UG Farm 027,UG-027-1-91CBD7,Temperature
+UG Farm 027,UG-027-2-219753,Humidity
+UG Farm 027,UG-027-3-A090EB,Light Intensity
+UG Farm 027,UG-027-4-E101D6,pH Level
+UG Farm 027,UG-027-5-789310,Energy Usage
+UG Farm 027,UG-027-6-AE659D,CO2 Concentration
+UG Farm 027,UG-027-7-D76155,Water Usage
+UG Farm 028,UG-028-1-207B6F,Temperature
+UG Farm 028,UG-028-2-22669E,Humidity
+UG Farm 028,UG-028-3-F93400,Light Intensity
+UG Farm 028,UG-028-4-C3B925,pH Level
+UG Farm 028,UG-028-5-2E5C98,Energy Usage
+UG Farm 028,UG-028-6-59BF47,CO2 Concentration
+UG Farm 028,UG-028-7-290DBA,Water Usage
+UG Farm 029,UG-029-1-939361,Temperature
+UG Farm 029,UG-029-2-B73C6A,Humidity
+UG Farm 029,UG-029-3-D6C620,Light Intensity
+UG Farm 029,UG-029-4-1FDB6F,pH Level
+UG Farm 029,UG-029-5-938D4D,Energy Usage
+UG Farm 029,UG-029-6-4EBF8B,CO2 Concentration
+UG Farm 029,UG-029-7-59E15B,Water Usage
+UG Farm 030,UG-030-1-ABFCBB,Temperature
+UG Farm 030,UG-030-2-FAF3CE,Humidity
+UG Farm 030,UG-030-3-E9AE12,Light Intensity
+UG Farm 030,UG-030-4-92AE78,pH Level
+UG Farm 030,UG-030-5-D8C804,Energy Usage
+UG Farm 030,UG-030-6-268711,CO2 Concentration
+UG Farm 030,UG-030-7-4B566C,Water Usage
+UG Farm 031,UG-031-1-5B75B8,Temperature
+UG Farm 031,UG-031-2-EFD793,Humidity
+UG Farm 031,UG-031-3-85146F,Light Intensity
+UG Farm 031,UG-031-4-A9DF13,pH Level
+UG Farm 031,UG-031-5-A1392D,Energy Usage
+UG Farm 031,UG-031-6-5E0974,CO2 Concentration
+UG Farm 031,UG-031-7-3BFB23,Water Usage
+UG Farm 032,UG-032-1-3D8772,Temperature
+UG Farm 032,UG-032-2-0A4635,Humidity
+UG Farm 032,UG-032-3-6D7001,Light Intensity
+UG Farm 032,UG-032-4-80ECAF,pH Level
+UG Farm 032,UG-032-5-BB5C51,Energy Usage
+UG Farm 032,UG-032-6-FA2EF2,CO2 Concentration
+UG Farm 032,UG-032-7-25B719,Water Usage
+UG Farm 033,UG-033-1-3F285D,Temperature
+UG Farm 033,UG-033-2-FAB9F7,Humidity
+UG Farm 033,UG-033-3-069494,Light Intensity
+UG Farm 033,UG-033-4-4A4CF4,pH Level
+UG Farm 033,UG-033-5-D109B7,Energy Usage
+UG Farm 033,UG-033-6-C60F53,CO2 Concentration
+UG Farm 033,UG-033-7-81FAC6,Water Usage
+UG Farm 034,UG-034-1-9E2730,Temperature
+UG Farm 034,UG-034-2-C50B9A,Humidity
+UG Farm 034,UG-034-3-9367FA,Light Intensity
+UG Farm 034,UG-034-4-09A157,pH Level
+UG Farm 034,UG-034-5-362A5D,Energy Usage
+UG Farm 034,UG-034-6-1D3F37,CO2 Concentration
+UG Farm 034,UG-034-7-57E5D7,Water Usage
+UG Farm 035,UG-035-1-5E35F4,Temperature
+UG Farm 035,UG-035-2-04773F,Humidity
+UG Farm 035,UG-035-3-AEB3D3,Light Intensity
+UG Farm 035,UG-035-4-224D57,pH Level
+UG Farm 035,UG-035-5-3503E6,Energy Usage
+UG Farm 035,UG-035-6-85B617,CO2 Concentration
+UG Farm 035,UG-035-7-F370FC,Water Usage
+UG Farm 036,UG-036-1-12B812,Temperature
+UG Farm 036,UG-036-2-5908F9,Humidity
+UG Farm 036,UG-036-3-83E973,Light Intensity
+UG Farm 036,UG-036-4-A47296,pH Level
+UG Farm 036,UG-036-5-309ED1,Energy Usage
+UG Farm 036,UG-036-6-94F02A,CO2 Concentration
+UG Farm 036,UG-036-7-7E7DCA,Water Usage
+UG Farm 037,UG-037-1-DB0070,Temperature
+UG Farm 037,UG-037-2-D7B30A,Humidity
+UG Farm 037,UG-037-3-72551A,Light Intensity
+UG Farm 037,UG-037-4-05E49B,pH Level
+UG Farm 037,UG-037-5-C392C4,Energy Usage
+UG Farm 037,UG-037-6-513E63,CO2 Concentration
+UG Farm 037,UG-037-7-674F23,Water Usage
+UG Farm 038,UG-038-1-A919C0,Temperature
+UG Farm 038,UG-038-2-0524BB,Humidity
+UG Farm 038,UG-038-3-20D19E,Light Intensity
+UG Farm 038,UG-038-4-32B5AD,pH Level
+UG Farm 038,UG-038-5-233E2B,Energy Usage
+UG Farm 038,UG-038-6-274CE8,CO2 Concentration
+UG Farm 038,UG-038-7-20E3FE,Water Usage
+UG Farm 039,UG-039-1-D2E246,Temperature
+UG Farm 039,UG-039-2-1390ED,Humidity
+UG Farm 039,UG-039-3-AF18E6,Light Intensity
+UG Farm 039,UG-039-4-D4F919,pH Level
+UG Farm 039,UG-039-5-89A412,Energy Usage
+UG Farm 039,UG-039-6-82792D,CO2 Concentration
+UG Farm 039,UG-039-7-90B811,Water Usage
+UG Farm 040,UG-040-1-72BC89,Temperature
+UG Farm 040,UG-040-2-AF8603,Humidity
+UG Farm 040,UG-040-3-7AA864,Light Intensity
+UG Farm 040,UG-040-4-8207BC,pH Level
+UG Farm 040,UG-040-5-EA9ED2,Energy Usage
+UG Farm 040,UG-040-6-6F4FF7,CO2 Concentration
+UG Farm 040,UG-040-7-9649C5,Water Usage
+UG Farm 041,UG-041-1-C03F07,Temperature
+UG Farm 041,UG-041-2-907398,Humidity
+UG Farm 041,UG-041-3-11F7D1,Light Intensity
+UG Farm 041,UG-041-4-B0B139,pH Level
+UG Farm 041,UG-041-5-13E01E,Energy Usage
+UG Farm 041,UG-041-6-6F098F,CO2 Concentration
+UG Farm 041,UG-041-7-4328C3,Water Usage
+UG Farm 042,UG-042-1-027ECA,Temperature
+UG Farm 042,UG-042-2-F22379,Humidity
+UG Farm 042,UG-042-3-F80B48,Light Intensity
+UG Farm 042,UG-042-4-BBDB58,pH Level
+UG Farm 042,UG-042-5-F0C55B,Energy Usage
+UG Farm 042,UG-042-6-373C4E,CO2 Concentration
+UG Farm 042,UG-042-7-01B780,Water Usage
+UG Farm 043,UG-043-1-21BF97,Temperature
+UG Farm 043,UG-043-2-969016,Humidity
+UG Farm 043,UG-043-3-15F6E9,Light Intensity
+UG Farm 043,UG-043-4-9D9356,pH Level
+UG Farm 043,UG-043-5-A7FE71,Energy Usage
+UG Farm 043,UG-043-6-038593,CO2 Concentration
+UG Farm 043,UG-043-7-CBD0AC,Water Usage
+UG Farm 044,UG-044-1-0D0525,Temperature
+UG Farm 044,UG-044-2-94FDAB,Humidity
+UG Farm 044,UG-044-3-17412F,Light Intensity
+UG Farm 044,UG-044-4-8CBDCB,pH Level
+UG Farm 044,UG-044-5-C2731E,Energy Usage
+UG Farm 044,UG-044-6-6D6BB0,CO2 Concentration
+UG Farm 044,UG-044-7-193E1D,Water Usage
+UG Farm 045,UG-045-1-D61A0E,Temperature
+UG Farm 045,UG-045-2-644FBA,Humidity
+UG Farm 045,UG-045-3-662DD5,Light Intensity
+UG Farm 045,UG-045-4-D486ED,pH Level
+UG Farm 045,UG-045-5-400D4E,Energy Usage
+UG Farm 045,UG-045-6-86F04C,CO2 Concentration
+UG Farm 045,UG-045-7-4D74B8,Water Usage
+UG Farm 046,UG-046-1-6A2396,Temperature
+UG Farm 046,UG-046-2-750AC3,Humidity
+UG Farm 046,UG-046-3-1A328C,Light Intensity
+UG Farm 046,UG-046-4-3BFB36,pH Level
+UG Farm 046,UG-046-5-7D9845,Energy Usage
+UG Farm 046,UG-046-6-CF669E,CO2 Concentration
+UG Farm 046,UG-046-7-DC88FF,Water Usage
+UG Farm 047,UG-047-1-8834CA,Temperature
+UG Farm 047,UG-047-2-2BD2A2,Humidity
+UG Farm 047,UG-047-3-1FA589,Light Intensity
+UG Farm 047,UG-047-4-312C18,pH Level
+UG Farm 047,UG-047-5-3C437A,Energy Usage
+UG Farm 047,UG-047-6-86AA3D,CO2 Concentration
+UG Farm 047,UG-047-7-987903,Water Usage
+UG Farm 048,UG-048-1-260BDA,Temperature
+UG Farm 048,UG-048-2-A1EE8E,Humidity
+UG Farm 048,UG-048-3-F3D13E,Light Intensity
+UG Farm 048,UG-048-4-304F26,pH Level
+UG Farm 048,UG-048-5-302736,Energy Usage
+UG Farm 048,UG-048-6-C72D57,CO2 Concentration
+UG Farm 048,UG-048-7-E4CA15,Water Usage
+UG Farm 049,UG-049-1-7D2394,Temperature
+UG Farm 049,UG-049-2-6E23D4,Humidity
+UG Farm 049,UG-049-3-8366BE,Light Intensity
+UG Farm 049,UG-049-4-80C84A,pH Level
+UG Farm 049,UG-049-5-F332DB,Energy Usage
+UG Farm 049,UG-049-6-85BEE5,CO2 Concentration
+UG Farm 049,UG-049-7-E20E40,Water Usage
+UG Farm 050,UG-050-1-6FCBD5,Temperature
+UG Farm 050,UG-050-2-718D99,Humidity
+UG Farm 050,UG-050-3-63A8E0,Light Intensity
+UG Farm 050,UG-050-4-33FE8E,pH Level
+UG Farm 050,UG-050-5-616459,Energy Usage
+UG Farm 050,UG-050-6-E61012,CO2 Concentration
+UG Farm 050,UG-050-7-BCCCCD,Water Usage
+UG Farm 051,UG-051-1-6B60A3,Temperature
+UG Farm 051,UG-051-2-EBB934,Humidity
+UG Farm 051,UG-051-3-7DB064,Light Intensity
+UG Farm 051,UG-051-4-45FCC2,pH Level
+UG Farm 051,UG-051-5-DBCDA0,Energy Usage
+UG Farm 051,UG-051-6-A9D1D1,CO2 Concentration
+UG Farm 051,UG-051-7-AA48AA,Water Usage
+UG Farm 052,UG-052-1-AE3F17,Temperature
+UG Farm 052,UG-052-2-4884AB,Humidity
+UG Farm 052,UG-052-3-FEF67B,Light Intensity
+UG Farm 052,UG-052-4-06435A,pH Level
+UG Farm 052,UG-052-5-05CC75,Energy Usage
+UG Farm 052,UG-052-6-3603BC,CO2 Concentration
+UG Farm 052,UG-052-7-E2E31F,Water Usage
+UG Farm 053,UG-053-1-7D3660,Temperature
+UG Farm 053,UG-053-2-36542D,Humidity
+UG Farm 053,UG-053-3-13729E,Light Intensity
+UG Farm 053,UG-053-4-0C27FE,pH Level
+UG Farm 053,UG-053-5-900D28,Energy Usage
+UG Farm 053,UG-053-6-A7402C,CO2 Concentration
+UG Farm 053,UG-053-7-71A14D,Water Usage
+UG Farm 054,UG-054-1-90FD13,Temperature
+UG Farm 054,UG-054-2-9B1895,Humidity
+UG Farm 054,UG-054-3-E7C8B3,Light Intensity
+UG Farm 054,UG-054-4-420062,pH Level
+UG Farm 054,UG-054-5-B61AC9,Energy Usage
+UG Farm 054,UG-054-6-F678BD,CO2 Concentration
+UG Farm 054,UG-054-7-7D52B9,Water Usage
+UG Farm 055,UG-055-1-802553,Temperature
+UG Farm 055,UG-055-2-BEDDF0,Humidity
+UG Farm 055,UG-055-3-1DDECF,Light Intensity
+UG Farm 055,UG-055-4-A10F75,pH Level
+UG Farm 055,UG-055-5-82721B,Energy Usage
+UG Farm 055,UG-055-6-3C9298,CO2 Concentration
+UG Farm 055,UG-055-7-9F572F,Water Usage
+UG Farm 056,UG-056-1-E7F8C9,Temperature
+UG Farm 056,UG-056-2-F31BF0,Humidity
+UG Farm 056,UG-056-3-178A2C,Light Intensity
+UG Farm 056,UG-056-4-6C90EC,pH Level
+UG Farm 056,UG-056-5-7D5BB2,Energy Usage
+UG Farm 056,UG-056-6-7064B6,CO2 Concentration
+UG Farm 056,UG-056-7-FAE4F1,Water Usage
+UG Farm 057,UG-057-1-821EC3,Temperature
+UG Farm 057,UG-057-2-053BEB,Humidity
+UG Farm 057,UG-057-3-C7B926,Light Intensity
+UG Farm 057,UG-057-4-97DF30,pH Level
+UG Farm 057,UG-057-5-A22296,Energy Usage
+UG Farm 057,UG-057-6-D6C889,CO2 Concentration
+UG Farm 057,UG-057-7-F7768C,Water Usage
+UG Farm 058,UG-058-1-BB5D66,Temperature
+UG Farm 058,UG-058-2-7C387D,Humidity
+UG Farm 058,UG-058-3-98EFE5,Light Intensity
+UG Farm 058,UG-058-4-E08FB1,pH Level
+UG Farm 058,UG-058-5-A3347A,Energy Usage
+UG Farm 058,UG-058-6-18796C,CO2 Concentration
+UG Farm 058,UG-058-7-EA78A7,Water Usage
+UG Farm 059,UG-059-1-AFB6CF,Temperature
+UG Farm 059,UG-059-2-72B40E,Humidity
+UG Farm 059,UG-059-3-0BFBFC,Light Intensity
+UG Farm 059,UG-059-4-DBB32A,pH Level
+UG Farm 059,UG-059-5-A6213F,Energy Usage
+UG Farm 059,UG-059-6-7DD8FB,CO2 Concentration
+UG Farm 059,UG-059-7-775CC0,Water Usage
+UG Farm 060,UG-060-1-83743B,Temperature
+UG Farm 060,UG-060-2-20F893,Humidity
+UG Farm 060,UG-060-3-53F409,Light Intensity
+UG Farm 060,UG-060-4-E90D1F,pH Level
+UG Farm 060,UG-060-5-18BB36,Energy Usage
+UG Farm 060,UG-060-6-039410,CO2 Concentration
+UG Farm 060,UG-060-7-75D4FC,Water Usage
+UG Farm 061,UG-061-1-1DAFA0,Temperature
+UG Farm 061,UG-061-2-F64922,Humidity
+UG Farm 061,UG-061-3-9E4B89,Light Intensity
+UG Farm 061,UG-061-4-D2F356,pH Level
+UG Farm 061,UG-061-5-CBECA2,Energy Usage
+UG Farm 061,UG-061-6-55AC48,CO2 Concentration
+UG Farm 061,UG-061-7-4BE44A,Water Usage
+UG Farm 062,UG-062-1-5ABF61,Temperature
+UG Farm 062,UG-062-2-6A410D,Humidity
+UG Farm 062,UG-062-3-4CC325,Light Intensity
+UG Farm 062,UG-062-4-C898AE,pH Level
+UG Farm 062,UG-062-5-4ABE08,Energy Usage
+UG Farm 062,UG-062-6-E7C73C,CO2 Concentration
+UG Farm 062,UG-062-7-642477,Water Usage
+UG Farm 063,UG-063-1-66FC6D,Temperature
+UG Farm 063,UG-063-2-A8E8FB,Humidity
+UG Farm 063,UG-063-3-D5BC7F,Light Intensity
+UG Farm 063,UG-063-4-88DBE2,pH Level
+UG Farm 063,UG-063-5-B663C0,Energy Usage
+UG Farm 063,UG-063-6-F68DB5,CO2 Concentration
+UG Farm 063,UG-063-7-B17206,Water Usage
+UG Farm 064,UG-064-1-2323C2,Temperature
+UG Farm 064,UG-064-2-AE3437,Humidity
+UG Farm 064,UG-064-3-436354,Light Intensity
+UG Farm 064,UG-064-4-BAC5F6,pH Level
+UG Farm 064,UG-064-5-2FA35D,Energy Usage
+UG Farm 064,UG-064-6-5667E6,CO2 Concentration
+UG Farm 064,UG-064-7-E9AEF1,Water Usage
+UG Farm 065,UG-065-1-5932D6,Temperature
+UG Farm 065,UG-065-2-F2E7C5,Humidity
+UG Farm 065,UG-065-3-55DFDC,Light Intensity
+UG Farm 065,UG-065-4-27C4D3,pH Level
+UG Farm 065,UG-065-5-C3DB4E,Energy Usage
+UG Farm 065,UG-065-6-8A3128,CO2 Concentration
+UG Farm 065,UG-065-7-28C29B,Water Usage
+UG Farm 066,UG-066-1-EAD774,Temperature
+UG Farm 066,UG-066-2-92714F,Humidity
+UG Farm 066,UG-066-3-C99802,Light Intensity
+UG Farm 066,UG-066-4-2EC923,pH Level
+UG Farm 066,UG-066-5-9B5429,Energy Usage
+UG Farm 066,UG-066-6-64E4BD,CO2 Concentration
+UG Farm 066,UG-066-7-A1FF78,Water Usage
+UG Farm 067,UG-067-1-3EDA89,Temperature
+UG Farm 067,UG-067-2-151319,Humidity
+UG Farm 067,UG-067-3-A30E3D,Light Intensity
+UG Farm 067,UG-067-4-578A4D,pH Level
+UG Farm 067,UG-067-5-B167FF,Energy Usage
+UG Farm 067,UG-067-6-F55E77,CO2 Concentration
+UG Farm 067,UG-067-7-FB8D3E,Water Usage
+UG Farm 068,UG-068-1-E1D7D2,Temperature
+UG Farm 068,UG-068-2-85BB91,Humidity
+UG Farm 068,UG-068-3-7F90F4,Light Intensity
+UG Farm 068,UG-068-4-B76751,pH Level
+UG Farm 068,UG-068-5-041C10,Energy Usage
+UG Farm 068,UG-068-6-1F17E8,CO2 Concentration
+UG Farm 068,UG-068-7-4F85AC,Water Usage
+UG Farm 069,UG-069-1-A9249A,Temperature
+UG Farm 069,UG-069-2-8BC49D,Humidity
+UG Farm 069,UG-069-3-4E5AD0,Light Intensity
+UG Farm 069,UG-069-4-493543,pH Level
+UG Farm 069,UG-069-5-F70FF2,Energy Usage
+UG Farm 069,UG-069-6-8F08FD,CO2 Concentration
+UG Farm 069,UG-069-7-2CCE8A,Water Usage
+UG Farm 070,UG-070-1-B54AD8,Temperature
+UG Farm 070,UG-070-2-9B9813,Humidity
+UG Farm 070,UG-070-3-73C072,Light Intensity
+UG Farm 070,UG-070-4-CC4F60,pH Level
+UG Farm 070,UG-070-5-B85682,Energy Usage
+UG Farm 070,UG-070-6-AD7469,CO2 Concentration
+UG Farm 070,UG-070-7-19FA62,Water Usage
+UG Farm 071,UG-071-1-0D49D5,Temperature
+UG Farm 071,UG-071-2-FC7C63,Humidity
+UG Farm 071,UG-071-3-89FDC5,Light Intensity
+UG Farm 071,UG-071-4-B3F696,pH Level
+UG Farm 071,UG-071-5-B69D2C,Energy Usage
+UG Farm 071,UG-071-6-13BEC8,CO2 Concentration
+UG Farm 071,UG-071-7-1F99D6,Water Usage
+UG Farm 072,UG-072-1-F8FEF6,Temperature
+UG Farm 072,UG-072-2-892C62,Humidity
+UG Farm 072,UG-072-3-264AD8,Light Intensity
+UG Farm 072,UG-072-4-CDF326,pH Level
+UG Farm 072,UG-072-5-D99DCF,Energy Usage
+UG Farm 072,UG-072-6-252CF4,CO2 Concentration
+UG Farm 072,UG-072-7-D4842E,Water Usage
+UG Farm 073,UG-073-1-D0CFA0,Temperature
+UG Farm 073,UG-073-2-8A5A6D,Humidity
+UG Farm 073,UG-073-3-5CE0E0,Light Intensity
+UG Farm 073,UG-073-4-A9691F,pH Level
+UG Farm 073,UG-073-5-0454CF,Energy Usage
+UG Farm 073,UG-073-6-E21FF6,CO2 Concentration
+UG Farm 073,UG-073-7-0F8871,Water Usage
+UG Farm 074,UG-074-1-0A98CE,Temperature
+UG Farm 074,UG-074-2-D74F0A,Humidity
+UG Farm 074,UG-074-3-7815DD,Light Intensity
+UG Farm 074,UG-074-4-573A14,pH Level
+UG Farm 074,UG-074-5-4F8BEE,Energy Usage
+UG Farm 074,UG-074-6-A8EB9E,CO2 Concentration
+UG Farm 074,UG-074-7-2B3A97,Water Usage
+UG Farm 075,UG-075-1-DAFDFB,Temperature
+UG Farm 075,UG-075-2-32C14C,Humidity
+UG Farm 075,UG-075-3-2A63F2,Light Intensity
+UG Farm 075,UG-075-4-ECA8F9,pH Level
+UG Farm 075,UG-075-5-BF7AB6,Energy Usage
+UG Farm 075,UG-075-6-62476A,CO2 Concentration
+UG Farm 075,UG-075-7-66CFC6,Water Usage

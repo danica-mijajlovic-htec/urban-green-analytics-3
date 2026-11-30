@@ -1,0 +1,76 @@
+farm_name,street_address,city,region,country,latitude,longitude,infrastructure_type,growing_system_type,floor_area_sq_m,growing_beds
+UG Farm 001,Gierschnerplatz 111,Berlin,Berlin,Germany,52.559075,13.312068,Aeroponic Facility,Vertical Farming,2031,640
+UG Farm 002,Stiffelstraße 82,Berlin,Berlin,Germany,52.589856,13.350440,Hydroponic Facility,Tower Farming,2866,688
+UG Farm 003,Scheuermannstraße 77,Berlin,Berlin,Germany,52.488037,13.467459,Hydroponic Facility,Tower Farming,3961,762
+UG Farm 004,Buchholzallee 111,Berlin,Berlin,Germany,52.457336,13.485615,Hydroponic Facility,Vertical Farming,3134,1015
+UG Farm 005,Weihmannstraße 17,Berlin,Berlin,Germany,52.514573,13.373133,Hydroponic Facility,Tower Farming,2773,563
+UG Farm 006,Hermannplatz 48,Berlin,Berlin,Germany,52.528249,13.503924,Hydroponic Facility,Tower Farming,3751,858
+UG Farm 007,Kuschring 115,Berlin,Berlin,Germany,52.511704,13.436705,Aeroponic Facility,Flat Bed Farming,3159,299
+UG Farm 008,Rörrichtgasse 61,Berlin,Berlin,Germany,52.514420,13.433841,Aeroponic Facility,Tower Farming,3051,632
+UG Farm 009,Dörrring 115,Berlin,Berlin,Germany,52.489848,13.296675,Hydroponic Facility,Vertical Farming,2865,928
+UG Farm 010,Ullmannallee 44,Berlin,Berlin,Germany,52.521383,13.309999,Aeroponic Facility,Flat Bed Farming,5068,449
+UG Farm 011,Herrmannstraße 53,Berlin,Berlin,Germany,52.563640,13.314591,Aeroponic Facility,Vertical Farming,1509,463
+UG Farm 012,Sölzerplatz 104,Berlin,Berlin,Germany,52.570449,13.386789,Hydroponic Facility,Flat Bed Farming,3906,334
+UG Farm 013,Thanelring 37,Berlin,Berlin,Germany,52.506904,13.484984,Aeroponic Facility,Tower Farming,3975,932
+UG Farm 014,Mudestraße 16,Berlin,Berlin,Germany,52.543127,13.369271,Aeroponic Facility,Flat Bed Farming,5606,508
+UG Farm 015,Albersallee 75,Berlin,Berlin,Germany,52.480456,13.370296,Hydroponic Facility,Tower Farming,3260,723
+UG Farm 016,Steinbergring 5,Berlin,Berlin,Germany,52.567310,13.436512,Hydroponic Facility,Vertical Farming,1024,347
+UG Farm 017,Cichoriusring 63,Munich,Bavaria,Germany,48.082257,11.558251,Aeroponic Facility,Tower Farming,1356,324
+UG Farm 018,Biggenallee 5,Munich,Bavaria,Germany,48.169598,11.557575,Aeroponic Facility,Tower Farming,1916,402
+UG Farm 019,Steyplatz 92,Munich,Bavaria,Germany,48.191417,11.575265,Hydroponic Facility,Tower Farming,1735,349
+UG Farm 020,Ladeckallee 27,Munich,Bavaria,Germany,48.078605,11.502012,Hydroponic Facility,Tower Farming,2209,442
+UG Farm 021,Gerlachgasse 61,Munich,Bavaria,Germany,48.158619,11.468267,Hydroponic Facility,Flat Bed Farming,4698,419
+UG Farm 022,Lindnerweg 29,Munich,Bavaria,Germany,48.076116,11.523439,Aeroponic Facility,Flat Bed Farming,4258,370
+UG Farm 023,Södingstraße 15,Munich,Bavaria,Germany,48.071057,11.636175,Aeroponic Facility,Vertical Farming,3380,1034
+UG Farm 024,Täscheweg 116,Munich,Bavaria,Germany,48.088463,11.552692,Aeroponic Facility,Vertical Farming,2220,712
+UG Farm 025,Flantzplatz 107,Munich,Bavaria,Germany,48.079716,11.666564,Aeroponic Facility,Tower Farming,1422,339
+UG Farm 026,Kramergasse 76,Munich,Bavaria,Germany,48.172788,11.633208,Aeroponic Facility,Flat Bed Farming,4723,413
+UG Farm 027,Cichoriusgasse 6,Munich,Bavaria,Germany,48.195290,11.471119,Aeroponic Facility,Tower Farming,3029,649
+UG Farm 028,Gorlitzgasse 1,Munich,Bavaria,Germany,48.165190,11.565869,Aeroponic Facility,Vertical Farming,1649,519
+UG Farm 029,Barthallee 51,Munich,Bavaria,Germany,48.182237,11.474887,Hydroponic Facility,Vertical Farming,1456,466
+UG Farm 030,Meyergasse 38,Hamburg,Hamburg,Germany,53.518073,9.927363,Aeroponic Facility,Vertical Farming,2021,622
+UG Farm 031,Beierplatz 11,Hamburg,Hamburg,Germany,53.483623,10.099132,Hydroponic Facility,Tower Farming,3823,878
+UG Farm 032,Reichmanngasse 74,Hamburg,Hamburg,Germany,53.506463,9.891593,Aeroponic Facility,Flat Bed Farming,5795,500
+UG Farm 033,Gotthardgasse 55,Hamburg,Hamburg,Germany,53.610854,9.903441,Aeroponic Facility,Flat Bed Farming,5308,487
+UG Farm 034,Gudegasse 59,Hamburg,Hamburg,Germany,53.507165,9.891935,Aeroponic Facility,Vertical Farming,3170,956
+UG Farm 035,Davidsring 25,Hamburg,Hamburg,Germany,53.496566,10.102200,Hydroponic Facility,Vertical Farming,1578,503
+UG Farm 036,Röhrdanzplatz 18,Hamburg,Hamburg,Germany,53.524166,9.966651,Hydroponic Facility,Vertical Farming,1928,613
+UG Farm 037,Dobesallee 112,Hamburg,Hamburg,Germany,53.587092,10.054760,Aeroponic Facility,Vertical Farming,2695,898
+UG Farm 038,Kühnertplatz 86,Hamburg,Hamburg,Germany,53.612435,9.994225,Hydroponic Facility,Vertical Farming,1348,428
+UG Farm 039,Kochgasse 74,Hamburg,Hamburg,Germany,53.565850,10.076119,Hydroponic Facility,Tower Farming,2627,509
+UG Farm 040,Reichmannring 36,Hamburg,Hamburg,Germany,53.537326,9.922962,Hydroponic Facility,Flat Bed Farming,2892,252
+UG Farm 041,Krokergasse 54,Hamburg,Hamburg,Germany,53.532644,9.951817,Aeroponic Facility,Tower Farming,2376,482
+UG Farm 042,Schomberallee 51,Frankfurt,Hesse,Germany,50.053208,8.608270,Aeroponic Facility,Tower Farming,2451,580
+UG Farm 043,Gutknechtallee 92,Frankfurt,Hesse,Germany,50.069656,8.737690,Aeroponic Facility,Vertical Farming,2472,823
+UG Farm 044,Löfflerweg 12,Frankfurt,Hesse,Germany,50.095981,8.736383,Hydroponic Facility,Vertical Farming,3338,1108
+UG Farm 045,Kreinstraße 50,Frankfurt,Hesse,Germany,50.139918,8.746255,Hydroponic Facility,Vertical Farming,1672,542
+UG Farm 046,Junitzallee 61,Frankfurt,Hesse,Germany,50.076597,8.750485,Hydroponic Facility,Tower Farming,2288,451
+UG Farm 047,Fritschallee 19,Frankfurt,Hesse,Germany,50.119411,8.622315,Hydroponic Facility,Tower Farming,3345,643
+UG Farm 048,Rudolphweg 57,Frankfurt,Hesse,Germany,50.111081,8.715355,Aeroponic Facility,Flat Bed Farming,3612,325
+UG Farm 049,Geiselallee 71,Frankfurt,Hesse,Germany,50.064486,8.778196,Hydroponic Facility,Vertical Farming,2073,629
+UG Farm 050,Lorchweg 76,Frankfurt,Hesse,Germany,50.173317,8.786913,Aeroponic Facility,Flat Bed Farming,5212,483
+UG Farm 051,Heckerweg 77,Frankfurt,Hesse,Germany,50.057703,8.652227,Hydroponic Facility,Tower Farming,1544,330
+UG Farm 052,Tintzmannplatz 55,Cologne,North Rhine-Westphalia,Germany,50.960998,6.936292,Hydroponic Facility,Vertical Farming,2402,809
+UG Farm 053,Weimerweg 63,Cologne,North Rhine-Westphalia,Germany,50.875665,7.067578,Hydroponic Facility,Tower Farming,1626,349
+UG Farm 054,Losekannallee 107,Cologne,North Rhine-Westphalia,Germany,50.871437,6.877277,Aeroponic Facility,Flat Bed Farming,4763,417
+UG Farm 055,Wirthplatz 66,Cologne,North Rhine-Westphalia,Germany,50.908139,7.061125,Aeroponic Facility,Vertical Farming,2536,795
+UG Farm 056,Preißring 74,Cologne,North Rhine-Westphalia,Germany,50.971957,6.926679,Aeroponic Facility,Flat Bed Farming,5782,533
+UG Farm 057,Holtring 67,Cologne,North Rhine-Westphalia,Germany,50.941282,7.012525,Aeroponic Facility,Flat Bed Farming,4704,442
+UG Farm 058,Ruppersbergergasse 32,Cologne,North Rhine-Westphalia,Germany,50.925462,7.004790,Aeroponic Facility,Vertical Farming,2531,776
+UG Farm 059,Kargering 89,Cologne,North Rhine-Westphalia,Germany,50.936512,6.994879,Hydroponic Facility,Tower Farming,3271,672
+UG Farm 060,Schmidtplatz 36,Cologne,North Rhine-Westphalia,Germany,50.955201,6.904912,Aeroponic Facility,Flat Bed Farming,5523,479
+UG Farm 061,Ringplatz 112,Stuttgart,Baden-Württemberg,Germany,48.768782,9.185435,Aeroponic Facility,Flat Bed Farming,4052,382
+UG Farm 062,Nasergasse 45,Stuttgart,Baden-Württemberg,Germany,48.809952,9.252369,Hydroponic Facility,Tower Farming,3476,720
+UG Farm 063,Heinzweg 100,Stuttgart,Baden-Württemberg,Germany,48.750905,9.276947,Hydroponic Facility,Tower Farming,2927,619
+UG Farm 064,Klappweg 114,Stuttgart,Baden-Württemberg,Germany,48.797327,9.254083,Hydroponic Facility,Tower Farming,2114,411
+UG Farm 065,Sauerring 43,Stuttgart,Baden-Württemberg,Germany,48.763190,9.128923,Hydroponic Facility,Vertical Farming,1163,354
+UG Farm 066,Mielcarekallee 74,Stuttgart,Baden-Württemberg,Germany,48.731770,9.101234,Aeroponic Facility,Tower Farming,2459,556
+UG Farm 067,Niemeierring 47,Stuttgart,Baden-Württemberg,Germany,48.786128,9.104437,Aeroponic Facility,Tower Farming,3683,782
+UG Farm 068,Rennerplatz 115,Stuttgart,Baden-Württemberg,Germany,48.707496,9.264329,Aeroponic Facility,Tower Farming,2044,414
+UG Farm 069,Roseweg 4,Düsseldorf,North Rhine-Westphalia,Germany,51.210736,6.707408,Aeroponic Facility,Vertical Farming,3182,1081
+UG Farm 070,Trommlerweg 44,Düsseldorf,North Rhine-Westphalia,Germany,51.202474,6.865689,Aeroponic Facility,Tower Farming,3179,740
+UG Farm 071,Zahnstraße 30,Düsseldorf,North Rhine-Westphalia,Germany,51.196303,6.681166,Aeroponic Facility,Flat Bed Farming,5106,437
+UG Farm 072,Sauergasse 114,Düsseldorf,North Rhine-Westphalia,Germany,51.248808,6.805168,Hydroponic Facility,Vertical Farming,2512,821
+UG Farm 073,Austermühlestraße 115,Düsseldorf,North Rhine-Westphalia,Germany,51.250274,6.866183,Aeroponic Facility,Vertical Farming,1695,509
+UG Farm 074,Drewesallee 65,Düsseldorf,North Rhine-Westphalia,Germany,51.284207,6.783369,Hydroponic Facility,Flat Bed Farming,5147,450
+UG Farm 075,Dippelgasse 110,Düsseldorf,North Rhine-Westphalia,Germany,51.192365,6.699086,Hydroponic Facility,Tower Farming,2462,527

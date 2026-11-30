@@ -1,0 +1,25 @@
+reference_type,value,description,unit,normal_min,normal_max
+quality_grade,Grade A - Premium,"Highest quality produce with perfect appearance, optimal size, and superior taste - suitable for high-end retail and restaurants",,,
+quality_grade,Grade B - Standard,Good quality produce with minor cosmetic imperfections but excellent nutritional value - ideal for general retail markets,,,
+quality_grade,Grade C - Commercial,Acceptable quality with noticeable cosmetic flaws but good nutritional content - suitable for food service and wholesale,,,
+quality_grade,Grade D - Processing,"Lower grade produce with significant cosmetic issues but safe for consumption - used for processed foods, juices, and sauces",,,
+quality_grade,Grade E - Livestock Feed,Produce not suitable for human consumption due to quality issues - repurposed as animal feed or compost material,,,
+sensor_type,Temperature,Ambient temperature measurement,°C,18,25
+sensor_type,Humidity,Relative humidity percentage,%,50,70
+sensor_type,Light Intensity,Photosynthetic photon flux density,PPFD,200,800
+sensor_type,pH Level,Acidity or alkalinity of the nutrient solution,pH,5,7
+sensor_type,Energy Usage,Total electrical energy consumed by the system,kWh,1,1000000
+sensor_type,CO2 Concentration,Carbon dioxide parts per million,ppm,400,1200
+sensor_type,Water Usage,Total water consumed by the system,L,1,1000000
+infrastructure_type,Hydroponic Facility,Soilless growing system where plants receive nutrients through mineral-rich water solutions in controlled environments,,,
+infrastructure_type,Aeroponic Facility,Soilless growing system where plant roots hang in air and are misted with nutrient solution at regular intervals,,,
+growing_system_type,Vertical Farming,Plants grown in vertically stacked layers with artificial LED lighting and precise nutrient delivery systems,,,
+growing_system_type,Tower Farming,Cylindrical or tower-shaped growing structures that maximize vertical space while minimizing floor footprint,,,
+growing_system_type,Flat Bed Farming,"Plants grown in horizontal beds or channels on a single level, giving uniform nutrient delivery and easy access for planting and harvesting",,,
+crop_category,Leafy Greens,"Fast-growing vegetables valued for their edible leaves, typically harvested young for optimal tenderness and flavor",,,
+crop_category,Herbs,"Aromatic plants used for flavoring, garnishing, or medicinal purposes, often requiring specific growing conditions for optimal oil content",,,
+crop_category,Microgreens,"Young vegetable greens harvested 1-3 weeks after germination, prized for intense flavor and high nutrient density",,,
+crop_category,Specialty Crops,"Premium, low-volume produce grown for niche markets and higher margins, including edible flowers and specialty vegetables",,,
+role,admin,"Sets things up, manages metadata and user access, and has full access to everything",,,
+role,manager,"Read-only access to the farms they oversee, including those farms' sensors, crops and harvest logs",,,
+role,operator,"Works on one farm: creates, updates and deletes its harvest logs and reads its farm and crop details, with no access to sensors",,,

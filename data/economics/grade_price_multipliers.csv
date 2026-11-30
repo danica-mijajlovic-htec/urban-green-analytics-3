@@ -1,0 +1,6 @@
+grade_id,grade_name,multiplier
+1,Grade A - Premium,1.40
+2,Grade B - Standard,1.00
+3,Grade C - Commercial,0.70
+4,Grade D - Processing,0.35
+5,Grade E - Livestock Feed,0.02
