@@ -10,3 +10,24 @@ dependencies = []
 dev = [
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "F",   # Pyflakes: unused imports and variables, undefined names
+    "E",   # pycodestyle errors: PEP 8 style errors
+    "W",   # pycodestyle warnings: trailing whitespace, blank lines
+    "I",   # isort: import order (the formatter does not sort imports)
+    "B",   # flake8-bugbear: likely bugs, e.g. mutable default arguments
+    "UP",  # pyupgrade: modern syntax for the project's Python version
+    "N",   # pep8-naming: naming conventions
+    "RUF", # Ruff-specific rules
+]
+ignore = [
+    "E501", # line length is handled by the formatter
+]
+
+[tool.ruff.format]
+quote-style = "double"
