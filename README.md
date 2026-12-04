@@ -43,3 +43,18 @@ fills up when its module arrives.
 ## Contributing
 
 Read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before your first pull request.
+
+## Development setup
+
+After cloning the repository:
+
+    uv sync
+    uv run pre-commit install
+
+Ruff will now format and lint your code before every commit.
+To run the checks manually on all files:
+
+    uv run pre-commit run --all-files
+
+The same checks run in CI on every pull request to `main`.
+Skipping the hook with `--no-verify` won't skip CI.
