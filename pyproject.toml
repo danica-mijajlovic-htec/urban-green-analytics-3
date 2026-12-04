@@ -5,3 +5,36 @@ description = "Urban Green Analytics Platform"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+]
+
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+indent-width = 4
+
+[tool.ruff.lint]
+select = [
+    "E4",    # Import conventions
+    "E7",    # Statements and comparisons
+    "E9",    # File I/O errors
+    "E501",  # Line length
+    "W505",  # Documentation line length
+    "F",     # Common Python errors
+    "I",     # Import sorting
+    "N",     # Naming conventions
+    "UP",    # Modern Python syntax
+]
+
+[tool.ruff.lint.pycodestyle]
+max-doc-length = 72
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
