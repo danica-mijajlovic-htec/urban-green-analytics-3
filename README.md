@@ -17,6 +17,22 @@ docker compose up -d
 This starts every service defined in `docker-compose.yaml`. The file starts out empty, and
 each module adds its services to it.
 
+## Development setup
+
+After cloning the repository, install the dependencies and the pre-commit hook:
+
+```
+uv sync
+uv run pre-commit install
+```
+
+From then on, Ruff formats and lints your code automatically before every commit.
+To run the checks on all files by hand:
+
+```
+uv run pre-commit run --all-files
+```
+
 ## Repository layout
 
 ```
