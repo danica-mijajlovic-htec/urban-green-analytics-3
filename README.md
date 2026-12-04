@@ -17,6 +17,30 @@ docker compose up -d
 This starts every service defined in `docker-compose.yaml`. The file starts out empty, and
 each module adds its services to it.
 
+## Development setup
+
+After cloning, set up the Python environment and install the pre-commit hook:
+
+```
+uv sync
+uv run pre-commit install
+```
+
+`uv sync` creates `.venv` with the project's Python version and the development
+tools pinned in `uv.lock`, including Ruff and pre-commit. `uv run pre-commit install`
+registers a Git hook in your clone, so Ruff lints and formats your changes before
+every commit. The hook lives only in your local `.git` folder, so every clone needs
+this step once.
+
+To run the same checks on the whole repository by hand:
+
+```
+uv run pre-commit run --all-files
+```
+
+Ruff's settings are in `pyproject.toml`. The hook runs Ruff through uv, so it always
+uses the version locked in `uv.lock`, the same one CI uses.
+
 ## Repository layout
 
 ```
