@@ -40,6 +40,26 @@ services/             one folder per running service, with its configuration
 The layout is fixed from the start and stays the same for the whole project. Each folder
 fills up when its module arrives.
 
+## Development setup
+
+After cloning, install the dependencies and the pre-commit hook:
+
+```bash
+uv sync
+uv run pre-commit install
+```
+
+The hook is not installed automatically, so you have to run the second command
+once on every fresh clone. Without it, nothing checks your code before you commit
+(CI still checks it on your pull request).
+
+To run the checks manually:
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+```
+
 ## Contributing
 
 Read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before your first pull request.
