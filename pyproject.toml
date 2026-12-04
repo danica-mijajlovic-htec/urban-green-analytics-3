@@ -10,3 +10,18 @@ dependencies = []
 dev = [
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors: basic style and syntax problems
+    "F",   # pyflakes: unused imports and variables, undefined names
+    "I",   # isort: import order
+    "B",   # flake8-bugbear: likely bugs, e.g. mutable default arguments
+    "UP",  # pyupgrade: outdated syntax for the Python version in use
+]
+
+[tool.ruff.format]
+quote-style = "double"
