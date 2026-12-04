@@ -43,3 +43,13 @@ fills up when its module arrives.
 ## Contributing
 
 Read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before your first pull request.
+
+
+### Pre-commit setup
+
+After cloning the repository, install the development dependencies and enable the pre-commit hook:
+
+```bash
+uv sync --locked
+uv run --locked pre-commit install
+```
