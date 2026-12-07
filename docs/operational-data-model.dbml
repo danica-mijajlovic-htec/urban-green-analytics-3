@@ -1,0 +1,305 @@
+Project urban_green {
+  database_type: 'PostgreSQL'
+  Note: 'Urban Green Analytics Platform - Operational Data Model'
+}
+
+
+// ==========================================
+// USERS AND ACCESS CONTROL
+// ==========================================
+
+Table roles {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+Table users {
+  id integer [pk, increment]
+  email varchar(254) [not null, unique]
+  full_name text [not null]
+  role_id integer [not null]
+  password_hash text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+Table user_farms {
+  user_id integer [not null]
+  farm_id integer [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (user_id, farm_id) [pk]
+  }
+
+  checks {
+    `updated_at >= created_at`
+  }
+
+  Note: 'A previously deleted assignment is reactivated instead of creating a duplicate assignment.'
+}
+
+
+// ==========================================
+// GEOGRAPHICAL LOCATIONS
+// ==========================================
+
+Table locations {
+  id integer [pk, increment]
+  city text [not null]
+  region text [not null]
+  country text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (city, region, country) [unique, name: 'uq_locations_geography']
+  }
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// FARM LOOKUP TABLES
+// ==========================================
+
+Table infrastructure_types {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+Table growing_system_types {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// FARMS
+// ==========================================
+
+Table farms {
+  id integer [pk, increment]
+  name text [not null, unique]
+
+  street_address text [not null]
+  location_id integer [not null]
+
+  latitude numeric(8,6) [not null]
+  longitude numeric(9,6) [not null]
+
+  infrastructure_type_id integer [not null]
+  growing_system_type_id integer [not null]
+
+  floor_area_sq_m numeric(10,2) [not null]
+  growing_beds integer [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `latitude BETWEEN -90 AND 90`
+    `longitude BETWEEN -180 AND 180`
+    `floor_area_sq_m > 0`
+    `growing_beds >= 0`
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// SENSORS
+// ==========================================
+
+Table sensor_types {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  unit text [not null]
+  normal_min numeric [not null]
+  normal_max numeric [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `normal_min <= normal_max`
+    `updated_at >= created_at`
+  }
+}
+
+Table sensors {
+  id integer [pk, increment]
+  farm_id integer [not null]
+  sensor_type_id integer [not null]
+  serial_number text [not null, unique]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    farm_id
+  }
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// CROPS
+// ==========================================
+
+Table crop_categories {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+Table crops {
+  id integer [pk, increment]
+  name text [not null, unique]
+  crop_category_id integer [not null]
+  description text
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// HARVESTS
+// ==========================================
+
+Table quality_grades {
+  id integer [pk, increment]
+  name text [not null, unique]
+  description text [not null]
+
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  checks {
+    `updated_at >= created_at`
+  }
+}
+
+Table harvests {
+  id integer [pk, increment]
+  farm_id integer [not null]
+  crop_id integer [not null]
+  quality_grade_id integer [not null]
+
+  weight_kg numeric(12,2) [not null]
+  harvested_at bigint [not null]
+
+  created_at bigint [not null, note: 'Mapped from logged_at in harvests_export.csv.']
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (farm_id, harvested_at)
+    updated_at
+  }
+
+  checks {
+    `weight_kg > 0`
+    `harvested_at <= created_at`
+    `updated_at >= created_at`
+  }
+}
+
+
+// ==========================================
+// RELATIONSHIPS
+// ==========================================
+
+// Users and roles
+
+Ref: users.role_id > roles.id [delete: restrict]
+
+// User farm assignments
+
+Ref: user_farms.user_id > users.id [delete: restrict]
+Ref: user_farms.farm_id > farms.id [delete: restrict]
+
+// Farms and farm metadata
+
+Ref: farms.location_id > locations.id [delete: restrict]
+Ref: farms.infrastructure_type_id > infrastructure_types.id [delete: restrict]
+Ref: farms.growing_system_type_id > growing_system_types.id [delete: restrict]
+
+// Sensors
+
+Ref: sensors.farm_id > farms.id [delete: restrict]
+Ref: sensors.sensor_type_id > sensor_types.id [delete: restrict]
+
+// Crops
+
+Ref: crops.crop_category_id > crop_categories.id [delete: restrict]
+
+// Harvests
+
+Ref: harvests.farm_id > farms.id [delete: restrict]
+Ref: harvests.crop_id > crops.id [delete: restrict]
+Ref: harvests.quality_grade_id > quality_grades.id [delete: restrict]
