@@ -1,0 +1,142 @@
+Table users {
+  id integer [primary key]
+  email varchar [not null, unique, note: 'unique only where is_deleted is false']
+  full_name varchar [not null]
+  role_id integer [not null, ref: > role.id]
+  password_hash varchar [not null, note: 'initial password is not stored, only hash']
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table farms {
+  id integer [primary key]
+  name varchar [not null, unique, note: 'unique only where is_deleted is false']
+  street_address varchar [not null]
+  city_id integer [not null, ref: > cities.id]
+  latitude decimal(9,6) [not null]
+  longitude decimal(9,6) [not null]
+  infrastructure_type_id integer [not null, ref: > infrastructure_type.id]
+  growing_system_type_id integer [not null, ref: > growing_system_type.id]
+  floor_area_sq_m integer [not null]
+  growing_beds integer [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table sensors{
+  id integer [primary key]
+  farm_id integer [not null, ref: > farms.id]
+  serial_number varchar [not null, unique, note: 'unique only where is_deleted is false']
+  sensor_type_id integer [not null, ref: > sensor_type.id]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table harvest {
+  id integer [primary key]
+  farm_id integer [not null, ref: > farms.id]
+  crop_id integer [not null, ref: > crops.id]
+  quality_grade_id integer [not null, ref: > quality_grade.id]
+  weight_kg decimal(10,2) [not null]
+  harvested_at bigint [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table crops {
+  id integer [primary key]
+  name varchar [not null, unique] 
+  category_id integer [not null, ref: > crop_category.id]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table role {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table cities {
+  id integer [primary key]
+  name varchar [not null]
+  region varchar [not null]
+  country varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (name, region, country) [unique]
+  }
+}
+
+Table quality_grade {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table sensor_type {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  unit varchar [not null]
+  normal_min decimal(10,2) [not null]
+  normal_max decimal(10,2) [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table infrastructure_type {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table growing_system_type {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table crop_category {
+  id integer [primary key]
+  name varchar [not null, unique]
+  description varchar [not null]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+}
+
+Table user_farms {
+  id integer [primary key]
+  user_id integer [not null, ref: > users.id]
+  farm_id integer [not null, ref: > farms.id]
+  created_at bigint [not null]
+  updated_at bigint [not null]
+  is_deleted boolean [not null, default: false]
+
+  indexes {
+    (user_id, farm_id) [unique, note: 'unique only where is_deleted is false']
+  }
+}
