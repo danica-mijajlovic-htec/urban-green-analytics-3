@@ -6,7 +6,7 @@ The schema contains 13 tables: 7 lookup tables, 5 entity tables, and 1 assignmen
 
 Every table has `created_at` and `updated_at` (`bigint` epoch seconds, UTC, as on the rest of the platform) and `is_deleted` (default `false`). Rows are only flagged and never removed, so the next module's pipelines, which find changes through `updated_at`, can also see deletions.
 
-Every table has a surrogate `id`, because names and emails can change. Lookups use `integer` since they hold a handful of rows and the other tables use `bigint`. A foreign key has the same type as the id it points to.
+Every table has a surrogate `id` of type `integer`, because names and emails can change. All keys use the same type, so a foreign key always matches the id it points to.
 
 All columns are `NOT NULL`.
 
