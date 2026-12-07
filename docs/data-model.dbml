@@ -2,7 +2,7 @@ Table users {
   id integer [primary key]
   email varchar [not null, unique, note: 'unique only where is_deleted is false']
   full_name varchar [not null]
-  role_id integer [not null, ref: > role.id]
+  role_id integer [not null, ref: > roles.id]
   password_hash varchar [not null, note: 'initial password is not stored, only hash']
   created_at bigint [not null]
   updated_at bigint [not null]
@@ -16,8 +16,8 @@ Table farms {
   city_id integer [not null, ref: > cities.id]
   latitude decimal(9,6) [not null, check: `latitude between -90 and 90`]
   longitude decimal(9,6) [not null, check: `longitude between -180 and 180`]
-  infrastructure_type_id integer [not null, ref: > infrastructure_type.id]
-  growing_system_type_id integer [not null, ref: > growing_system_type.id]
+  infrastructure_type_id integer [not null, ref: > infrastructure_types.id]
+  growing_system_type_id integer [not null, ref: > growing_system_types.id]
   floor_area_sq_m integer [not null, check: `floor_area_sq_m > 0`]
   growing_beds integer [not null, check: `growing_beds >= 0`]
   created_at bigint [not null]
@@ -25,22 +25,22 @@ Table farms {
   is_deleted boolean [not null, default: false]
 }
 
-Table sensors{
+Table sensors {
   id integer [primary key]
   farm_id integer [not null, ref: > farms.id]
   serial_number varchar [not null, unique, note: 'unique only where is_deleted is false']
-  sensor_type_id integer [not null, ref: > sensor_type.id]
+  sensor_type_id integer [not null, ref: > sensor_types.id]
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
 }
 
-Table harvest {
+Table harvests {
   id integer [primary key]
   farm_id integer [not null, ref: > farms.id]
   crop_id integer [not null, ref: > crops.id]
-  quality_grade_id integer [not null, ref: > quality_grade.id]
-  weight_kg decimal(10,2) [not null]
+  quality_grade_id integer [not null, ref: > quality_grades.id]
+  weight_kg decimal(10,2) [not null,  check: `weight_kg > 0`]
   harvested_at bigint [not null]
   created_at bigint [not null]
   updated_at bigint [not null]
@@ -54,14 +54,14 @@ Table harvest {
 Table crops {
   id integer [primary key]
   name varchar [not null, unique] 
-  category_id integer [not null, ref: > crop_category.id]
+  category_id integer [not null, ref: > crop_categories.id]
   description varchar [not null]
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
 }
 
-Table role {
+Table roles {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
@@ -84,7 +84,7 @@ Table cities {
   }
 }
 
-Table quality_grade {
+Table quality_grades {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
@@ -93,7 +93,7 @@ Table quality_grade {
   is_deleted boolean [not null, default: false]
 }
 
-Table sensor_type {
+Table sensor_types {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
@@ -109,7 +109,7 @@ Table sensor_type {
   }
 }
 
-Table infrastructure_type {
+Table infrastructure_types {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
@@ -118,7 +118,7 @@ Table infrastructure_type {
   is_deleted boolean [not null, default: false]
 }
 
-Table growing_system_type {
+Table growing_system_types {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
@@ -127,7 +127,7 @@ Table growing_system_type {
   is_deleted boolean [not null, default: false]
 }
 
-Table crop_category {
+Table crop_categories {
   id integer [primary key]
   name varchar [not null, unique]
   description varchar [not null]
