@@ -14,12 +14,12 @@ Table farms {
   name varchar [not null, unique, note: 'unique only where is_deleted is false']
   street_address varchar [not null]
   city_id integer [not null, ref: > cities.id]
-  latitude decimal(9,6) [not null]
-  longitude decimal(9,6) [not null]
+  latitude decimal(9,6) [not null, check: `latitude between -90 and 90`]
+  longitude decimal(9,6) [not null, check: `longitude between -180 and 180`]
   infrastructure_type_id integer [not null, ref: > infrastructure_type.id]
   growing_system_type_id integer [not null, ref: > growing_system_type.id]
-  floor_area_sq_m integer [not null]
-  growing_beds integer [not null]
+  floor_area_sq_m integer [not null, check: `floor_area_sq_m > 0`]
+  growing_beds integer [not null, check: `growing_beds >= 0`]
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
@@ -45,6 +45,10 @@ Table harvest {
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
+
+  checks {
+    `harvested_at <= created_at`
+  }
 }
 
 Table crops {
@@ -99,6 +103,10 @@ Table sensor_type {
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
+
+  checks {
+    `normal_min <= normal_max`
+  }
 }
 
 Table infrastructure_type {

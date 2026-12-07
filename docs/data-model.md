@@ -76,5 +76,6 @@ Prices and tariffs in `data/economics/` are not part of this model.
 | 10 | Soft delete | `is_deleted` flag, no `DELETE`, no `ON DELETE CASCADE`. | Pipelines read only changed rows via `updated_at`, and a deleted row would never reach them. History stays intact. | Physical delete; moving deleted rows to an archive table. |
 | 11 | Numbers | `decimal(9,6)` for coordinates, `decimal(10,2)` for weight and sensor ranges, `integer` for area and beds. | Exact values without floating-point rounding. Room for values like pH 5.5. | `float` / `double`. |
 | 12 | Economics | Prices and tariffs from `data/economics/` are not in the model. | They do not go into Postgres and come back in a later module. | – |
+| 13 | Check constraints | Coordinates within valid ranges, positive area and weight, `normal_min <= normal_max`, `harvested_at <= created_at`. | The database refuses values that cannot be true, instead of relying on the application. | Validation only in the application. |
 
 DBML cannot express partial indexes, so the condition `WHERE is_deleted = false` is recorded as a note on the column.
