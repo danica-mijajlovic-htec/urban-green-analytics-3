@@ -12,6 +12,7 @@
 CREATE INDEX idx_users_role_id ON users (role_id);
 
 -- farms
+
 CREATE INDEX idx_farms_city_id ON farms (city_id);
 CREATE INDEX idx_farms_infrastructure_type_id ON farms (infrastructure_type_id);
 CREATE INDEX idx_farms_growing_system_type_id ON farms (growing_system_type_id);
@@ -36,4 +37,5 @@ CREATE INDEX idx_sensors_sensor_type_id ON sensors (sensor_type_id);
 -- user_farms
 -- user_id has no index of its own: the unique constraint (user_id, farm_id)
 -- starts with user_id, so its index already serves it.
+
 CREATE INDEX idx_user_farms_farm_id ON user_farms (farm_id);
