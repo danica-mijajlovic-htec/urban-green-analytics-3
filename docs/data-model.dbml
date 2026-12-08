@@ -1,18 +1,20 @@
 Table city {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null]
   region text [not null]
   country text [not null]
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
 
-  
+   Indexes {
+    (name, region, country) [unique]
+  }
 }
 
 Table farm {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null]
   street_address text [not null]
   city_id int [not null, ref: > city.id]
   latitude numeric(9,6) [not null, note: 'CHECK -90..90']
@@ -24,6 +26,10 @@ Table farm {
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
+
+  Indexes {
+    name [unique]
+  }
 
 }
 
@@ -50,12 +56,12 @@ Table crop {
 }
 
 Table harvest {
-  id bigint [pk, increment]
+  id int [pk, increment]
   farm_id int [not null, ref: > farm.id]
   crop_id int [not null, ref: > crop.id]
   quality_grade_id int [not null, ref: > quality_grade.id]
   weight_kg numeric(10,2) [not null, note: 'CHECK >= 0']
-  harvested_at bigint [not null, note: 'kada je ubrano, epoch sekunde UTC']
+  harvested_at bigint [not null]
   created_at bigint [not null, default: `extract(epoch from now())::bigint`, note: 'kada je uneto (logged_at u exportu)']
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
@@ -70,7 +76,7 @@ Table account {
   email text [not null, unique]
   full_name text [not null]
   role_id int [not null, ref: > role.id]
-  password_hash text [not null, note: 'hash (bcrypt/argon2), nikad lozinka u čistom tekstu']
+  password_hash text [not null, note: 'hash (bcrypt/argon2)']
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
