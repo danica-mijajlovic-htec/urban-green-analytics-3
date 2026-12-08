@@ -5,14 +5,14 @@
 -- joins and parent checks.
 CREATE INDEX sensors_farm_id_idx ON sensors (farm_id);
 
--- harvests: the API asks "harvests of one farm in a time range". One composite
--- index serves that query. Its leading column is farm_id, so it also covers the
--- foreign key and no separate farm_id index is needed.
-CREATE INDEX harvests_farm_id_harvested_at_idx ON harvests (farm_id, harvested_at);
+-- harvests: the largest table, and the next module's pipelines pick up only rows
+-- changed since their last run, so they filter by updated_at. Without this index
+-- every run would read the whole table.
+CREATE INDEX harvests_updated_at_idx ON harvests (updated_at);
 
 -- user_farms: "users that can access a farm" (the reverse of the unique index,
 -- which starts with user_id). Partial, because queries only want active access.
-CREATE INDEX user_farms_farm_id_idx ON user_farms (farm_id) WHERE NOT is_deleted;
+CREATE INDEX user_farms_farm_id_idx ON user_farms (farm_id);
 
 -- harvests: the biggest table. Reports by crop and by quality grade across all
 -- farms; both columns are also foreign keys.
