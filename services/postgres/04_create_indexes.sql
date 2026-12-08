@@ -18,9 +18,9 @@ CREATE INDEX idx_sensors_sensor_type_id ON sensors (sensor_type_id);
 CREATE INDEX idx_harvests_farm_id_harvested_at ON harvests (farm_id, harvested_at);
 
 -- harvests: the pipelines only pick up rows changed since their last run,
--- so they filter by updated_at. harvests is the largest table, and without
--- this index every run would read the whole table.
-CREATE INDEX idx_harvests_farm_id_updated_at ON harvests (farm_id, updated_at);
+-- so they filter by updated_at alone. harvests is the largest
+-- table, and without this index every run would read the whole table.
+CREATE INDEX idx_harvests_updated_at ON harvests (updated_at);
 
 -- harvests: to find harvests by crop or by quality grade
 CREATE INDEX idx_harvests_crop_id ON harvests (crop_id);
