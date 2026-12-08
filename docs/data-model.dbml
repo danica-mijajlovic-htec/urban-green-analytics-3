@@ -7,14 +7,13 @@ Table city {
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
 
-   Indexes {
-    (name, region, country) [unique]
-  }
+  note: 'unique (name, region, country) where is_deleted = false'
+
 }
 
 Table farm {
   id int [pk, increment]
-  name text [not null]
+  name text [not null,  note: 'unique where is_deleted = false']
   street_address text [not null]
   city_id int [not null, ref: > city.id]
   latitude numeric(9,6) [not null, note: 'CHECK -90..90']
@@ -27,17 +26,13 @@ Table farm {
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
 
-  Indexes {
-    name [unique]
-  }
-
 }
 
 Table sensor {
   id int [pk, increment]
   farm_id int [not null, ref: > farm.id]
   sensor_type_id int [not null, ref: > sensor_type.id]
-  serial_number text [not null, unique]
+  serial_number text [not null, note: 'unique where is_deleted = false']
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
@@ -47,7 +42,7 @@ Table sensor {
 
 Table crop {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   crop_category_id int [not null, ref: > crop_category.id]
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
@@ -62,7 +57,7 @@ Table harvest {
   quality_grade_id int [not null, ref: > quality_grade.id]
   weight_kg numeric(10,2) [not null, note: 'CHECK >= 0']
   harvested_at bigint [not null]
-  created_at bigint [not null, default: `extract(epoch from now())::bigint`, note: 'kada je uneto (logged_at u exportu)']
+  created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
 
@@ -73,7 +68,7 @@ Table harvest {
 
 Table account {
   id int [pk, increment]
-  email text [not null, unique]
+  email text [not null, note: 'unique where is_deleted = false']
   full_name text [not null]
   role_id int [not null, ref: > role.id]
   password_hash text [not null, note: 'hash (bcrypt/argon2)']
@@ -91,14 +86,12 @@ Table user_farm {
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
   is_deleted boolean [not null, default: false]
 
-  Indexes {
-    (user_id, farm_id) [unique]
-  }
+  note: 'unique (user_id, farm_id) where is_deleted = false'
 }
 
 Table quality_grade {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
@@ -109,7 +102,7 @@ Table quality_grade {
 
 Table sensor_type {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   unit text [not null]
   normal_min numeric [not null]
@@ -123,7 +116,7 @@ Table sensor_type {
 
 Table infrastructure_type {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
@@ -134,7 +127,7 @@ Table infrastructure_type {
 
 Table growing_system_type {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
@@ -145,7 +138,7 @@ Table growing_system_type {
 
 Table crop_category {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]
@@ -156,7 +149,7 @@ Table crop_category {
 
 Table role {
   id int [pk, increment]
-  name text [not null, unique]
+  name text [not null, note: 'unique where is_deleted = false']
   description text
   created_at bigint [not null, default: `extract(epoch from now())::bigint`]
   updated_at bigint [not null, default: `extract(epoch from now())::bigint`]

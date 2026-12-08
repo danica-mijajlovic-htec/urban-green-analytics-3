@@ -25,3 +25,23 @@ A user is a person who signs in to the platform through the API, and one table c
 ## User farm:
 A user farm is one assignment of a user to a farm. It exists because the relationship is many-to-many: a manager oversees several farms and a farm can have several users, so each pair gets its own row. The export stores this as a semicolon-separated list in one cell, so on import each name becomes one row. Admins have no rows because they see everything, and an operator has exactly one, a rule enforced by the API and not by the table. The rejected alternative is a `farm_id` column on account, which would treat operators differently and could not hold a manager's several farms. Removing an assignment only marks the row as deleted, so the pair is unique only among live rows.
 
+## Unique constraints:
+A plain unique constraint would also count deleted rows, so a deleted farm would block its name forever. DBML cannot express a partial index, so the model carries each rule as a note and the real indexes are listed here. They are created in the next ticket.
+
+```sql
+CREATE UNIQUE INDEX uq_city_name_region_country ON city (name, region, country) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_farm_name ON farm (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_sensor_serial_number ON sensor (serial_number) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_crop_name ON crop (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_account_email ON account (lower(email)) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_user_farm_user_id_farm_id ON user_farm (user_id, farm_id) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_quality_grade_name ON quality_grade (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_sensor_type_name ON sensor_type (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_infrastructure_type_name ON infrastructure_type (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_growing_system_type_name ON growing_system_type (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_crop_category_name ON crop_category (name) WHERE is_deleted = false;
+CREATE UNIQUE INDEX uq_role_name ON role (name) WHERE is_deleted = false;
+```
+
+
+
