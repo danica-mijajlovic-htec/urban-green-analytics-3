@@ -1,3 +1,23 @@
 name: urban-green
 
-services: {}
+services: 
+  postgres:
+    image: postgres:18
+    container_name: urban-green-postgres
+    environment: 
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    restart: unless-stopped   # restart always unless manually stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"] # cmd shell because we need to use environment variables
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes: 
+      - postgres-data:/var/lib/postgresql
+volumes: 
+  postgres-data:
+    
