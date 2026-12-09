@@ -1,8 +1,8 @@
 name: urban-green
 
 services: 
-  postgres:
-    image: postgres:18
+  urban-green-postgres:
+    build: ./services/postgres
     container_name: urban-green-postgres
     environment: 
       POSTGRES_USER: ${POSTGRES_USER}
@@ -17,8 +17,6 @@ services:
       timeout: 5s
       retries: 5
     volumes: 
-      - postgres-data:/var/lib/postgresql
-      - ./services/postgres:/docker-entrypoint-initdb.d:ro
+      - urban-green-postgres-data:/var/lib/postgresql
 volumes: 
-  postgres-data:
-    
+  urban-green-postgres-data:
