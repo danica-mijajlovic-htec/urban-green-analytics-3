@@ -3,10 +3,7 @@
 The operational database of the platform. The API reads and writes it,
 and the pipelines extract from it.
 
-It runs the official `postgres:17` image. On the first start it runs the
-numbered SQL scripts in this folder (`01_...` to `04_...`) in alphabetical
-order. They create the schema from the data model in `docs/`. The tables
-are empty, because loading the data is a separate ticket.
+It builds a custom image from `postgres:17`. The Dockerfile copies the numbered SQL scripts from `db/init/` (`01_...` to `04_...`) into the image. On the first start, with an empty data volume, Postgres runs them in alphabetical order. They create the schema from the data model in `docs/`. The tables are empty, because loading the data is a separate ticket.
 
 ## Start
 
