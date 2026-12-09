@@ -13,14 +13,16 @@ CREATE TABLE users (
 
 );
 
-CREATE TABLE user_farms (
+CREATE TABLE user_premissions (
     id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id    bigint  NOT NULL REFERENCES users (id),
-    farm_id    bigint  NOT NULL REFERENCES farms (id),
+    role_id    bigint  NOT NULL REFERENCES roles (id),
+    farm_id    bigint  REFERENCES farms (id),
     created_at bigint  NOT NULL DEFAULT epoch_now(),
     updated_at bigint  NOT NULL DEFAULT epoch_now(),
     is_deleted boolean NOT NULL DEFAULT false,
 
-    CONSTRAINT user_farms_user_id_farm_id_uq UNIQUE (user_id, farm_id)
+    CONSTRAINT user_premissions_user_id_uq UNIQUE (user_id, farm_id, role_id),
+    CONSTRAINT user_premissions_user_id_role_id_uq UNIQUE (user_id, role_id)
 
 );
