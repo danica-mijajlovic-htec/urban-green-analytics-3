@@ -2,10 +2,8 @@
 name: urban-green
 
 services:
-  postgres-operational:
+  postgres-operational-db:
     container_name: urban-green-postgres-operational
-    image: urban-green-postgres-operational:17
-
     build:
       context: ./services/postgres
       dockerfile: Dockerfile

@@ -6,8 +6,8 @@ logs and farm metadata and turns them into dashboards for the people running
 the farms, a daily written summary, and answers to questions asked in plain
 language.
 
-The platform is built during the Fusion Internship, one service at a time, and
-every service runs locally in Docker.
+The platform is built during the Fusion Internship, one service at a time,
+and every service runs locally in Docker.
 
 ## Prerequisites
 
@@ -36,7 +36,7 @@ From the repository root, run:
 docker compose up -d --build
 ```
 
-This builds locally defined images and starts the services defined in
+This builds locally defined images and starts every service defined in
 `docker-compose.yaml`. Each module adds its services to the platform.
 
 Check the service status:
@@ -58,7 +58,7 @@ is stopped.
 
 | Service | Compose service name | Documentation |
 | --- | --- | --- |
-| PostgreSQL operational database | `postgres-operational` | [PostgreSQL README](services/postgres/README.md) |
+| PostgreSQL operational database | `postgres-operational-db` | [PostgreSQL README](services/postgres/README.md) |
 
 ## Repository layout
 
@@ -92,6 +92,9 @@ Each folder fills up when its module arrives.
 
 The operational database schema follows the
 [operational data model](docs/data-model.md).
+
+The database model is defined in
+[docs/data-model.dbml](docs/data-model.dbml).
 
 ## Contributing
 

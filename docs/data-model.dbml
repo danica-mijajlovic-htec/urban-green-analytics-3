@@ -61,9 +61,7 @@ Table cities {
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
 
-  indexes {
-    (name, region, country) [unique]
-  }
+  note: 'The combination of name, region, and country is unique to avoid ambiguity between cities with the same name in different regions or countries.'
 }
 
 // ---------- Core tables ----------
@@ -145,5 +143,12 @@ Table user_permissions {
   created_at bigint [not null]
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
+
+    Note: '''
+    A user can hold different roles across different farms,
+    but only one role per farm.
+    The API must prevent duplicate global role assignments
+    and enforce one role per user per farm.
+  '''
 
 }
