@@ -1,23 +1,25 @@
 name: urban-green
 
 services:
-  app-db:
-    build: ./services/postgres
+  postgres-operational-db:
+    build:
+      context: ./services/postgres
+      dockerfile: Dockerfile
+    container_name: postgres-operational-db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${APP_DB_USER}
       POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
       POSTGRES_DB: ${APP_DB_NAME}
     ports:
-      - "${APP_DB_PORT:-5432}:5432"
+      - "${APP_DB_PORT}:5432"
     volumes:
-      - app-db-data:/var/lib/postgresql
+      - postgres-operational-db_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    restart: unless-stopped
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 volumes:
-  app-db-data:
+  postgres-operational-db_data:
