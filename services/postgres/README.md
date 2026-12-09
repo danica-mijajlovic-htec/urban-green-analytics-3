@@ -20,7 +20,7 @@ It builds a custom image from `postgres:17`. The Dockerfile copies the numbered 
    docker compose ps
    ```
 
-Data is kept in the named volume `postgres_data`, so it survives
+Data is kept in the named volume `postgres-operational-db_data`, so it survives
 `docker compose down` and `docker compose up -d`.
 
 ## Connect
@@ -28,7 +28,7 @@ Data is kept in the named volume `postgres_data`, so it survives
 | Setting | Value |
 | --- | --- |
 | Host | `localhost` |
-| Port | `5432` |
+| Port | `POSTGRES_PORT` from `.env` (default: 5432) |
 | User | `POSTGRES_USER` from `.env` |
 | Password | `POSTGRES_PASSWORD` from `.env` |
 | Database | `POSTGRES_DB` from `.env` |
@@ -36,7 +36,7 @@ Data is kept in the named volume `postgres_data`, so it survives
 With psql:
 
 ```bash
-docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>
+docker compose exec postgres-operational-db psql -U <POSTGRES_USER> -d <POSTGRES_DB>
 ```
 
 With DBeaver, create a PostgreSQL connection with the values above.
@@ -47,10 +47,10 @@ The scripts only run when the volume is empty. After changing a script:
 
 ```bash
 docker compose down -v
-docker compose up -d
+docker compose up -d --build
 ```
 
 **Warning:** `-v` deletes the volume and all data in it.
 
 If a script fails, the container stops. Check why with
-`docker compose logs postgres`.
+`docker compose logs postgres-operational-db`.
