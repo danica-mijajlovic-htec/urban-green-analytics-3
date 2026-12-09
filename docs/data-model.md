@@ -61,7 +61,8 @@ Rejected: one generic table (can't enforce the kind) and enums (no room for
 descriptions, units or `created_at`/`updated_at`/`is_deleted`).
 
 **2. Cities are their own table.** Region and country depend on the city, not
-the farm (third normal form).
+the farm (third normal form). The combination of city name, region and country
+is unique.
 Rejected: city columns on farms (repeats and typos) and separate region and
 country tables (too much for seven cities in one country).
 
@@ -72,10 +73,11 @@ and an operator on another, and "what can this user do, and where" is one
 query for every role. This replaced a `role_id` column on users plus a
 `user_farms` table, after the team agreed at standup that a user should be
 able to hold more than one role.
-Postgres treats two empty values as different, so one unique constraint would
-not stop duplicate rows without a farm. Two partial unique indexes cover the
-rows with a farm and the rows without one.
-The API checks that admin rows have no farm and manager and operator rows have one.
+
+The API is responsible for checking that admin rows have no farm and
+manager and operator rows have one. The database does not enforce
+uniqueness of permission assignments.
+
 Rejected: `role_id` on users (only one role per user) and a farm column for
 operators plus a table for managers (a special case in every query).
 
@@ -83,17 +85,27 @@ operators plus a table for managers (a special case in every query).
 Rejected: natural keys (changes ripple through references, and harvests have
 none) and UUIDs (larger, no benefit here).
 
-**5. Unique constraints include deleted rows.** Every name, email and serial
-number points to exactly one entity, also in analytics. A deleted row is
-restored, not recreated.
-Rejected: partial unique indexes that skip deleted rows (two farms could share
-a name in reports). The partial indexes on `user_permissions` filter on
-`farm_id`, not on `is_deleted`, so they follow this rule too.
+**5. Unique constraints include deleted rows.** Existing unique constraints
+apply to both active and soft-deleted records, so unique identifiers remain
+stable, including in analytics. A deleted row is restored, not recreated
+with the same unique values.
 
-**6. Types and checks.** `weight_kg` is `numeric(10,2)` (no rounding errors
-in revenue). Area, beds and weight must be positive, coordinates must be
+Rejected: partial unique indexes that skip deleted rows (two farms could share
+a name in reports).
+
+**6. Types and checks.** `weight_kg` is `numeric(10,2)` to preserve exact
+decimal values. Area, beds and weight must be positive, coordinates must be
 valid, `harvested_at` can't be after `created_at`, and `normal_min` must be
 below `normal_max`.
+
+**7. Minimal indexing strategy.** Primary keys and unique constraints
+automatically create indexes. Additional indexes are defined on
+`harvests.farm_id` for farm-scoped harvest queries and
+`harvests.updated_at` for incremental extraction into analytical storage.
+
+Other indexes are intentionally omitted until actual query patterns and
+measured performance justify them. This avoids unnecessary storage overhead
+and index maintenance costs.
 
 ## Mapping from the export files
 
