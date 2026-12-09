@@ -1,14 +1,16 @@
 # Postgres
 
 The platform's operational database. The API reads and writes it, and later
-modules extract from it.
+modules extract from it. In `docker-compose.yaml` the service is called
+`app-db`, after its role.
 
-- Image: `postgres:18`, pinned to major version 18.
-- Data: stored in the named volume `postgres-data`, so it survives
+- Image: built from the `Dockerfile` in this folder, on top of `postgres:18`
+  (pinned to major version 18).
+- Data: stored in the named volume `app-db-data`, so it survives
   `docker compose down`.
 - Health check: `pg_isready`, so other services can wait until the database
   accepts connections.
-- Schema: created on the first start by the numbered SQL scripts in this folder.
+- Schema: created on the first start by the numbered SQL scripts in `init/`.
 
 ## Configuration
 
@@ -29,7 +31,7 @@ The image reads these only on the first start, when the volume is empty.
 From the repository root:
 
 ```
-docker compose up -d postgres
+docker compose up -d --build app-db
 docker compose ps
 ```
 
@@ -40,7 +42,7 @@ Wait until the status shows `(healthy)`.
 **psql** inside the container:
 
 ```
-docker compose exec postgres psql -U <APP_DB_USER> -d <APP_DB_NAME>
+docker compose exec app-db psql -U <APP_DB_USER> -d <APP_DB_NAME>
 ```
 
 **DBeaver** or any other client on your machine:
@@ -55,29 +57,27 @@ docker compose exec postgres psql -U <APP_DB_USER> -d <APP_DB_NAME>
 
 ## Schema
 
-This folder is mounted into the container as `/docker-entrypoint-initdb.d`.
+The `Dockerfile` copies `init/` into the image as `/docker-entrypoint-initdb.d`.
 On the first start, Postgres runs the `.sql` files in alphabetical order, so
 they are numbered:
 
 - `01` to `06`: lookup tables (roles, quality grades, sensor types,
   infrastructure types, growing system types, crop categories)
-- `07` to `13`: cities, farms, crops, sensors, harvests, users, user_farms,
-  in an order where every referenced table already exists
+- `07` to `13`: cities, farms, crops, sensors, harvests, users and the
+  user-to-farm assignments, in an order where every referenced table already exists
 - `14_indexes.sql`: indexes for foreign keys and expected lookups, each with
   a comment saying why it is there
-
-Other files in this folder, such as this README, are ignored.
 
 The design behind the schema is in [`docs/data-model.md`](../../docs/data-model.md).
 
 ## Recreate from scratch
 
-The scripts only run when the data volume is empty. After changing a script,
-or to start over:
+The scripts are part of the image and only run when the data volume is empty.
+After changing a script, or to start over, rebuild the image and delete the volume:
 
 ```
 docker compose down -v
-docker compose up -d postgres
+docker compose up -d --build app-db
 ```
 
 `down -v` deletes the volume and **all data in it**.
@@ -87,5 +87,5 @@ docker compose up -d postgres
 If a script fails, the container stops. The logs show why:
 
 ```
-docker compose logs postgres
+docker compose logs app-db
 ```
