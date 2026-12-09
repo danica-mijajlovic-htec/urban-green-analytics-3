@@ -1,8 +1,14 @@
+
 name: urban-green
 
 services:
-  postgres:
-    image: postgres:17
+  postgres-operational:
+    container_name: urban-green-postgres-operational
+    image: urban-green-postgres-operational:17
+
+    build:
+      context: ./services/postgres
+      dockerfile: Dockerfile
 
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
@@ -13,8 +19,7 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./services/postgres:/docker-entrypoint-initdb.d:ro
+      - postgres_operational_data:/var/lib/postgresql/data
 
     healthcheck:
       test:
@@ -26,4 +31,4 @@ services:
       start_period: 30s
 
 volumes:
-  postgres_data:
+  postgres_operational_data:

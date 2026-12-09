@@ -78,24 +78,21 @@ CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
     full_name VARCHAR(150) NOT NULL,
-    role_id BIGINT NOT NULL REFERENCES roles (id),
     password_hash VARCHAR(255) NOT NULL,
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
     is_deleted BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- Farm assignments for API users.
-CREATE TABLE user_farms (
+-- Global and farm-specific role assignments for API users.
+CREATE TABLE user_permissions (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users (id),
-    farm_id BIGINT NOT NULL REFERENCES farms (id),
+    role_id BIGINT NOT NULL REFERENCES roles (id),
+    farm_id BIGINT REFERENCES farms (id),
     created_at BIGINT NOT NULL,
     updated_at BIGINT NOT NULL,
-    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
-
-    CONSTRAINT uq_user_farms_user_farm
-        UNIQUE (user_id, farm_id)
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 COMMIT;
