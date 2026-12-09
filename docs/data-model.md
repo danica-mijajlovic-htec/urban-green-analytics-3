@@ -42,13 +42,16 @@ a plain link between farms and crops.
 
 ### Users and access
 
-- A **user** has exactly one **role**. A role can be assigned to zero or more users.
-- Users and farms are in a many-to-many relationship. A user can be assigned
-  to zero or more farms, and a farm can have one or more users. This is stored
-  in **user_farms**, where each row assigns one user to one farm:
-  - an admin has no rows,
-  - an operator has one row,
-  - a manager has one row per farm they oversee.
+- A user's roles and farms are stored in **user_permissions**. Each row gives
+  one user one **role**, on one farm or on none:
+  - an admin has one row with no farm,
+  - a manager has one row per farm they oversee,
+  - an operator has one row for their farm.
+- A user can have zero or more permissions, and so can hold several roles.
+  Each permission belongs to exactly one user and one role.
+- A role can appear in zero or more permissions.
+- A farm can appear in zero or more permissions, and a permission is on at most
+  one farm.
 
 ## Decisions
 
@@ -62,9 +65,19 @@ the farm (third normal form).
 Rejected: city columns on farms (repeats and typos) and separate region and
 country tables (too much for seven cities in one country).
 
-**3. One assignment table for every role.** The same join works for every role.
-Rejected: a farm column for operators plus a table for managers (a special
-case in every query). The API enforces that an operator has exactly one farm.
+**3. One permissions table for roles and farms.** `user_permissions` holds
+`(user_id, role_id, farm_id)`, with `farm_id` empty for roles that are not tied
+to a farm. A user can hold several roles, for example a manager of some farms
+and an operator on another, and "what can this user do, and where" is one
+query for every role. This replaced a `role_id` column on users plus a
+`user_farms` table, after the team agreed at standup that a user should be
+able to hold more than one role.
+Postgres treats two empty values as different, so one unique constraint would
+not stop duplicate rows without a farm. Two partial unique indexes cover the
+rows with a farm and the rows without one.
+The API checks that admin rows have no farm and manager and operator rows have one.
+Rejected: `role_id` on users (only one role per user) and a farm column for
+operators plus a table for managers (a special case in every query).
 
 **4. Surrogate `bigint` primary keys.** Small and stable when names change.
 Rejected: natural keys (changes ripple through references, and harvests have
@@ -73,7 +86,9 @@ none) and UUIDs (larger, no benefit here).
 **5. Unique constraints include deleted rows.** Every name, email and serial
 number points to exactly one entity, also in analytics. A deleted row is
 restored, not recreated.
-Rejected: partial unique indexes (two farms could share a name in reports).
+Rejected: partial unique indexes that skip deleted rows (two farms could share
+a name in reports). The partial indexes on `user_permissions` filter on
+`farm_id`, not on `is_deleted`, so they follow this rule too.
 
 **6. Types and checks.** `weight_kg` is `numeric(10,2)` (no rounding errors
 in revenue). Area, beds and weight must be positive, coordinates must be
@@ -89,8 +104,9 @@ below `normal_max`.
 - **sensors_export:** `sensors`, with farm and sensor type as foreign keys.
 - **harvests_export:** `harvests`, with farm, crop and grade as foreign keys.
   `harvested_at` stays, `logged_at` becomes `created_at`, both as epoch seconds.
-- **users_export:** `users`, with role as a foreign key. `assigned_farms`
-  becomes one `user_farms` row per farm. `initial_password` is never stored,
-  only `password_hash`.
+- **users_export:** `users`. `role` and `assigned_farms` become rows in
+  `user_permissions`: one row per assigned farm with the user's role, or one
+  row with no farm for an admin. `initial_password` is never stored, only
+  `password_hash`.
 - **reference_values:** `reference_type` picks the lookup table, `value` becomes
   `name`. `unit`, `normal_min` and `normal_max` go to `sensor_types` only.
