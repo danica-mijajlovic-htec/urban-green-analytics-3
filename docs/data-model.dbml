@@ -146,8 +146,4 @@ Table user_permissions {
   updated_at bigint [not null]
   is_deleted boolean [not null, default: false]
 
-  indexes {
-    (user_id, role_id, farm_id) [unique, note: 'Partial: WHERE farm_id IS NOT NULL']
-    (user_id, role_id) [unique, note: 'Partial: WHERE farm_id IS NULL']
-  }
 }
