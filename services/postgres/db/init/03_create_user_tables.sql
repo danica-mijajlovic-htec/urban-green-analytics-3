@@ -20,7 +20,5 @@ CREATE TABLE user_permissions (
     role_id     BIGINT  NOT NULL REFERENCES roles(id),
     created_at  BIGINT  NOT NULL,
     updated_at  BIGINT  NOT NULL,
-    is_deleted  BOOLEAN NOT NULL DEFAULT false,
-    CONSTRAINT  user_permissions_key UNIQUE (user_id, farm_id, role_id),
-    CONSTRAINT  user_permissions_user_id_role_id_key UNIQUE (user_id, role_id)
+    is_deleted  BOOLEAN NOT NULL DEFAULT false
 );
