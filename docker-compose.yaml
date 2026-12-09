@@ -1,7 +1,7 @@
 name: urban-green
 
 services: 
-  urban-green-postgres:
+  postgres-operational-db:
     build: ./services/postgres
     container_name: urban-green-postgres
     environment: 
@@ -17,6 +17,6 @@ services:
       timeout: 5s
       retries: 5
     volumes: 
-      - urban-green-postgres-data:/var/lib/postgresql
+      - postgres-operational-db_data:/var/lib/postgresql
 volumes: 
-  urban-green-postgres-data:
+  postgres-operational-db_data:
