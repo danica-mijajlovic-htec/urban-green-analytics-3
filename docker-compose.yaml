@@ -2,12 +2,11 @@
 name: urban-green
 
 services:
-  urban-green-postgres:
+ postgres-operational-db:
     build:
-      context: ./services/postgres/init
+      context: ./services/postgres
       dockerfile: Dockerfile
-    image: urban-green-postgres:17
-    container_name: urban-green-postgres
+    container_name: urban-green-postgres-operational
     restart: unless-stopped
 
     environment:
@@ -19,7 +18,7 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
 
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres-operational-db_data:/var/lib/postgresql/data
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -29,4 +28,4 @@ services:
       start_period: 10s
 
 volumes:
-  postgres_data:
+  postgres-operational-db_data:

@@ -22,7 +22,5 @@ CREATE TABLE user_premissions (
     updated_at bigint  NOT NULL DEFAULT epoch_now(),
     is_deleted boolean NOT NULL DEFAULT false,
 
-    CONSTRAINT user_premissions_user_id_uq UNIQUE (user_id, farm_id, role_id),
-    CONSTRAINT user_premissions_user_id_role_id_uq UNIQUE (user_id, role_id)
 
 );
