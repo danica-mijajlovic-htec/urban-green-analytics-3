@@ -27,6 +27,19 @@ and populate it with seed data from the original CSV files in `data/`.
 Data is kept in the named volume `postgres-operational-db_data`, so it
 survives `docker compose down` and `docker compose up -d`.
 
+### Healthcheck
+
+The healthcheck connects to PostgreSQL over TCP and verifies that the
+`harvests` table contains data. The check fails if the connection
+cannot be established, the query fails, or the table is empty.
+
+Since the seed load runs within a single transaction, a failed load
+cannot leave partially committed seed data.
+
+A 60-second start period allows additional time for schema creation
+and seed loading before failed health checks count toward the retry
+limit. The container can become healthy earlier if the check succeeds.
+
 ## Seed data
 
 The `05_seed_data.sql` script automatically loads the operational seed
@@ -72,6 +85,14 @@ corresponding tables. `LEFT JOIN` is used together with `NOT NULL`
 constraints to prevent unmatched source rows from being silently
 discarded.
 
+Each `INSERT ... SELECT` uses an explicit `ORDER BY` to ensure
+deterministic ID generation across fresh initializations using the
+same source data and database configuration. Business keys are used
+where available, with additional sorting criteria for harvest records.
+
+Generated IDs are reproducible for unchanged source data but are not
+guaranteed to remain the same when source records change.
+
 If any transformation or validation fails, the seed transaction is
 rolled back. No partially loaded seed data is committed.
 
@@ -83,16 +104,18 @@ for repeated execution against an existing populated database.
 All timestamps are stored as Unix epoch seconds (`BIGINT`).
 
 - For tables without source timestamps, `created_at` and `updated_at`
-  are set to the start time of the seed transaction.
+  are set to the start time of the seed transaction using
+  `transaction_timestamp()`.
 - For `harvests`, `harvested_at` is converted from the original
   `harvested_at` value, while `created_at` and `updated_at` are both
   converted from the original `logged_at` value.
 - All loaded rows have `is_deleted` set to `false` through the
   schema's default value.
 
-The source harvest timestamps are parsed as `timestamptz` to respect
-their UTC time zone. The original harvest and logging timestamps are
-preserved at second-level precision, including the time between them.
+The source harvest timestamps are parsed as `timestamptz` to account
+for their UTC time zone. The original harvest and logging timestamps
+are preserved at second-level precision, including the time between
+them.
 
 Audit timestamps generated at import time may differ between fresh
 database initializations.
@@ -102,7 +125,8 @@ database initializations.
 The seed script validates row counts before committing the transaction
 and reports the number of successfully loaded rows for each table.
 
-With the current CSV exports, the expected row counts are:
+With the current CSV exports, the expected row counts immediately
+after initialization are:
 
 | Table | Rows |
 | --- | ---: |
@@ -122,7 +146,8 @@ With the current CSV exports, the expected row counts are:
 | **Total** | **51031** |
 
 These counts are provided for reference. The seed script calculates
-the expected counts dynamically from the source data.
+the expected counts dynamically from the source data for each
+populated table.
 
 To inspect the initialization and validation results:
 
@@ -159,8 +184,9 @@ docker compose down -v
 docker compose up -d --build --wait
 ```
 
-**Warning:** `-v` deletes the volume and all data in it.
-Only use this command when the existing data can be safely discarded.
+**Warning:** `-v` deletes the Compose-managed volumes and all data in
+them. Only use this command when the existing data can be safely
+discarded.
 
 If an initialization script fails, inspect the logs:
 
@@ -169,8 +195,7 @@ docker compose logs postgres-operational-db
 ```
 
 A failed initialization may leave an initialized data directory behind.
-Fix the underlying issue and recreate the database from scratch.
+Restarting the container does not rerun the initialization scripts
+against an existing data directory.
 
-A healthy container alone does not guarantee that the seed data was
-successfully loaded. Check the initialization logs and validation
-results as well.
+Fix the underlying issue and recreate the database from scratch.
