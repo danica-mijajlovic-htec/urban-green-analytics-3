@@ -122,6 +122,16 @@ BEGIN
     IF (SELECT COUNT(*) FROM harvests) <> (SELECT COUNT(*) FROM staging_harvests) THEN
         RAISE EXCEPTION 'harvests: row count differs from the file';
     END IF;
+    -- a typo in reference_type matches no lookup table and would be lost silently
+    IF (SELECT count(*) FROM roles)
+     + (SELECT count(*) FROM quality_grades)
+     + (SELECT count(*) FROM infrastructure_types)
+     + (SELECT count(*) FROM growing_system_types)
+     + (SELECT count(*) FROM crop_categories)
+     + (SELECT count(*) FROM sensor_types)
+       <> (SELECT count(*) FROM staging_reference_values) THEN
+        RAISE EXCEPTION 'reference_values: some rows have an unknown reference_type';
+    END IF;
 END $$;
 
 COMMIT;
