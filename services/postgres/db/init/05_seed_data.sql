@@ -53,27 +53,26 @@ CREATE TEMP TABLE staging_harvests (
 
 COPY staging_reference_values
 FROM '/data/reference_values.csv'
-WITH (FORMAT csv, HEADER true);
+WITH (FORMAT csv, HEADER MATCH);
 
 COPY staging_farms
 FROM '/data/farms_export.csv'
-WITH (FORMAT csv, HEADER true);
+WITH (FORMAT csv, HEADER MATCH);
 
 COPY staging_crops
 FROM '/data/crops_export.csv'
-WITH (FORMAT csv, HEADER true);
+WITH (FORMAT csv, HEADER MATCH);
 
 COPY staging_sensors
 FROM '/data/sensors_export.csv'
-WITH (FORMAT csv, HEADER true);
+WITH (FORMAT csv, HEADER MATCH);
 
 COPY staging_harvests
 FROM '/data/harvests_export.csv'
-WITH (FORMAT csv, HEADER true);
+WITH (FORMAT csv, HEADER MATCH);
 
 
--- INERT INTO the operational tables from the staging tables.
-
+-- Transform staged data into the normalized operational schema.
 -- Populate reference tables.
 
 INSERT INTO roles (
@@ -182,6 +181,9 @@ SELECT DISTINCT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_farms;
+
+-- Use LEFT JOIN when resolving foreign keys so unmatched source rows
+-- fail on NOT NULL constraints instead of being silently discarded.
 
 -- Populate farms by resolving reference names to foreign keys.
 

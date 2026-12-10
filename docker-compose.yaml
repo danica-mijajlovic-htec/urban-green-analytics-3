@@ -2,7 +2,7 @@ name: urban-green
 
 services:
   postgres-operational-db:
-    build: 
+    build:
       context: ./services/postgres
       dockerfile: Dockerfile
     container_name: postgres-operational-db
@@ -26,4 +26,3 @@ services:
 
 volumes:
   postgres-operational-db_data:
-  
