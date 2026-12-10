@@ -1,0 +1,1 @@
+DROP TABLE stg_harvests, stg_sensors, stg_farms, stg_crops, stg_reference_values;
