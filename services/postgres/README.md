@@ -90,10 +90,9 @@ Not loaded:
 |---|---|
 | `01`–`04` | Create the schema: tables, constraints and indexes. |
 | `05_create_staging_tables.sql` | Creates one staging table per export file. Columns match the file exactly and are all `text`, so every file loads as it is. |
-| `06_load_staging_tables.sql` | Loads each file into its staging table with `COPY … WITH (FORMAT csv, HEADER true)`. |
-| `07_transform_tables.sql` | Fills the schema with one `INSERT … SELECT` per table, in foreign key order: lookup tables and cities, then farms and crops, then sensors and harvests. Names are resolved to keys with joins, and values are converted to their column types. |
-| `08_check_row_counts.sql` | Compares the row count of every loaded table with its staging table. If a row failed to join, the script raises an error and the database does not start. |
-| `09_drop_staging_tables.sql` | Drops the staging tables. |
+| `06_load_staging_tables.sql` | Loads each file into its staging table with `COPY … WITH (FORMAT csv, HEADER MATCH)`, which fails if the header does not match the staging table's columns. |
+| `07_transform_tables.sql` | In one transaction: fills the schema with one `INSERT … SELECT` per table in foreign key order, then compares the row count of every loaded table with its staging table. If a check fails, the whole transaction is rolled back, so a failed load leaves no rows behind. Every `INSERT` has an `ORDER BY`, so the same files always give the same ids. |
+| `08_drop_staging_tables.sql` | Drops the staging tables. |
 
 Transformations:
 
