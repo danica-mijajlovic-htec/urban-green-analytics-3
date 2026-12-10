@@ -21,6 +21,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+      start_period: 120s
 
 volumes:
   postgres-operational-db_data:
