@@ -71,3 +71,38 @@ BEGIN
     END IF;
     RAISE NOTICE 'seed load: harvest gaps preserved (% s in total)', loaded_gap;
 END $$;
+
+-- No updated_at is before its created_at and no loaded row is marked deleted.
+DO $$
+DECLARE
+    r record;
+BEGIN
+    FOR r IN
+        SELECT tbl,
+               count(*) FILTER (WHERE updated_at < created_at) AS updated_before_created,
+               count(*) FILTER (WHERE is_deleted) AS deleted
+        FROM (
+            SELECT 'roles' AS tbl, created_at, updated_at, is_deleted FROM roles
+            UNION ALL SELECT 'quality_grades', created_at, updated_at, is_deleted FROM quality_grades
+            UNION ALL SELECT 'sensor_types', created_at, updated_at, is_deleted FROM sensor_types
+            UNION ALL SELECT 'infrastructure_types', created_at, updated_at, is_deleted FROM infrastructure_types
+            UNION ALL SELECT 'growing_system_types', created_at, updated_at, is_deleted FROM growing_system_types
+            UNION ALL SELECT 'crop_categories', created_at, updated_at, is_deleted FROM crop_categories
+            UNION ALL SELECT 'cities', created_at, updated_at, is_deleted FROM cities
+            UNION ALL SELECT 'farms', created_at, updated_at, is_deleted FROM farms
+            UNION ALL SELECT 'crops', created_at, updated_at, is_deleted FROM crops
+            UNION ALL SELECT 'sensors', created_at, updated_at, is_deleted FROM sensors
+            UNION ALL SELECT 'harvests', created_at, updated_at, is_deleted FROM harvests
+        ) AS loaded
+        GROUP BY tbl
+    LOOP
+        IF r.updated_before_created > 0 THEN
+            RAISE EXCEPTION 'seed load: % has % rows with updated_at before created_at',
+                r.tbl, r.updated_before_created;
+        END IF;
+        IF r.deleted > 0 THEN
+            RAISE EXCEPTION 'seed load: % has % rows marked deleted', r.tbl, r.deleted;
+        END IF;
+    END LOOP;
+    RAISE NOTICE 'seed load: no updated_at before created_at, no row marked deleted';
+END $$;
