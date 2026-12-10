@@ -21,7 +21,7 @@ services:
        [ \"$$(psql -h localhost -U ${POSTGRES_USER} -d ${POSTGRES_DB}
        -tAc \"SELECT count(*)
               FROM information_schema.tables
-              WHERE table_schema = 'public' AND left(table_name, 8) = 'staging_'\")\" = 0 ]"]
+              WHERE table_schema = 'public' AND left(table_name, 4) = 'stg_'\")\" = 0 ]"]
       interval: 5s
       timeout: 3s
       retries: 12
