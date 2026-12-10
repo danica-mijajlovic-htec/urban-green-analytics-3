@@ -46,3 +46,16 @@ quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
 
+
+[tool.pytest.ini_options]
+testpaths = ["api/tests"]
+addopts = "--cov=api --cov-report=term-missing"
+
+[tool.coverage.run]
+omit = [
+    "api/tests/*",
+    "api/repositories/*",
+]
+
+[tool.coverage.report]
+fail_under = 90
