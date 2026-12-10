@@ -1,5 +1,7 @@
 -- Load operational seed data from the original CSV files.
 -- Users and user permissions are loaded separately by the API.
+-- Use deterministic ordering when inserting rows so identical source
+-- files produce consistent generated IDs across fresh initializations.
 
 BEGIN;
 
@@ -87,7 +89,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'role';
+WHERE reference_type = 'role'
+ORDER BY value;
 
 INSERT INTO quality_grades (
     name,
@@ -101,7 +104,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'quality_grade';
+WHERE reference_type = 'quality_grade'
+ORDER BY value;
 
 INSERT INTO sensor_types (
     name,
@@ -121,7 +125,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'sensor_type';
+WHERE reference_type = 'sensor_type'
+ORDER BY value;
 
 INSERT INTO infrastructure_types (
     name,
@@ -135,7 +140,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'infrastructure_type';
+WHERE reference_type = 'infrastructure_type'
+ORDER BY value;
 
 INSERT INTO growing_system_types (
     name,
@@ -149,7 +155,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'growing_system_type';
+WHERE reference_type = 'growing_system_type'
+ORDER BY value;
 
 INSERT INTO crop_categories (
     name,
@@ -163,7 +170,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_reference_values
-WHERE reference_type = 'crop_category';
+WHERE reference_type = 'crop_category'
+ORDER BY value;
 
 -- Extract unique cities from the farms export.
 
@@ -180,7 +188,8 @@ SELECT DISTINCT
     country,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint,
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
-FROM staging_farms;
+FROM staging_farms
+ORDER BY city, region, country;
 
 -- Use LEFT JOIN when resolving foreign keys so unmatched source rows
 -- fail on NOT NULL constraints instead of being silently discarded.
@@ -220,7 +229,8 @@ LEFT JOIN cities c
 LEFT JOIN infrastructure_types it
     ON it.name = sf.infrastructure_type
 LEFT JOIN growing_system_types gst
-    ON gst.name = sf.growing_system_type;
+    ON gst.name = sf.growing_system_type
+ORDER BY sf.farm_name;
 
 -- Populate crops by resolving category names to foreign keys.
 
@@ -239,7 +249,8 @@ SELECT
     FLOOR(EXTRACT(EPOCH FROM transaction_timestamp()))::bigint
 FROM staging_crops sc
 LEFT JOIN crop_categories cc
-    ON cc.name = sc.crop_category;
+    ON cc.name = sc.crop_category
+ORDER BY sc.crop_name;
 
 -- Populate sensors by resolving farm and sensor type names.
 
@@ -260,7 +271,8 @@ FROM staging_sensors ss
 LEFT JOIN farms f
     ON f.name = ss.farm_name
 LEFT JOIN sensor_types st
-    ON st.name = ss.sensor_type;
+    ON st.name = ss.sensor_type
+ORDER BY ss.serial_number;
 
 -- Populate harvests and preserve original harvest and logging timestamps.
 
@@ -287,7 +299,14 @@ LEFT JOIN farms f
 LEFT JOIN crops c
     ON c.name = sh.crop_name
 LEFT JOIN quality_grades qg
-    ON qg.name = sh.quality_grade;
+    ON qg.name = sh.quality_grade
+ORDER BY
+    sh.harvested_at::timestamptz,
+    sh.logged_at::timestamptz,
+    f.id,
+    c.id,
+    qg.id,
+    sh.weight_kg::numeric(10,2);
 
 -- Validate the loaded data before committing the transaction.
 
