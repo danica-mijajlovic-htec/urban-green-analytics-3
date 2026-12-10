@@ -74,11 +74,11 @@ SQL transforms them into the schema.
 
 | Script | What it does |
 | --- | --- |
-| `05_staging_create_and_copy.sql` | Creates the `staging` schema with one table per file, every column `text`, and loads each file with `COPY … (FORMAT csv, HEADER MATCH)`. `HEADER MATCH` fails if a file's columns don't match its staging table. |
+| `05_staging_create_and_copy.sql` | Creates the `staging` schema with one table per file, every column `text`, and loads each file with `COPY … (FORMAT csv, HEADER MATCH)`. `HEADER MATCH` fails if a file's columns don't match its staging table. Then computes the migration time (see [Timestamps](#timestamps)). |
 | `06_load_lookups_and_cities.sql` | Fills the lookup tables from `reference_values` and `cities` from the distinct farm locations. |
 | `07_load_farms_and_crops.sql` | Fills `farms` and `crops`, resolving names to keys with joins. |
 | `08_load_sensors_and_harvests.sql` | Fills `sensors` and `harvests` and converts the harvest timestamps. |
-| `09_check_seed_load.sql` | Compares every loaded table with its source and fails the start if anything differs. |
+| `09_check_seed_load.sql` | Checks the loaded data against its source and against the promises below, and fails the start if anything is off. |
 | `10_drop_staging.sql` | Drops the `staging` schema. |
 
 Every table is filled by one set-based `INSERT … SELECT`, in the order of the
@@ -96,14 +96,15 @@ join fail, and `09_check_seed_load.sql` catches it.
 | --- | --- |
 | `harvests.harvested_at` | `harvested_at` from the export, as epoch seconds |
 | `harvests.created_at` | `logged_at` from the export, as epoch seconds |
-| every other `created_at`, and every `updated_at` | `1788998400`, i.e. `2026-09-10T00:00:00Z` |
+| every other `created_at`, and every `updated_at` | the migration time: the first midnight (UTC) after the latest `logged_at` in the export |
 
 The harvest log is the only export with timestamps of its own. Every other row
-from the old systems, and every `updated_at`, gets the same fixed migration
-time: the first midnight after the last logged harvest
-(`2026-09-09T23:30:00Z`). A fixed value gives every fresh clone the same data,
-and it is later than every `logged_at`, so no `updated_at` is before its
-`created_at`. Every loaded row has `is_deleted = false`.
+from the old systems, and every `updated_at`, gets the same migration time.
+`05_staging_create_and_copy.sql` computes it from the data, so it is later
+than every `logged_at` even when the export is regenerated, and no `updated_at`
+is before its `created_at`. For the current export it is `1788998400`, i.e.
+`2026-09-10T00:00:00Z`. The same export always gives the same value, so every
+fresh clone gets the same data. Every loaded row has `is_deleted = false`.
 
 ### Checks
 
@@ -112,7 +113,10 @@ the most common bug in this kind of load, so `09_check_seed_load.sql`:
 
 - compares the row count of every loaded table with its source in `staging`,
 - checks that the time between `harvested_at` and `created_at` adds up to the
-  same total as in the export.
+  same total as in the export,
+- checks that no `updated_at` is before its `created_at` and that no loaded row
+  is marked deleted, so the promises in [Timestamps](#timestamps) are tested on
+  every start.
 
 Any mismatch raises an error and stops the scripts. The result is in the logs:
 
@@ -146,6 +150,11 @@ connections **and** the `staging` schema is gone:
 - `10_drop_staging.sql` drops `staging` only after every check in
   `09_check_seed_load.sql` has passed, so a failed load leaves it behind and
   the container stays `unhealthy`.
+
+The check gives the first start up to 120 seconds (`start_period`) before
+failures count, so a slow load isn't reported `unhealthy` while it is still
+running. A successful check ends that period early, so a normal start is
+`healthy` within seconds.
 
 If the container is `unhealthy`, check why, fix it and recreate from scratch:
 
