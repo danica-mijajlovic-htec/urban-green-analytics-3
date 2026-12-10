@@ -4,31 +4,36 @@ INSERT INTO crop_categories (name, description, created_at, updated_at)
 SELECT value, description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'crop_category';
+WHERE reference_type = 'crop_category'
+ORDER BY value;
 
 INSERT INTO growing_system_types (name, description, created_at, updated_at)
 SELECT value, description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'growing_system_type';
+WHERE reference_type = 'growing_system_type'
+ORDER BY value;
 
 INSERT INTO infrastructure_types (name, description, created_at, updated_at)
 SELECT value, description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'infrastructure_type';
+WHERE reference_type = 'infrastructure_type'
+ORDER BY value;
 
 INSERT INTO quality_grades (name, description, created_at, updated_at)
 SELECT value, description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'quality_grade';
+WHERE reference_type = 'quality_grade'
+ORDER BY value;
 
 INSERT INTO sensor_types (name, description, unit, normal_min, normal_max, created_at, updated_at)
 SELECT value, description, unit, normal_min::numeric, normal_max::numeric,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'sensor_type';
+WHERE reference_type = 'sensor_type'
+ORDER BY value;
 
 DO $$
 DECLARE r record;
@@ -61,18 +66,21 @@ INSERT INTO roles (name, description, created_at, updated_at)
 SELECT value, description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_reference_values
-WHERE reference_type = 'role';
+WHERE reference_type = 'role'
+ORDER BY value;
 
 INSERT INTO cities (name, region, country, created_at, updated_at)
 SELECT DISTINCT city, region, country,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
-FROM stg_farms;
+FROM stg_farms
+ORDER BY country, region, city;
 
 INSERT INTO crops (name, crop_category_id, description, created_at, updated_at)
 SELECT s.crop_name, cc.id, s.description,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_crops s
-JOIN crop_categories cc ON cc.name = s.crop_category;
+JOIN crop_categories cc ON cc.name = s.crop_category
+ORDER BY s.crop_name;
 
 INSERT INTO farms (name, street_address, city_id, latitude, longitude,
                    infrastructure_type_id, growing_system_type_id,
@@ -85,7 +93,8 @@ SELECT s.farm_name, s.street_address, c.id,
 FROM stg_farms s
 JOIN cities c                ON c.name = s.city AND c.region = s.region AND c.country = s.country
 JOIN infrastructure_types it ON it.name = s.infrastructure_type
-JOIN growing_system_types gs ON gs.name = s.growing_system_type;
+JOIN growing_system_types gs ON gs.name = s.growing_system_type
+ORDER BY s.farm_name, s.street_address;
 
 DO $$
 DECLARE r record;
@@ -116,7 +125,8 @@ SELECT f.id, st.id, s.serial_number,
        extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint
 FROM stg_sensors s
 JOIN farms f         ON f.name = s.farm_name
-JOIN sensor_types st ON st.name = s.sensor_type;
+JOIN sensor_types st ON st.name = s.sensor_type
+ORDER BY s.serial_number;
 
 INSERT INTO harvests (farm_id, crop_id, quality_grade_id, weight_kg,
                       harvested_at, created_at, updated_at)
@@ -127,7 +137,8 @@ SELECT f.id, c.id, q.id, h.weight_kg::numeric,
 FROM stg_harvests h
 JOIN farms f          ON f.name = h.farm_name
 JOIN crops c          ON c.name = h.crop_name
-JOIN quality_grades q ON q.name = h.quality_grade;
+JOIN quality_grades q ON q.name = h.quality_grade
+ORDER BY h.harvested_at, h.logged_at, h.farm_name, h.crop_name;
 
 DO $$
 DECLARE r record;

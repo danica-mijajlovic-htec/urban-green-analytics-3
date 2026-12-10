@@ -42,9 +42,9 @@ CREATE TABLE stg_harvests(
     logged_at text
 );
 
-COPY stg_reference_values FROM '/data/reference_values.csv' WITH (FORMAT csv, HEADER true);
-COPY stg_crops            FROM '/data/crops_export.csv'      WITH (FORMAT csv, HEADER true);
-COPY stg_farms            FROM '/data/farms_export.csv'      WITH (FORMAT csv, HEADER true);
-COPY stg_sensors          FROM '/data/sensors_export.csv'    WITH (FORMAT csv, HEADER true);
-COPY stg_harvests         FROM '/data/harvests_export.csv'   WITH (FORMAT csv, HEADER true);
+COPY stg_reference_values FROM '/data/reference_values.csv' WITH (FORMAT csv, HEADER MATCH);
+COPY stg_crops            FROM '/data/crops_export.csv'      WITH (FORMAT csv, HEADER MATCH);
+COPY stg_farms            FROM '/data/farms_export.csv'      WITH (FORMAT csv, HEADER MATCH);
+COPY stg_sensors          FROM '/data/sensors_export.csv'    WITH (FORMAT csv, HEADER MATCH);
+COPY stg_harvests         FROM '/data/harvests_export.csv'   WITH (FORMAT csv, HEADER MATCH);
 
