@@ -5,12 +5,6 @@
 
 CREATE SCHEMA staging;
 
--- created_at/updated_at for rows from the old systems that have no timestamp of their own:
--- 2026-09-10T00:00:00Z, the first midnight after the last logged harvest.
-CREATE FUNCTION staging.migrated_at() RETURNS bigint
-    LANGUAGE sql IMMUTABLE
-    AS $$ SELECT 1788998400::bigint $$;
-
 CREATE TABLE staging.reference_values (
     reference_type text,
     value          text,
@@ -69,3 +63,19 @@ COPY staging.sensors_export FROM '/data/sensors_export.csv'
 
 COPY staging.harvests_export FROM '/data/harvests_export.csv'
     WITH (FORMAT csv, HEADER MATCH, ENCODING 'UTF8');
+
+-- created_at/updated_at for rows from the old systems that have no timestamp of
+-- their own: the first midnight (UTC) after the latest logged harvest in this
+-- export. It is computed from the data, so it stays after every logged_at
+-- whenever the export is regenerated. Computed once here, because
+-- staging.migrated_at() is called for every loaded row.
+CREATE TABLE staging.load_info AS
+SELECT extract(
+           epoch FROM date_trunc('day', max(logged_at::timestamptz), 'UTC')
+                      + interval '24 hours'
+       )::bigint AS migrated_at
+FROM staging.harvests_export;
+
+CREATE FUNCTION staging.migrated_at() RETURNS bigint
+    LANGUAGE sql STABLE
+    AS $$ SELECT migrated_at FROM staging.load_info $$;
