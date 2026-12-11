@@ -21,7 +21,8 @@ api/
 ├── repositories/    # data access: the only code that talks to SQLAlchemy
 ├── models/          # SQLAlchemy classes that map the existing tables
 ├── schemas/         # Pydantic models: the JSON that goes in and out
-└── tests/           # unit tests, without a database
+├── tests/           # unit tests, without a database
+└── Dockerfile       # the API image, built with uv and the lockfile
 ```
 
 A request goes down through the layers and back up. For `GET /health`:
@@ -51,10 +52,32 @@ Every variable the API reads starts with `API_` and is documented in
 
 The API doesn't start without them.
 
+## Run with Docker Compose
+
+Set `API_DATABASE_URL` in your `.env` (see `.env.example`). Inside Docker
+Compose the database host is the Postgres service name,
+`postgres-operational-db`. Then, from the repository root:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+The API starts only once Postgres is `healthy`, which also means the seed data
+has loaded. It listens on port 8000:
+
+- Interactive docs: <http://localhost:8000/docs>
+- Health check: <http://localhost:8000/health>
+
+The image installs exactly the dependencies in `uv.lock` (`uv sync --locked`),
+without the dev dependencies, and runs as a non-root user. After changing the
+code, rebuild it with `--build`.
+
 ## Run locally
 
-Start Postgres, then the API with auto-reload. Outside Docker the database host
-is `localhost`:
+For development with auto-reload, run the API outside Docker. Stop the API
+container first (`docker compose stop api`), so that port 8000 is free. Outside
+Docker the database host is `localhost`:
 
 ```bash
 docker compose up -d postgres-operational-db
@@ -64,9 +87,6 @@ API_DATABASE_URL='postgresql+psycopg://<user>:<password>@localhost:5432/<db>' \
 
 Use single quotes around the URL, so that the shell doesn't interpret special
 characters in the password, such as `!`.
-
-- Interactive docs: <http://localhost:8000/docs>
-- Health check: <http://localhost:8000/health>
 
 ## Tests and coverage
 
@@ -80,7 +100,8 @@ This runs the unit tests and measures coverage in one go. The settings are in
 - the run fails if a test fails or coverage is below 90%,
 - the report in the terminal lists the lines no test ran (`Missing`).
 
-The tests don't need a running database or any `API_` variable.
+The tests don't need a running database or any `API_` variable. CI runs the
+same command in the `test` check on every pull request.
 
 For a browsable report, open `htmlcov/index.html` after:
 
