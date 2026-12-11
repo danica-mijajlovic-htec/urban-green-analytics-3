@@ -1,6 +1,9 @@
 import pytest
-from app.config import Settings, get_settings
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
+
+from app.config import Settings, get_settings
+from app.main import app
 
 
 def test_settings_read_database_url_from_api_database_url(monkeypatch):
@@ -21,3 +24,14 @@ def test_settings_ignore_variables_without_api_prefix(monkeypatch: pytest.Monkey
 
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_app_does_not_start_without_database_url(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("API_DATABASE_URL", raising=False)
+    get_settings.cache_clear()
+
+    with pytest.raises(ValidationError):
+        with TestClient(app):
+            pass
+
+    get_settings.cache_clear()
