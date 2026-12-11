@@ -15,11 +15,17 @@ services:
       - "${POSTGRES_PORT}:5432"
     volumes:
       - postgres-operational-db_data:/var/lib/postgresql/data
+      - ./data:/data:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER} -d ${POSTGRES_DB}&&
+       [ \"$$(psql -h localhost -U ${POSTGRES_USER} -d ${POSTGRES_DB}
+       -tAc \"SELECT count(*)
+              FROM information_schema.tables
+              WHERE table_schema = 'public' AND left(table_name, 4) = 'stg_'\")\" = 0 ]"]
       interval: 5s
       timeout: 3s
       retries: 12
+      start_period: 120s
 
 volumes:
   postgres-operational-db_data:
