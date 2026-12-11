@@ -13,7 +13,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -44,3 +47,6 @@ quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
 
+[tool.pytest.ini_options]
+pythonpath = ["api"]
+testpaths = ["api/tests"]
