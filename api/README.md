@@ -76,7 +76,7 @@ code, rebuild it with `--build`.
 ## Run locally
 
 For development with auto-reload, run the API outside Docker. Stop the API
-container first (`docker compose stop api`), so that port 8000 is free. Outside
+container first (`docker compose stop fastapi-operational-api`), so that port 8000 is free. Outside
 Docker the database host is `localhost`:
 
 ```bash

@@ -27,11 +27,11 @@ services:
       retries: 12
       start_period: 120s
 
-  api:
+  fastapi-operational-api:
     build:
       context: .
       dockerfile: api/Dockerfile
-    container_name: api
+    container_name: fastapi-operational-api
     restart: unless-stopped
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
@@ -40,6 +40,12 @@ services:
     depends_on:
       postgres-operational-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
 volumes:
   postgres-operational-db_data:
