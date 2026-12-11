@@ -4,8 +4,7 @@ from app.schemas.health import HealthResponse
 
 
 class DatabaseCheck(Protocol):
-    def is_database_reachable(self):
-        pass
+    def is_database_reachable(self) -> bool: ...
 
 
 def check_health(database: DatabaseCheck):
