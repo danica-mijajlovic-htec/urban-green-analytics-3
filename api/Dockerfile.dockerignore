@@ -1,0 +1,11 @@
+# Used only by api/Dockerfile. The build context is the repository
+# root, so everything the image does not need is left out here.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!README.md
+!api/
+api/tests/
+**/__pycache__/
+**/*.pyc
