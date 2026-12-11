@@ -1,9 +1,12 @@
 """Logic of the health check."""
 
+import logging
 from dataclasses import dataclass
 from typing import Protocol
 
 from api.exceptions import DatabaseUnavailableError
+
+logger = logging.getLogger(__name__)
 
 
 class HealthRepository(Protocol):
@@ -32,5 +35,8 @@ class HealthService:
         try:
             self._repository.ping()
         except DatabaseUnavailableError:
+            # exc_info adds the chained cause (wrong password, wrong
+            # host, database down), which is the part worth reading.
+            logger.error("Database health check failed", exc_info=True)
             return HealthReport(database_up=False)
         return HealthReport(database_up=True)

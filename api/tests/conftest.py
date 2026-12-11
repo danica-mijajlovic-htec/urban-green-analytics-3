@@ -21,7 +21,9 @@ class FakeHealthRepository:
     def ping(self) -> None:
         self.ping_calls += 1
         if not self.database_up:
-            raise DatabaseUnavailableError
+            raise DatabaseUnavailableError from ConnectionError(
+                "password authentication failed"
+            )
 
 
 @pytest.fixture
