@@ -26,11 +26,12 @@ services:
       timeout: 3s
       retries: 12
       start_period: 120s
-  api:
+  
+  fastapi-operational-api:
     build:
       context: .
       dockerfile: api/Dockerfile
-    container_name: api
+    container_name: fastapi-operational-api
     restart: unless-stopped
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
