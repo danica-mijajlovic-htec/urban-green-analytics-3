@@ -51,3 +51,18 @@ line-ending = "lf"
 [tool.pytest.ini_options]
 testpaths = ["api/tests"]
 pythonpath = ["."]
+addopts = "--cov --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["api"]
+branch = true
+omit = [
+    "api/tests/*",
+    # Data-access layer: it only runs SQL, so a unit test cannot say
+    # anything about it. See api/README.md.
+    "api/repositories/*",
+]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
