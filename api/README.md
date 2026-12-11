@@ -50,7 +50,7 @@ Every variable the API reads starts with `API_` and is documented in
 | --- | --- |
 | `API_DATABASE_URL` | SQLAlchemy URL of the operational database, e.g. `postgresql+psycopg://user:password@host:5432/db` |
 
-If `API_DATABASE_URL` is missing, the API still starts, but every request that needs the database fails with a 500 and a validation error in the logs.
+The API reads them at startup and stops with a validation error if one is missing or empty.
 
 ## Run with Docker Compose
 

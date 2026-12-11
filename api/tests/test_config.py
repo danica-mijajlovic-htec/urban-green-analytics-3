@@ -43,3 +43,12 @@ def test_get_settings_reads_the_environment_once(
     monkeypatch.setenv("API_DATABASE_URL", "postgresql+psycopg://other")
 
     assert get_settings() is first
+
+
+def test_settings_fail_with_empty_api_database_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("API_DATABASE_URL", "")
+
+    with pytest.raises(ValidationError):
+        Settings()

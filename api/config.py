@@ -1,12 +1,13 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="API_")
 
-    database_url: str
+    database_url: str = Field(min_length=1)
 
 
 @lru_cache
