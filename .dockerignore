@@ -1,0 +1,17 @@
+# Only pyproject.toml, uv.lock and api/ are needed to build the API image.
+.git
+.github
+.venv
+.env
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+**/__pycache__
+ai
+data
+docs
+etl
+services
+api/tests
+api/bruno
