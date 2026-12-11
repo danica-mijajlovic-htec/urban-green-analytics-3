@@ -27,5 +27,19 @@ services:
       retries: 12
       start_period: 120s
 
+  fastapi-operational-api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: fastapi-operational-api
+    restart: unless-stopped
+    environment:
+      API_DATABASE_URL: ${API_DATABASE_URL}
+    ports:
+      - "${API_PORT}:8000"
+    depends_on:
+      postgres-operational-db:
+        condition: service_healthy
+
 volumes:
   postgres-operational-db_data:
