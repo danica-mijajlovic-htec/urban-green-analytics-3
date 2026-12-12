@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.env
+.ruff_cache
+.pytest_cache
+.coverage
+htmlcov
+**/__pycache__
+ai
+data
+docs
+etl
+services
+api/tests
+api/bruno
