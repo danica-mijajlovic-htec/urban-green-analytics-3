@@ -77,6 +77,8 @@
     | reachable | `200` | `{"status": "ok", "database": "reachable"}` |
     | unreachable | `503` | `{"status": "unavailable", "database": "unreachable"}` |
 
+    A connection attempt gives up after 3 seconds, so `/health` answers `503` quickly even when the database host doesn't respond. When the check fails, the reason (wrong password, wrong host, database down) is logged.
+
     ## Tests
 
     From the repository root:
