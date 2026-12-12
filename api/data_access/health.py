@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import Depends
@@ -6,6 +7,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.db import get_session
+
+logger = logging.getLogger(__name__)
 
 
 class HealthRepository:
@@ -16,6 +19,7 @@ class HealthRepository:
         try:
             self.session.execute(text("SELECT 1"))
         except SQLAlchemyError:
+            logger.exception("Database is unreachable")
             return False
         return True
 
