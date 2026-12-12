@@ -2,8 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.config import Settings, get_settings
-from app.main import app
+from api.config import Settings, get_settings
+from api.main import app
 
 
 def test_settings_read_database_url_from_api_database_url(monkeypatch):

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from app.schemas.health import HealthResponse
+from api.schemas.health import HealthResponse
 
 
 class DatabaseCheck(Protocol):

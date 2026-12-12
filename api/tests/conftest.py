@@ -3,8 +3,8 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import get_settings
-from app.main import app
+from api.config import get_settings
+from api.main import app
 
 
 @pytest.fixture

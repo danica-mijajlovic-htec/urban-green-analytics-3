@@ -1,98 +1,98 @@
-# API
+    # API
 
-The API is how people and other systems work with Urban Green's operational data. It is built with FastAPI, talks to Postgres through SQLAlchemy and is tested with pytest.
+    The API is how people and other systems work with Urban Green's operational data. It is built with FastAPI, talks to Postgres through SQLAlchemy and is tested with pytest.
 
-## Structure
+    ## Structure
 
-```
-api/
-├── app/
-│   ├── main.py          # creates the app, checks settings at startup, includes the routers
-│   ├── config.py        # settings from environment variables starting with API_
-│   ├── db.py            # SQLAlchemy engine and one session per request
-│   ├── routers/         # HTTP: paths, status codes, request and response handling
-│   ├── services/        # logic, independent of HTTP and of SQLAlchemy
-│   ├── data_access/     # the only code that runs SQL queries
-│   └── schemas/         # Pydantic models for request and response bodies
-├── tests/               # unit tests, no database needed
-│   ├── conftest.py      # shared fixtures: test client, clean state after each test
-│   ├── test_config.py   # settings and the startup check
-│   └── test_health.py   # /health with the database reachable and unreachable
-├── Dockerfile
-└── bruno/               # Bruno collection for calling the API by hand
-```
+    ```
+    api/
+    ├── main.py              # creates the app, checks settings at startup, includes the routers
+    ├── config.py            # settings from environment variables starting with API_
+    ├── db.py                # SQLAlchemy engine and one session per request
+    ├── routers/             # HTTP: paths, status codes, request and response handling
+    ├── services/            # logic, independent of HTTP and of SQLAlchemy
+    ├── data_access/         # the only code that runs SQL queries
+    ├── schemas/             # Pydantic models for request and response bodies
+    ├── tests/               # unit tests, no database needed
+    │   ├── conftest.py      # shared fixtures: test client, clean state after each test
+    │   ├── test_config.py   # settings and the startup check
+    │   └── test_health.py   # /health with the database reachable and unreachable
+    ├── Dockerfile
+    └── bruno/               # Bruno collection for calling the API by hand
+    ```
 
-A request goes router → service → data access. Routers deal with HTTP, services hold the logic, and data access is a thin layer that only talks to the database. Services depend on a protocol rather than on the data-access classes, so a test can hand them a fake.
+    A request goes router → service → data access. Routers deal with HTTP, services hold the logic, and data access is a thin layer that only talks to the database. Services depend on a protocol rather than on the data-access classes, so a test can hand them a fake.
 
-The schema belongs to the init scripts in `services/postgres/`. The API never creates or alters tables.
+    The code is the `api` package, so modules are imported as `from api.config import …` from the repository root, with no extra path settings.
 
-## Settings
+    The schema belongs to the init scripts in `services/postgres/`. The API never creates or alters tables.
 
-All settings come from environment variables that start with `API_`. They are documented in `.env.example`.
+    ## Settings
 
-| Variable | Meaning |
-|---|---|
-| `API_DATABASE_URL` | SQLAlchemy URL of the operational database, e.g. `postgresql+psycopg://user:password@postgres-operational-db:5432/urban_green` |
-| `API_PORT` | Port on which Docker Compose exposes the API on the host. The default is 8000. |
+    All settings come from environment variables that start with `API_`. They are documented in `.env.example`.
 
-Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting.
+    | Variable | Meaning |
+    |---|---|
+    | `API_DATABASE_URL` | SQLAlchemy URL of the operational database, e.g. `postgresql+psycopg://user:password@postgres-operational-db:5432/urban_green` |
+    | `API_PORT` | Port on which Docker Compose exposes the API on the host. The default is 8000. |
 
-## Run
+    Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting.
 
-### With Docker Compose
+    ## Run
 
-From the repository root:
+    ### With Docker Compose
 
-```bash
-docker compose up -d --build
-docker compose ps
-```
+    From the repository root:
 
-The API starts only once `postgres-operational-db` is healthy. It has its own health check, so `docker compose ps` shows `fastapi-operational-api` as `healthy` once `/health` answers.
+    ```bash
+    docker compose up -d --build
+    docker compose ps
+    ```
 
-- Health: http://localhost:8000/health
-- Interactive docs: http://localhost:8000/docs
+    The API starts only once `postgres-operational-db` is healthy. It has its own health check, so `docker compose ps` shows `fastapi-operational-api` as `healthy` once `/health` answers.
 
-Logs:
+    - Health: http://localhost:8000/health
+    - Interactive docs: http://localhost:8000/docs
 
-```bash
-docker compose logs fastapi-operational-api
-```
+    Logs:
 
-### Locally, outside Docker
+    ```bash
+    docker compose logs fastapi-operational-api
+    ```
 
-Postgres has to be running. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
+    ### Locally, outside Docker
 
-```bash
-cd api
-API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" uv run fastapi dev
-```
+    Postgres has to be running. Run it from the repository root. If the API container is running too, stop it first (`docker compose stop fastapi-operational-api`) or add `--port 8001`, because both use port 8000. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
 
-## Health endpoint
+    ```bash
+    API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" uv run fastapi dev api/main.py
+    ```
 
-`GET /health` runs `SELECT 1` against the database.
+    ## Health endpoint
 
-| Database | Status | Body |
-|---|---|---|
-| reachable | `200` | `{"status": "ok", "database": "reachable"}` |
-| unreachable | `503` | `{"status": "unavailable", "database": "unreachable"}` |
+    `GET /health` runs `SELECT 1` against the database.
 
-## Tests
+    | Database | Status | Body |
+    |---|---|---|
+    | reachable | `200` | `{"status": "ok", "database": "reachable"}` |
+    | unreachable | `503` | `{"status": "unavailable", "database": "unreachable"}` |
 
-From the repository root:
+    ## Tests
 
-```bash
-uv run pytest
-```
+    From the repository root:
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+    ```bash
+    uv run pytest
+    ```
 
-## Coverage
+    The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
 
-`uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
+    ## Coverage
 
-`app/data_access/` and `app/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database.
+    `uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
 
-## CI
+    `api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
 
-Every pull request to `main` runs the `test` job in `.github/workflows/lint.yaml`. It fails when a test fails or coverage drops below 90%.
+    ## CI
+
+    Every pull request to `main` runs the `test` job in `.github/workflows/lint.yaml`. It fails when a test fails or coverage drops below 90%.

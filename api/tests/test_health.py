@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from app.data_access.health import get_health_repository
-from app.main import app
+from api.data_access.health import get_health_repository
+from api.main import app
 
 
 class FakeHealthRepository:

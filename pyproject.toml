@@ -22,7 +22,6 @@ dev = [
 
 
 [tool.ruff]
-src = ["api"]
 target-version = "py313"
 line-length = 88
 indent-width = 4
@@ -49,14 +48,14 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-pythonpath = ["api"]
 testpaths = ["api/tests"]
-addopts = "--cov=app --cov-report=term-missing"
+addopts = "--cov=api --cov-report=term-missing"
 
 [tool.coverage.run]
 omit = [
-    "*/app/data_access/*",
-    "*/app/db.py",
+    "api/data_access/*",
+    "api/db.py",
+    "api/tests/*",
 ]
 
 [tool.coverage.report]

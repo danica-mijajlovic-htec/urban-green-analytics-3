@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.config import get_settings
-from app.routers import health
+from api.config import get_settings
+from api.routers import health
 
 
 @asynccontextmanager

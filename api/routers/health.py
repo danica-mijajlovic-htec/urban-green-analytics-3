@@ -2,9 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.data_access.health import HealthRepository, get_health_repository
-from app.schemas.health import HealthResponse
-from app.services.health import check_health
+from api.data_access.health import HealthRepository, get_health_repository
+from api.schemas.health import HealthResponse
+from api.services.health import check_health
 
 router = APIRouter()
 
