@@ -1,11 +1,16 @@
 """Health check tests, from HTTP to the service, without a DB."""
 
+import logging
+
+import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
 from api.repositories.health import DatabaseUnavailableError, get_health_repository
 from api.schemas.health import HealthRead
 from api.services.health import HealthService
+
+CAUSE = "connection refused"
 
 
 class FakeHealthRepository:
@@ -18,7 +23,7 @@ class FakeHealthRepository:
     def ping(self) -> None:
         self.pings += 1
         if not self.database_up:
-            raise DatabaseUnavailableError
+            raise DatabaseUnavailableError from ConnectionError(CAUSE)
 
 
 def use_fake_repository(repository: FakeHealthRepository) -> None:
@@ -69,3 +74,26 @@ def test_check_reports_database_down_when_ping_fails() -> None:
 
     assert result == HealthRead(status="error", database="down")
     assert repository.pings == 1
+
+
+def test_check_logs_why_the_database_is_down(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    repository = FakeHealthRepository(database_up=False)
+
+    with caplog.at_level(logging.WARNING, logger="api.services.health"):
+        HealthService(repository).check()
+
+    assert "Database is unreachable" in caplog.text
+    assert CAUSE in caplog.text
+
+
+def test_check_does_not_log_when_database_is_up(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    repository = FakeHealthRepository(database_up=True)
+
+    with caplog.at_level(logging.WARNING, logger="api.services.health"):
+        HealthService(repository).check()
+
+    assert caplog.text == ""
