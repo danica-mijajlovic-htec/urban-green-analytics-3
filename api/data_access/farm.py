@@ -2,11 +2,17 @@ from collections.abc import Sequence
 from typing import Annotated, Any
 
 from fastapi import Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from api.data_access.models import City, Farm, GrowingSystemType, InfrastructureType
+from api.data_access.models import (
+    City,
+    Farm,
+    GrowingSystemType,
+    InfrastructureType,
+    Sensor,
+)
 from api.db import get_session
 from api.errors import ConflictError
 
@@ -71,6 +77,11 @@ class FarmRepository:
 
     def delete_farm(self, farm: Farm) -> None:
         farm.is_deleted = True
+        self.session.execute(
+            update(Sensor)
+            .where(Sensor.farm_id == farm.id, Sensor.is_deleted.is_(False))
+            .values(is_deleted=True)
+        )
         self._commit()
 
     def _commit(self) -> None:
