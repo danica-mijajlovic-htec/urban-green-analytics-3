@@ -4,11 +4,19 @@ version = "0.1.0"
 description = "Urban Green Analytics Platform"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "fastapi[standard]>=0.167.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 
@@ -39,3 +47,17 @@ quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
 
+[tool.pytest.ini_options]
+testpaths = ["api/tests"]
+addopts = "--cov=api --cov-report=term-missing"
+
+[tool.coverage.run]
+omit = [
+    "api/data_access/*",
+    "api/db.py",
+    "api/tests/*",
+]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
