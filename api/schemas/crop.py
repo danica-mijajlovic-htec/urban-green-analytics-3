@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.schemas.common import PartialUpdate, RequestBody
 
@@ -24,25 +24,26 @@ class CropCreate(RequestBody):
 
 
 class CropUpdate(PartialUpdate):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"description": "Spicy salad green"}]}
+    )
+
     name: str | None = Field(
         default=None,
         min_length=1,
         max_length=100,
         description="New unique name of the crop.",
-        examples=["Wild Arugula"],
     )
     category: str | None = Field(
         default=None,
         min_length=1,
         max_length=100,
         description="Name of an existing crop category.",
-        examples=["Herbs"],
     )
     description: str | None = Field(
         default=None,
         min_length=1,
         description="What the crop is.",
-        examples=["Spicy salad green"],
     )
 
 

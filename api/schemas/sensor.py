@@ -32,6 +32,10 @@ class SensorCreate(RequestBody):
 
 
 class SensorUpdate(PartialUpdate):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"sensor_type": "Humidity"}]}
+    )
+
     sensor_type: str | None = Field(default=None, min_length=1, max_length=100)
     serial_number: str | None = Field(default=None, min_length=1, max_length=50)
 

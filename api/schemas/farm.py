@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+"""Request and response bodies for farms."""
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.schemas.common import PartialUpdate, RequestBody
 from api.schemas.reference import CityResponse
@@ -36,6 +38,8 @@ class FarmCreate(RequestBody):
 
 
 class FarmUpdate(PartialUpdate):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"growing_beds": 700}]})
+
     name: str | None = Field(default=None, min_length=1, max_length=100)
     street_address: str | None = Field(default=None, min_length=1, max_length=200)
     city_id: int | None = Field(default=None, gt=0)
