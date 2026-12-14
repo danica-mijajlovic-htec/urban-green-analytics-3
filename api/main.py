@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from api.config import get_settings
 from api.errors import register_error_handlers
-from api.routers import health, reference
+from api.routers import crop, health, reference
 
 
 @asynccontextmanager
@@ -24,3 +24,4 @@ app.include_router(health.router)
 
 app.include_router(health.router)
 app.include_router(reference.router)
+app.include_router(crop.router)
