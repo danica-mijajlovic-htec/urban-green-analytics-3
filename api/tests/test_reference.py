@@ -82,3 +82,21 @@ def test_reference_list_returns_the_requested_page(
         "offset": 10,
     }
     assert repository.calls == [(5, 10)]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/sensor-types",
+        "/crop-categories",
+        "/infrastructure-types",
+        "/growing-system-types",
+        "/cities",
+    ],
+)
+def test_reference_list_rejects_a_page_over_the_limit(
+    client: TestClient, path: str
+) -> None:
+    response = client.get(f"{path}?limit=101")
+
+    assert response.status_code == 422
