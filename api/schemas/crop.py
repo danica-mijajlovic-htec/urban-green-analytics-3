@@ -1,13 +1,9 @@
-from typing import Self
+from pydantic import BaseModel, Field
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-REQUEST_CONFIG = ConfigDict(extra="forbid", str_strip_whitespace=True)
+from api.schemas.common import PartialUpdate, RequestBody
 
 
-class CropCreate(BaseModel):
-    model_config = REQUEST_CONFIG
-
+class CropCreate(RequestBody):
     name: str = Field(
         min_length=1,
         max_length=100,
@@ -27,9 +23,7 @@ class CropCreate(BaseModel):
     )
 
 
-class CropUpdate(BaseModel):
-    model_config = REQUEST_CONFIG
-
+class CropUpdate(PartialUpdate):
     name: str | None = Field(
         default=None,
         min_length=1,
@@ -50,13 +44,6 @@ class CropUpdate(BaseModel):
         description="What the crop is.",
         examples=["Spicy salad green"],
     )
-
-    @model_validator(mode="after")
-    def reject_null(self) -> Self:
-        for field in self.model_fields_set:
-            if getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null")
-        return self
 
 
 class CropResponse(BaseModel):
