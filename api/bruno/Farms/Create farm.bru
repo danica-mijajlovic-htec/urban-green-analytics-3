@@ -1,0 +1,43 @@
+meta {
+  name: Create farm
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/farms
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{farmName}}",
+    "street_address": "Bruno Street 1",
+    "city_id": 1,
+    "latitude": 52.52,
+    "longitude": 13.405,
+    "infrastructure_type": "Aeroponic Facility",
+    "growing_system_type": "Vertical Farming",
+    "floor_area_sq_m": 1200,
+    "growing_beds": 640
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.name: eq {{farmName}}
+  res.body.city.id: eq 1
+}
+
+script:pre-request {
+  bru.setVar("farmName", "Bruno Farm " + Date.now());
+}
+
+script:post-response {
+  bru.setVar("farmId", res.body.id);
+}
+
+docs {
+  Saves the new farm's id as farmId for the next requests.
+}

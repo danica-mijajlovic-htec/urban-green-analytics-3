@@ -1,0 +1,24 @@
+meta {
+  name: Create crop with unknown category
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/crops
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Never created",
+    "category": "No such category",
+    "description": "Shows the 422 error"
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.title: eq Unknown reference
+}

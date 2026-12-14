@@ -1,0 +1,16 @@
+meta {
+  name: Get crop
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/crops/{{cropId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.id: eq {{cropId}}
+}

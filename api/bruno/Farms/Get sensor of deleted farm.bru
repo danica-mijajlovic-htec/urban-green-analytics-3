@@ -1,0 +1,19 @@
+meta {
+  name: Get sensor of deleted farm
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/sensors/{{cascadeSensorId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}
+
+docs {
+  The farm's sensor was deleted together with the farm.
+}

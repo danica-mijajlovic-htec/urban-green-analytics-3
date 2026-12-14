@@ -1,0 +1,36 @@
+meta {
+  name: Create sensor
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/sensors
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 1,
+    "sensor_type": "Temperature",
+    "serial_number": "{{serialNumber}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.farm.id: eq 1
+}
+
+script:pre-request {
+  bru.setVar("serialNumber", "BRUNO-" + Date.now());
+}
+
+script:post-response {
+  bru.setVar("sensorId", res.body.id);
+}
+
+docs {
+  Saves the new sensor's id as sensorId for the next requests.
+}

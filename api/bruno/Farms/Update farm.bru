@@ -1,0 +1,22 @@
+meta {
+  name: Update farm
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/farms/{{farmId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "growing_beds": 700
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.growing_beds: eq 700
+}

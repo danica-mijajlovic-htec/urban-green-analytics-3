@@ -1,0 +1,35 @@
+meta {
+  name: Add sensor to farm
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/sensors
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": {{farmId}},
+    "sensor_type": "Temperature",
+    "serial_number": "{{cascadeSerial}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:pre-request {
+  bru.setVar("cascadeSerial", "BRUNO-CASCADE-" + Date.now());
+}
+
+script:post-response {
+  bru.setVar("cascadeSensorId", res.body.id);
+}
+
+docs {
+  A sensor on the new farm, to show that deleting the farm deletes it too.
+}

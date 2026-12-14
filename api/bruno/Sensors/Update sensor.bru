@@ -1,0 +1,22 @@
+meta {
+  name: Update sensor
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/sensors/{{sensorId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sensor_type": "CO2 Concentration"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.sensor_type: eq CO2 Concentration
+}

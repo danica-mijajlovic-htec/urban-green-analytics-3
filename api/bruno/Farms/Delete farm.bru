@@ -1,0 +1,19 @@
+meta {
+  name: Delete farm
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/farms/{{farmId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Soft deletes the farm and its sensors. Harvests stay.
+}
