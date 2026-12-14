@@ -1,9 +1,12 @@
+import logging
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.repositories.health import HealthRepository, get_health_repository
+
+logger = logging.getLogger(__name__)
 
 
 class HealthService:
@@ -15,6 +18,7 @@ class HealthService:
             self.health_repository.ping()
             return True
         except SQLAlchemyError:
+            logger.exception("Database health check failed")
             return False
 
 
