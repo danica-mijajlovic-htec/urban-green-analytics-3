@@ -1,0 +1,26 @@
+meta {
+  name: Try to move sensor to another farm
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/sensors/{{sensorId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": {{otherFarmId}}
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq validation_error
+}
+
+docs {
+  A sensor stays on the farm it was installed in, so this is rejected.
+}

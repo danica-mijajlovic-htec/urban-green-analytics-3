@@ -1,0 +1,21 @@
+meta {
+  name: List quality grades
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/quality-grades?limit=25&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 25
+  offset: 0
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gt 0
+}

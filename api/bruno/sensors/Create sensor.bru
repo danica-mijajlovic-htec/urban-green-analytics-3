@@ -1,0 +1,27 @@
+meta {
+  name: Create sensor
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/sensors
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": {{sensorFarmId}},
+    "sensor_type_id": {{sensorTypeId}},
+    "serial_number": "BRUNO-{{$timestamp}}"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  bru.setVar("sensorId", res.body.id);
+}

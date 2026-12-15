@@ -1,0 +1,29 @@
+meta {
+  name: List farms
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/farms?limit=25&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 25
+  offset: 0
+  ~name: farm
+  ~city_id: {{cityId}}
+  ~infrastructure_type_id: {{infrastructureTypeId}}
+  ~growing_system_type_id: {{growingSystemTypeId}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.limit: eq 25
+}
+
+docs {
+  Turn on the disabled query parameters to try the filters.
+}

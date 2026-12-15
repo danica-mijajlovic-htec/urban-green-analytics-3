@@ -1,0 +1,19 @@
+meta {
+  name: Delete crop
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/v1/crops/{{cropId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Marks the crop as deleted. Harvests of the crop are kept.
+}

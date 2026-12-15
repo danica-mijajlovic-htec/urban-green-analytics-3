@@ -1,0 +1,28 @@
+meta {
+  name: List sensors
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/sensors?limit=25&offset=0&farm_id={{sensorFarmId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 25
+  offset: 0
+  farm_id: {{sensorFarmId}}
+  ~sensor_type_id: {{sensorTypeId}}
+  ~serial_number: BRUNO
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Lists the sensors of one farm. Turn on the other parameters to
+  filter by type or serial number.
+}

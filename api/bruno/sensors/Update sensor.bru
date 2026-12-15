@@ -1,0 +1,21 @@
+meta {
+  name: Update sensor
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/sensors/{{sensorId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "sensor_type_id": {{otherSensorTypeId}}
+  }
+}
+
+assert {
+  res.status: eq 200
+}

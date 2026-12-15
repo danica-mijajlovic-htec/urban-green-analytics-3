@@ -1,0 +1,15 @@
+meta {
+  name: Get deleted crop
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/crops/{{cropId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 404
+}

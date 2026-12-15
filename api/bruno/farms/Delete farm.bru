@@ -1,0 +1,19 @@
+meta {
+  name: Delete farm
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/v1/farms/{{farmId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Marks the farm and its sensors as deleted. Harvests are kept.
+}

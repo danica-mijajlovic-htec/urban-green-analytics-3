@@ -1,0 +1,26 @@
+meta {
+  name: List crops
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/crops?limit=25&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 25
+  offset: 0
+  ~name: basil
+  ~crop_category_id: {{cropCategoryId}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Turn on the disabled query parameters to try the filters.
+}

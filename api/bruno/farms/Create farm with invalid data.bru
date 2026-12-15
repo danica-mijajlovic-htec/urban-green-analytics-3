@@ -1,0 +1,37 @@
+meta {
+  name: Create farm with invalid data
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/farms
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Bruno invalid farm {{$timestamp}}",
+    "location": {
+      "street_address": "Torstrasse 1",
+      "city_id": {{cityId}},
+      "latitude": 200,
+      "longitude": 13.405
+    },
+    "infrastructure_type_id": {{infrastructureTypeId}},
+    "growing_system_type_id": {{growingSystemTypeId}},
+    "floor_area_sq_m": 450,
+    "growing_beds": 30
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq validation_error
+}
+
+docs {
+  Shows the error shape: latitude 200 is rejected before it reaches
+  the database.
+}
