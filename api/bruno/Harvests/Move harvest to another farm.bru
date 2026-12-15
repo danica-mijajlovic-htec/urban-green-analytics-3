@@ -1,0 +1,26 @@
+meta {
+  name: Move harvest to another farm
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/v1/harvests/{{harvestId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 1
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.errors[0].field: eq body.farm_id
+}
+
+docs {
+  A harvest's farm and crop never change.
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Create harvest with created_at
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 35,
+    "crop_id": 3,
+    "quality_grade": "Grade A - Premium",
+    "weight_kg": 1,
+    "harvested_at": 1757439000,
+    "created_at": 1757439000
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.errors[0].field: eq body.created_at
+}
+
+docs {
+  created_at is set by the API, so a client can't send it.
+}

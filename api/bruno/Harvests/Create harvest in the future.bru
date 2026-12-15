@@ -1,0 +1,26 @@
+meta {
+  name: Create harvest in the future
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 35,
+    "crop_id": 3,
+    "quality_grade": "Grade A - Premium",
+    "weight_kg": 1,
+    "harvested_at": 9999999999
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.errors[0].field: eq body.harvested_at
+}

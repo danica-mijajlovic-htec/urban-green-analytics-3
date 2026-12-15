@@ -1,0 +1,31 @@
+meta {
+  name: List harvests filtered
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests?farm_id=35&quality_grade=Grade B - Standard&harvested_from=1757439000&sort=-weight_kg&limit=20&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  farm_id: 35
+  quality_grade: Grade B - Standard
+  harvested_from: 1757439000
+  sort: -weight_kg
+  limit: 20
+  offset: 0
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gt 0
+  res.body.items[0].farm.id: eq 35
+  res.body.items[0].quality_grade: eq Grade B - Standard
+}
+
+docs {
+  Farm 35, grade B, harvested since 1757439000 (UTC epoch seconds), heaviest first.
+}
