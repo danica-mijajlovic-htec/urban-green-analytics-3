@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.models import Farm
@@ -94,3 +96,13 @@ class FarmOut(BaseModel):
             created_at=farm.created_at,
             updated_at=farm.updated_at,
         )
+
+
+@dataclass(frozen=True)
+class FarmFilters:
+    """Filters a client can apply to the list of farms."""
+
+    name: str | None = None
+    city_id: int | None = None
+    infrastructure_type_id: int | None = None
+    growing_system_type_id: int | None = None
