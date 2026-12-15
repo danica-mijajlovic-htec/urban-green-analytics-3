@@ -2,7 +2,7 @@ import os
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 
 from api.data_access.farms import FarmRepository
 from api.data_access.models.farm import Farm
@@ -148,3 +148,88 @@ def test_farm_with_active_sensors_cannot_be_deleted(farm_session):
 
     assert exc.value.code == ErrorCode.RESOURCE_IN_USE
     assert repository.get_farm(farm_id) is not None
+
+
+def test_farm_with_active_permissions_cannot_be_deleted(farm_session, create_data):
+    repository = FarmRepository(farm_session)
+    farm = farms.create_farm(repository, create_data)
+
+    user_id = farm_session.execute(
+        text(
+            """
+            INSERT INTO users (
+                email, full_name, password_hash,
+                created_at, updated_at
+            )
+            VALUES (
+                :email, 'Integration User', 'test-hash',
+                :now, :now
+            )
+            RETURNING id
+            """
+        ),
+        {
+            "email": f"{uuid4().hex}@example.com",
+            "now": farm.created_at,
+        },
+    ).scalar_one()
+
+    role_id = farm_session.execute(
+        text(
+            """
+            SELECT id
+            FROM roles
+            WHERE LOWER(name) = 'manager'
+              AND is_deleted = false
+            LIMIT 1
+            """
+        )
+    ).scalar_one()
+
+    permission_id = farm_session.execute(
+        text(
+            """
+            INSERT INTO user_permissions (
+                user_id, role_id, farm_id,
+                created_at, updated_at
+            )
+            VALUES (
+                :user_id, :role_id, :farm_id,
+                :now, :now
+            )
+            RETURNING id
+            """
+        ),
+        {
+            "user_id": user_id,
+            "role_id": role_id,
+            "farm_id": farm.id,
+            "now": farm.created_at,
+        },
+    ).scalar_one()
+
+    assert repository.farm_has_user_permissions(farm.id)
+
+    with pytest.raises(ApplicationError) as exc:
+        farms.delete_farm(repository, farm.id)
+
+    assert exc.value.code == ErrorCode.RESOURCE_IN_USE
+    assert repository.get_farm(farm.id) is not None
+
+    farm_session.execute(
+        text(
+            """
+            UPDATE user_permissions
+            SET is_deleted = true,
+                updated_at = updated_at + 1
+            WHERE id = :permission_id
+            """
+        ),
+        {"permission_id": permission_id},
+    )
+
+    assert not repository.farm_has_user_permissions(farm.id)
+
+    farms.delete_farm(repository, farm.id)
+
+    assert repository.get_farm(farm.id) is None
