@@ -3,12 +3,16 @@ from typing import Annotated
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from psycopg import errors as pg_errors
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 
 from api.errors import (
     ConflictError,
     InvalidReferenceError,
     NotFoundError,
+    RuleViolationError,
+    from_integrity_error,
     register_error_handlers,
 )
 from api.pagination import PageParams, page_params
@@ -115,3 +119,19 @@ def test_page_params_reject_out_of_range_values(error_client, query):
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
+
+
+@pytest.mark.parametrize(
+    ("cause", "error_type", "status"),
+    [
+        (pg_errors.UniqueViolation("duplicate"), ConflictError, 409),
+        (pg_errors.ForeignKeyViolation("missing"), InvalidReferenceError, 422),
+        (pg_errors.CheckViolation("out of range"), RuleViolationError, 422),
+        (Exception("something else"), ConflictError, 409),
+    ],
+)
+def test_integrity_error_names_the_right_cause(cause, error_type, status):
+    error = from_integrity_error(IntegrityError("INSERT ...", {}, cause))
+
+    assert isinstance(error, error_type)
+    assert error.status_code == status

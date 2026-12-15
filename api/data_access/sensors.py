@@ -2,11 +2,10 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import Select, func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from api.data_access.common import commit_or_raise
 from api.db import get_session
-from api.errors import ConflictError
 from api.models import CommonColumns, Sensor
 from api.pagination import PageParams
 from api.schemas.sensors import SensorFilters
@@ -72,11 +71,7 @@ class SensorRepository:
         sensor.is_deleted = True
 
     def commit(self) -> None:
-        try:
-            self.session.commit()
-        except IntegrityError as exc:
-            self.session.rollback()
-            raise ConflictError("The change conflicts with existing data.") from exc
+        commit_or_raise(self.session)
 
 
 def get_sensor_repository(

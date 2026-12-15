@@ -3,6 +3,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg import errors as pg_errors
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from api.schemas.common import ErrorBody, ErrorDetail, ErrorResponse
@@ -35,6 +37,11 @@ class ConflictError(ApiError):
 class InvalidReferenceError(ApiError):
     status_code = 422
     code = "invalid_reference"
+
+
+class RuleViolationError(ApiError):
+    status_code = 422
+    code = "validation_error"
 
 
 HTTP_CODES = {
@@ -93,3 +100,22 @@ def register_error_handlers(app: FastAPI):
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_error)
     app.add_exception_handler(Exception, _handle_unexpected_error)
+
+
+def from_integrity_error(exc: IntegrityError) -> ApiError:
+    """Turn a database constraint violation into
+    the matching client error."""
+    cause = exc.orig
+    constraint = getattr(getattr(cause, "diag", None), "constraint_name", None)
+    details = (
+        [ErrorDetail(message=f"Violated constraint: {constraint}.")]
+        if constraint
+        else []
+    )
+    if isinstance(cause, pg_errors.UniqueViolation):
+        return ConflictError("A value that must be unique is already taken.", details)
+    if isinstance(cause, pg_errors.ForeignKeyViolation):
+        return InvalidReferenceError("A referenced record does not exist.", details)
+    if isinstance(cause, pg_errors.CheckViolation):
+        return RuleViolationError("A value breaks a database rule.", details)
+    return ConflictError("The change conflicts with existing data.", details)
