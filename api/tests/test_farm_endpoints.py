@@ -17,7 +17,7 @@ FARM = {
 
 
 def create_farm(client: TestClient, **overrides):
-    return client.post("/farms", json={**FARM, **overrides})
+    return client.post("/v1/farms", json={**FARM, **overrides})
 
 
 def error_fields(response) -> set[str]:
@@ -30,7 +30,7 @@ def test_create_returns_201_with_location_header_and_client_shape(
     response = create_farm(client)
 
     assert response.status_code == 201
-    assert response.headers["location"].endswith("/farms/1")
+    assert response.headers["location"].endswith("/v1/farms/1")
     body = response.json()
     assert body["location"] == {
         "street_address": "Main street 1",
@@ -73,7 +73,7 @@ def test_create_rejects_invalid_input(client, farm_store, overrides, field):
 
 
 def test_create_rejects_a_missing_body(client, farm_store):
-    response = client.post("/farms", json={})
+    response = client.post("/v1/farms", json={})
 
     assert response.status_code == 422
     assert len(error_fields(response)) == len(FARM)
@@ -99,14 +99,14 @@ def test_create_with_a_taken_name_is_409(client, farm_store):
 def test_get_returns_the_farm(client, farm_store):
     create_farm(client)
 
-    response = client.get("/farms/1")
+    response = client.get("/v1/farms/1")
 
     assert response.status_code == 200
     assert response.json()["name"] == "Farm A"
 
 
 def test_get_missing_farm_is_404(client, farm_store):
-    response = client.get("/farms/42")
+    response = client.get("/v1/farms/42")
 
     assert response.status_code == 404
     assert response.json()["error"]["message"] == "Farm 42 does not exist."
@@ -114,7 +114,7 @@ def test_get_missing_farm_is_404(client, farm_store):
 
 @pytest.mark.parametrize("farm_id", ["0", "-1", "abc"])
 def test_get_with_an_invalid_id_is_422(client, farm_store, farm_id):
-    response = client.get(f"/farms/{farm_id}")
+    response = client.get(f"/v1/farms/{farm_id}")
 
     assert response.status_code == 422
     assert "path.farm_id" in error_fields(response)
@@ -127,7 +127,7 @@ def test_list_paginates_and_filters(client, farm_store):
     create_farm(client, name="Delta", growing_system_type_id=2)
 
     def names(**params):
-        body = client.get("/farms", params=params).json()
+        body = client.get("/v1/farms", params=params).json()
         return [farm["name"] for farm in body["items"]], body["total"]
 
     assert names() == (["Alpha Farm", "Beta Farm", "Gamma", "Delta"], 4)
@@ -140,7 +140,7 @@ def test_list_paginates_and_filters(client, farm_store):
 
 
 def test_list_rejects_bad_filters(client, farm_store):
-    response = client.get("/farms", params={"city_id": 0, "limit": 500})
+    response = client.get("/v1/farms", params={"city_id": 0, "limit": 500})
 
     assert response.status_code == 422
     assert error_fields(response) == {"query.city_id", "query.limit"}
@@ -149,7 +149,7 @@ def test_list_rejects_bad_filters(client, farm_store):
 def test_patch_changes_only_the_fields_sent(client, farm_store):
     create_farm(client)
 
-    response = client.patch("/farms/1", json={"growing_beds": 150})
+    response = client.patch("/v1/farms/1", json={"growing_beds": 150})
 
     assert response.status_code == 200
     assert response.json()["growing_beds"] == 150
@@ -159,7 +159,7 @@ def test_patch_changes_only_the_fields_sent(client, farm_store):
 def test_patch_to_another_city_changes_the_location(client, farm_store):
     create_farm(client)
 
-    response = client.patch("/farms/1", json={"city_id": 2})
+    response = client.patch("/v1/farms/1", json={"city_id": 2})
 
     assert response.json()["location"]["city"]["name"] == "Belgrade"
 
@@ -171,21 +171,21 @@ def test_patch_to_another_city_changes_the_location(client, farm_store):
 def test_patch_rejects_invalid_bodies(client, farm_store, body):
     create_farm(client)
 
-    response = client.patch("/farms/1", json=body)
+    response = client.patch("/v1/farms/1", json=body)
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_patch_missing_farm_is_404(client, farm_store):
-    assert client.patch("/farms/42", json={"name": "X"}).status_code == 404
+    assert client.patch("/v1/farms/42", json={"name": "X"}).status_code == 404
 
 
 def test_patch_to_a_taken_name_is_409(client, farm_store):
     create_farm(client, name="One")
     create_farm(client, name="Two")
 
-    response = client.patch("/farms/2", json={"name": "One"})
+    response = client.patch("/v1/farms/2", json={"name": "One"})
 
     assert response.status_code == 409
 
@@ -193,7 +193,7 @@ def test_patch_to_a_taken_name_is_409(client, farm_store):
 def test_patch_to_an_unknown_city_is_422(client, farm_store):
     create_farm(client)
 
-    response = client.patch("/farms/1", json={"city_id": 99})
+    response = client.patch("/v1/farms/1", json={"city_id": 99})
 
     assert response.status_code == 422
     assert error_fields(response) == {"body.city_id"}
@@ -202,17 +202,17 @@ def test_patch_to_an_unknown_city_is_422(client, farm_store):
 def test_delete_returns_204_and_hides_the_farm(client, farm_store):
     create_farm(client)
 
-    response = client.delete("/farms/1")
+    response = client.delete("/v1/farms/1")
 
     assert response.status_code == 204
     assert response.content == b""
-    assert client.get("/farms/1").status_code == 404
-    assert client.get("/farms").json()["items"] == []
+    assert client.get("/v1/farms/1").status_code == 404
+    assert client.get("/v1/farms").json()["items"] == []
     assert farm_store.farms[1].is_deleted is True
 
 
 def test_delete_missing_farm_is_404(client, farm_store):
-    assert client.delete("/farms/42").status_code == 404
+    assert client.delete("/v1/farms/42").status_code == 404
 
 
 def test_delete_hides_the_farms_sensors_and_keeps_other_sensors(client, farm_store):
@@ -220,16 +220,16 @@ def test_delete_hides_the_farms_sensors_and_keeps_other_sensors(client, farm_sto
     create_farm(client, name="Safe")
     for farm_id, serial in [(1, "D-1"), (1, "D-2"), (2, "S-1")]:
         client.post(
-            "/sensors",
+            "/v1/sensors",
             json={"farm_id": farm_id, "sensor_type_id": 1, "serial_number": serial},
         )
 
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
-    assert client.get("/sensors/1").status_code == 404
-    assert client.get("/sensors/2").status_code == 404
-    assert client.get("/sensors/3").status_code == 200
-    remaining = client.get("/sensors").json()
+    assert client.get("/v1/sensors/1").status_code == 404
+    assert client.get("/v1/sensors/2").status_code == 404
+    assert client.get("/v1/sensors/3").status_code == 200
+    remaining = client.get("/v1/sensors").json()
     assert remaining["total"] == 1
     assert [s["serial_number"] for s in remaining["items"]] == ["S-1"]
     assert farm_store.sensors[1].is_deleted is True

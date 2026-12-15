@@ -20,7 +20,7 @@ def create_crop(client: TestClient, **overrides):
         "description": "Sweet basil.",
     }
     body.update(overrides)
-    return client.post("/crops", json=body)
+    return client.post("/v1/crops", json=body)
 
 
 def error_fields(response) -> set[str]:
@@ -31,7 +31,7 @@ def test_create_returns_201_with_location_and_category(client, store):
     response = create_crop(client)
 
     assert response.status_code == 201
-    assert response.headers["location"].endswith("/crops/1")
+    assert response.headers["location"].endswith("/v1/crops/1")
     body = response.json()
     assert body["name"] == "Basil"
     assert body["crop_category"] == {"id": 1, "name": "Herbs"}
@@ -58,7 +58,7 @@ def test_create_rejects_invalid_input(client, store, overrides, field):
 
 
 def test_create_rejects_missing_fields(client, store):
-    response = client.post("/crops", json={})
+    response = client.post("/v1/crops", json={})
 
     assert response.status_code == 422
     assert error_fields(response) == {
@@ -87,14 +87,14 @@ def test_create_with_taken_name_is_409(client, store):
 def test_get_returns_the_crop(client, store):
     create_crop(client)
 
-    response = client.get("/crops/1")
+    response = client.get("/v1/crops/1")
 
     assert response.status_code == 200
     assert response.json()["name"] == "Basil"
 
 
 def test_get_missing_crop_is_404(client, store):
-    response = client.get("/crops/42")
+    response = client.get("/v1/crops/42")
 
     assert response.status_code == 404
     assert response.json()["error"]["message"] == "Crop 42 does not exist."
@@ -102,7 +102,7 @@ def test_get_missing_crop_is_404(client, store):
 
 @pytest.mark.parametrize("crop_id", ["0", "-1", "abc"])
 def test_get_with_invalid_id_is_422(client, store, crop_id):
-    response = client.get(f"/crops/{crop_id}")
+    response = client.get(f"/v1/crops/{crop_id}")
 
     assert response.status_code == 422
     assert "path.crop_id" in error_fields(response)
@@ -113,10 +113,10 @@ def test_list_paginates_and_filters(client, store):
     create_crop(client, name="Mint")
     create_crop(client, name="Lettuce", crop_category_id=2)
 
-    everything = client.get("/crops").json()
-    herbs = client.get("/crops", params={"category_id": 1}).json()
-    by_name = client.get("/crops", params={"name": "BAS"}).json()
-    second = client.get("/crops", params={"limit": 1, "offset": 1}).json()
+    everything = client.get("/v1/crops").json()
+    herbs = client.get("/v1/crops", params={"category_id": 1}).json()
+    by_name = client.get("/v1/crops", params={"name": "BAS"}).json()
+    second = client.get("/v1/crops", params={"limit": 1, "offset": 1}).json()
 
     assert everything["total"] == 3
     assert [c["name"] for c in herbs["items"]] == ["Basil", "Mint"]
@@ -127,7 +127,7 @@ def test_list_paginates_and_filters(client, store):
 
 
 def test_list_rejects_bad_filters(client, store):
-    response = client.get("/crops", params={"category_id": 0, "limit": 500})
+    response = client.get("/v1/crops", params={"category_id": 0, "limit": 500})
 
     assert response.status_code == 422
     assert error_fields(response) == {"query.category_id", "query.limit"}
@@ -136,7 +136,7 @@ def test_list_rejects_bad_filters(client, store):
 def test_patch_changes_only_the_fields_sent(client, store):
     create_crop(client)
 
-    response = client.patch("/crops/1", json={"description": "Fresh."})
+    response = client.patch("/v1/crops/1", json={"description": "Fresh."})
 
     assert response.status_code == 200
     assert response.json()["description"] == "Fresh."
@@ -150,14 +150,14 @@ def test_patch_changes_only_the_fields_sent(client, store):
 def test_patch_rejects_invalid_bodies(client, store, body):
     create_crop(client)
 
-    response = client.patch("/crops/1", json=body)
+    response = client.patch("/v1/crops/1", json=body)
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_patch_missing_crop_is_404(client, store):
-    response = client.patch("/crops/42", json={"name": "Mint"})
+    response = client.patch("/v1/crops/42", json={"name": "Mint"})
 
     assert response.status_code == 404
 
@@ -166,7 +166,7 @@ def test_patch_to_a_taken_name_is_409(client, store):
     create_crop(client, name="Basil")
     create_crop(client, name="Mint")
 
-    response = client.patch("/crops/2", json={"name": "Basil"})
+    response = client.patch("/v1/crops/2", json={"name": "Basil"})
 
     assert response.status_code == 409
 
@@ -174,7 +174,7 @@ def test_patch_to_a_taken_name_is_409(client, store):
 def test_patch_to_an_unknown_category_is_422(client, store):
     create_crop(client)
 
-    response = client.patch("/crops/1", json={"crop_category_id": 99})
+    response = client.patch("/v1/crops/1", json={"crop_category_id": 99})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "unprocessable"
@@ -183,14 +183,14 @@ def test_patch_to_an_unknown_category_is_422(client, store):
 def test_delete_returns_204_and_hides_the_crop(client, store):
     create_crop(client)
 
-    response = client.delete("/crops/1")
+    response = client.delete("/v1/crops/1")
 
     assert response.status_code == 204
     assert response.content == b""
-    assert client.get("/crops/1").status_code == 404
-    assert client.get("/crops").json()["items"] == []
+    assert client.get("/v1/crops/1").status_code == 404
+    assert client.get("/v1/crops").json()["items"] == []
     assert store.crops[1].is_deleted is True
 
 
 def test_delete_missing_crop_is_404(client, store):
-    assert client.delete("/crops/42").status_code == 404
+    assert client.delete("/v1/crops/42").status_code == 404

@@ -47,7 +47,7 @@ def reference_client(client: TestClient) -> TestClient:
 
 @pytest.mark.parametrize("kind", list(ROWS))
 def test_each_list_returns_a_page(reference_client, kind):
-    response = reference_client.get(f"/{kind}")
+    response = reference_client.get(f"/v1/{kind}")
 
     assert response.status_code == 200
     body = response.json()
@@ -57,7 +57,7 @@ def test_each_list_returns_a_page(reference_client, kind):
 
 
 def test_sensor_types_expose_unit_and_numeric_range(reference_client):
-    item = reference_client.get("/sensor-types").json()["items"][0]
+    item = reference_client.get("/v1/sensor-types").json()["items"][0]
 
     assert item == {
         "id": 1,
@@ -70,13 +70,13 @@ def test_sensor_types_expose_unit_and_numeric_range(reference_client):
 
 
 def test_cities_expose_region_and_country(reference_client):
-    item = reference_client.get("/cities").json()["items"][0]
+    item = reference_client.get("/v1/cities").json()["items"][0]
 
     assert item == {"id": 1, "name": "City 1", "region": "R", "country": "C"}
 
 
 def test_lists_are_paginated(reference_client):
-    body = reference_client.get("/cities", params={"limit": 2, "offset": 2}).json()
+    body = reference_client.get("/v1/cities", params={"limit": 2, "offset": 2}).json()
 
     assert [c["id"] for c in body["items"]] == [3]
     assert body["total"] == 3
@@ -84,7 +84,7 @@ def test_lists_are_paginated(reference_client):
 
 @pytest.mark.parametrize("kind", list(ROWS))
 def test_lists_reject_bad_paging(reference_client, kind):
-    response = reference_client.get(f"/{kind}", params={"limit": 0})
+    response = reference_client.get(f"/v1/{kind}", params={"limit": 0})
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "query.limit"
