@@ -1,0 +1,20 @@
+meta {
+  name: List growing system types
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/growing-system-types
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 50
+  offset: 0
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Update crop
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/crops/{{cropId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "description": "Updated from the Bruno collection."
+  }
+}
+
+assert {
+  res.status: eq 200
+}

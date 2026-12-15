@@ -1,0 +1,24 @@
+meta {
+  name: List farms
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/farms
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  offset: 0
+  ~city_id: {{cityId}}
+  ~infrastructure_type_id: {{infrastructureTypeId}}
+  ~growing_system_type_id: {{growingSystemTypeId}}
+  ~name: farm
+}
+
+assert {
+  res.status: eq 200
+}
