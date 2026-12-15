@@ -6,9 +6,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from api.data_access.integrity import raise_conflict
 from api.data_access.models import Crop, CropCategory
 from api.db import get_session
-from api.errors import ConflictError
+
+UNIQUE_RULES = {"crops_name_key": "A crop with this name already exists."}
 
 
 class CropRepository:
@@ -64,7 +66,7 @@ class CropRepository:
             self.session.commit()
         except IntegrityError as error:
             self.session.rollback()
-            raise ConflictError("A crop with this name already exists.") from error
+            raise_conflict(error, UNIQUE_RULES)
 
 
 def get_crop_repository(

@@ -6,11 +6,15 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from api.data_access.integrity import raise_conflict
 from api.data_access.models import Farm, Sensor, SensorType
 from api.db import get_session
-from api.errors import ConflictError
 
 SENSOR_RELATIONS = (joinedload(Sensor.farm), joinedload(Sensor.sensor_type))
+
+UNIQUE_RULES = {
+    "sensors_serial_number_key": "A sensor with this serial number already exists."
+}
 
 
 class SensorRepository:
@@ -79,9 +83,7 @@ class SensorRepository:
             self.session.commit()
         except IntegrityError as error:
             self.session.rollback()
-            raise ConflictError(
-                "A sensor with this serial number already exists."
-            ) from error
+            raise_conflict(error, UNIQUE_RULES)
 
 
 def get_sensor_repository(

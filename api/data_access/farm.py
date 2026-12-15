@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from api.data_access.integrity import raise_conflict
 from api.data_access.models import (
     City,
     Farm,
@@ -14,7 +15,8 @@ from api.data_access.models import (
     Sensor,
 )
 from api.db import get_session
-from api.errors import ConflictError
+
+UNIQUE_RULES = {"farms_name_key": "A farm with this name already exists."}
 
 FARM_RELATIONS = (
     joinedload(Farm.city),
@@ -89,7 +91,7 @@ class FarmRepository:
             self.session.commit()
         except IntegrityError as error:
             self.session.rollback()
-            raise ConflictError("A farm with this name already exists.") from error
+            raise_conflict(error, UNIQUE_RULES)
 
 
 def get_farm_repository(
