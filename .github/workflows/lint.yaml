@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -32,16 +31,18 @@ jobs:
 
       - name: Check formatting
         run: uv run --locked ruff format --check .
-        
-    test:
+
+  test:
     name: test
     runs-on: ubuntu-latest
 
     env:
-      POSTGRES_DB: urban_green_ci
       POSTGRES_USER: urban_green_ci
       POSTGRES_PASSWORD: ci_only_password
+      POSTGRES_DB: urban_green_ci
       POSTGRES_PORT: "5432"
+      API_DATABASE_URL: postgresql+psycopg://urban_green_ci:ci_only_password@postgres-operational-db:5432/urban_green_ci
+      TEST_DATABASE_URL: postgresql+psycopg://urban_green_ci:ci_only_password@127.0.0.1:5432/urban_green_ci
 
     steps:
       - name: Checkout repository
@@ -56,15 +57,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Prepare environment
-        run: cp .env.example .env
-
       - name: Start PostgreSQL
         run: docker compose up -d --build --wait postgres-operational-db
 
       - name: Run tests with coverage
-        env:
-          TEST_DATABASE_URL: postgresql+psycopg://urban_green_ci:ci_only_password@127.0.0.1:5432/urban_green_ci
         run: uv run --locked pytest
 
       - name: Show database logs on failure
