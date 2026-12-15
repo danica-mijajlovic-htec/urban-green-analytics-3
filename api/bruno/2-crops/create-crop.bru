@@ -1,0 +1,27 @@
+meta {
+  name: Create crop
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/crops
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Bruno crop {{$timestamp}}",
+    "crop_category_id": 1,
+    "description": "Created from the Bruno collection"
+  }
+}
+
+vars:post-response {
+  cropId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+}

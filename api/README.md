@@ -9,14 +9,15 @@ api/
 ├── main.py              # creates the app, checks settings at startup, includes the routers
 ├── config.py            # settings from environment variables starting with API_
 ├── db.py                # SQLAlchemy engine and one session per request
+├── errors.py            # the one error format and its handlers
+├── models/              # SQLAlchemy models of the existing tables
 ├── routers/             # HTTP: paths, status codes, request and response handling
 ├── services/            # logic, independent of HTTP and of SQLAlchemy
 ├── data_access/         # the only code that runs SQL queries
 ├── schemas/             # Pydantic models for request and response bodies
 ├── tests/               # unit tests, no database needed
 │   ├── conftest.py      # shared fixtures: test client, clean state after each test
-│   ├── test_config.py   # settings and the startup check
-│   └── test_health.py   # /health with the database reachable and unreachable
+│   └── test_*.py        # one file per router, plus config, errors, models and repositories
 ├── Dockerfile
 └── bruno/               # Bruno collection for calling the API by hand
 ```
@@ -68,6 +69,20 @@ Postgres has to be running. Run it from the repository root. If the API containe
 API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" uv run fastapi dev api/main.py
 ```
 
+## Endpoints
+
+| Resource | Endpoints |
+|---|---|
+| Farms, sensors, crops | `GET` and `POST /<resource>`, and `GET`, `PATCH` and `DELETE /<resource>/{id}` |
+| Reference values | `GET /cities`, `/infrastructure-types`, `/growing-system-types`, `/sensor-types`, `/crop-categories` |
+| Health | `GET /health` |
+
+Quality grades and roles are not exposed yet, because only harvests and users need them.
+
+- **Lists** are paginated with `limit` (default 25, maximum 100) and `offset`, and return `{"items": [...], "total": ..., "limit": ..., "offset": ...}`. Filters: farms by `city_id`, sensors by `farm_id` and `sensor_type_id`, crops by `crop_category_id`.
+- **Updates** use `PATCH`: only the fields that are sent change. A sensor's farm can't be changed, so sending `farm_id` is a 422.
+- **Errors** always have the same shape, for example `{"code": "not_found", "message": "Farm 7 not found", "details": null}`. 404 is a missing row, 409 a duplicate name or serial number(also when two requests collide at the same moment), and 422 invalid input or a reference that doesn't exist.
+
 ## Health endpoint
 
 `GET /health` runs `SELECT 1` against the database.
@@ -78,6 +93,18 @@ API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_POR
 | unreachable | `503` | `{"status": "unavailable", "database": "unreachable"}` |
 
 A connection attempt gives up after 3 seconds, so `/health` answers `503` quickly even when the database host doesn't respond. When the check fails, the reason (wrong password, wrong host, database down) is logged.
+
+## Deleting
+
+A delete only sets `is_deleted` and keeps the row. A deleted row disappears from lists and returns 404. One hook in `models/base.py` adds the `is_deleted` filter to every query, so no query has to remember it.
+
+- Deleting a **farm** also marks its sensors as deleted, in one transaction, because a sensor can't exist without its farm. Its harvests are kept, they are history.
+- Deleting a **crop** or a **sensor** changes only that row.
+- Names and serial numbers stay reserved after a delete, so creating a row with a deleted row's name returns 409. This follows the data model.
+
+## `updated_at`
+
+The service sets `updated_at` on every update and delete and `created_at` never changes. It is set in the API and not by a database trigger, because the logic can be unit-tested and the schema scripts stay unchanged. A change made directly in SQL does not update it.
 
 ## Tests
 
@@ -94,6 +121,10 @@ The tests never need a running database. In a test, FastAPI's `dependency_overri
 `uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
 
 `api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
+
+## Bruno collection
+
+`api/bruno/` has one request for every endpoint and a `Local` environment. Open the folder in Bruno, select `Local` and run the collection. The folders are numbered because the requests depend on each other: the id of a created farm is reused by the sensor requests. Every run creates rows with unique names and marks them deleted at the end.
 
 ## CI
 

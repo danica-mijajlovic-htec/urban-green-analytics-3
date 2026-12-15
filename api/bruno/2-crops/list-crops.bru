@@ -1,0 +1,21 @@
+meta {
+  name: List crops
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/crops?limit=10&crop_category_id=1
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 10
+  crop_category_id: 1
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gte 1
+}

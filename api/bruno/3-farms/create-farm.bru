@@ -1,0 +1,33 @@
+meta {
+  name: Create farm
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/farms
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Bruno farm {{$timestamp}}",
+    "street_address": "Test street 1",
+    "city_id": 1,
+    "latitude": 52.5,
+    "longitude": 13.4,
+    "infrastructure_type_id": 1,
+    "growing_system_type_id": 1,
+    "floor_area_sq_m": 500,
+    "growing_beds": 20
+  }
+}
+
+vars:post-response {
+  farmId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+}

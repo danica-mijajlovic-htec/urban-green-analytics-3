@@ -1,0 +1,20 @@
+meta {
+  name: List infrastructure types
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/infrastructure-types?limit=10
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 10
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gte 1
+}

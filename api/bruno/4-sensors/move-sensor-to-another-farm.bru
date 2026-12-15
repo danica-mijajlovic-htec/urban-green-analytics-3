@@ -1,0 +1,21 @@
+meta {
+  name: Move sensor to another farm (rejected)
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/sensors/{{sensorId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 2
+  }
+}
+
+assert {
+  res.status: eq 422
+}
