@@ -589,8 +589,9 @@ Also run the PostgreSQL integration tests and the Bruno collection against the l
 
 ## CI
 
-Every pull request to `main` runs the test job in `.github/workflows/lint.yaml`.
+Every pull request to `main` runs the lint and test jobsin `.github/workflows/lint.yaml`.
+The lint job checks Ruff linting and formatting. The test job starts an initialized PostgreSQL database
+using Docker Compose and runs both unit and integration tests with coverage.
 
-The test job fails when an executed test fails or coverage drops below 90%.
-
-PostgreSQL integration tests require `TEST_DATABASE_URL` and an initialized database. A test run without this configuration does not verify database integration.
+The job fails when a test fails or coverage drops below 90%. Database logs are collected on failure, and temporary
+containers and volumes are removed after the test run.
