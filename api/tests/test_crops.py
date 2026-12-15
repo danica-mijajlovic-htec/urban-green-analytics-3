@@ -93,7 +93,7 @@ ARUGULA = {
 def test_list_returns_a_page_of_crops(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.get("/crops?limit=1")
+    response = client.get("/v1/crops?limit=1")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -107,7 +107,7 @@ def test_list_returns_a_page_of_crops(
 def test_list_filters_by_category(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.get("/crops?category=Herbs")
+    response = client.get("/v1/crops?category=Herbs")
 
     assert response.status_code == 200
     assert [crop["name"] for crop in response.json()["items"]] == ["Chives"]
@@ -117,7 +117,7 @@ def test_list_filters_by_category(
 def test_list_rejects_unknown_category(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.get("/crops?category=Herb")
+    response = client.get("/v1/crops?category=Herb")
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -129,7 +129,7 @@ def test_list_rejects_unknown_category(
 def test_get_returns_the_crop(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.get("/crops/1")
+    response = client.get("/v1/crops/1")
 
     assert response.status_code == 200
     assert response.json() == ARUGULA
@@ -138,7 +138,7 @@ def test_get_returns_the_crop(
 def test_get_missing_crop_is_404(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.get("/crops/99")
+    response = client.get("/v1/crops/99")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Crop 99 does not exist."
@@ -151,7 +151,7 @@ def test_create_returns_the_new_crop(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
     response = client.post(
-        "/crops",
+        "/v1/crops",
         json={"name": "Basil", "category": "Herbs", "description": "Sweet herb"},
     )
 
@@ -171,7 +171,7 @@ def test_create_with_taken_name_is_409(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
     response = client.post(
-        "/crops",
+        "/v1/crops",
         json={"name": "Arugula", "category": "Herbs", "description": "Again"},
     )
 
@@ -182,7 +182,7 @@ def test_create_with_unknown_category_is_422(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
     response = client.post(
-        "/crops",
+        "/v1/crops",
         json={"name": "Basil", "category": "Herb", "description": "Typo"},
     )
 
@@ -202,7 +202,7 @@ def test_create_with_unknown_category_is_422(
 def test_create_rejects_invalid_body(
     client: TestClient, repository: FakeCropRepository, body: dict[str, str]
 ) -> None:
-    response = client.post("/crops", json=body)
+    response = client.post("/v1/crops", json=body)
 
     assert response.status_code == 422
     assert response.json()["title"] == "Invalid request"
@@ -215,7 +215,7 @@ def test_create_rejects_invalid_body(
 def test_update_changes_only_the_sent_fields(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/1", json={"description": "Spicy"})
+    response = client.patch("/v1/crops/1", json={"description": "Spicy"})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -228,7 +228,7 @@ def test_update_changes_only_the_sent_fields(
 def test_update_can_change_the_category(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/1", json={"category": "Herbs"})
+    response = client.patch("/v1/crops/1", json={"category": "Herbs"})
 
     assert response.status_code == 200
     assert response.json()["category"] == "Herbs"
@@ -238,7 +238,7 @@ def test_update_can_change_the_category(
 def test_update_missing_crop_is_404(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/99", json={"description": "Spicy"})
+    response = client.patch("/v1/crops/99", json={"description": "Spicy"})
 
     assert response.status_code == 404
 
@@ -246,7 +246,7 @@ def test_update_missing_crop_is_404(
 def test_update_to_taken_name_is_409(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/1", json={"name": "Chives"})
+    response = client.patch("/v1/crops/1", json={"name": "Chives"})
 
     assert response.status_code == 409
 
@@ -254,7 +254,7 @@ def test_update_to_taken_name_is_409(
 def test_update_with_unknown_category_is_422(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/1", json={"category": "Herb"})
+    response = client.patch("/v1/crops/1", json={"category": "Herb"})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -263,7 +263,7 @@ def test_update_with_unknown_category_is_422(
 def test_update_rejects_null(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.patch("/crops/1", json={"name": None})
+    response = client.patch("/v1/crops/1", json={"name": None})
 
     assert response.status_code == 422
     assert repository.crops[1].name == "Arugula"
@@ -275,15 +275,15 @@ def test_update_rejects_null(
 def test_delete_removes_the_crop(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.delete("/crops/1")
+    response = client.delete("/v1/crops/1")
 
     assert response.status_code == 204
-    assert client.get("/crops/1").status_code == 404
+    assert client.get("/v1/crops/1").status_code == 404
 
 
 def test_delete_missing_crop_is_404(
     client: TestClient, repository: FakeCropRepository
 ) -> None:
-    response = client.delete("/crops/99")
+    response = client.delete("/v1/crops/99")
 
     assert response.status_code == 404

@@ -114,7 +114,7 @@ NEW_SENSOR = {"farm_id": 2, "sensor_type": "Humidity", "serial_number": "S-4"}
 def test_list_returns_a_page_of_sensors(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.get("/sensors?limit=1")
+    response = client.get("/v1/sensors?limit=1")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -140,7 +140,7 @@ def test_list_filters_by_farm_and_type(
     serials: list[str],
     call: tuple[int, int, int | None, int | None],
 ) -> None:
-    response = client.get(f"/sensors?{query}")
+    response = client.get(f"/v1/sensors?{query}")
 
     assert response.status_code == 200
     assert [s["serial_number"] for s in response.json()["items"]] == serials
@@ -151,7 +151,7 @@ def test_list_filters_by_farm_and_type(
 def test_list_rejects_unknown_filter_values(
     client: TestClient, repository: FakeSensorRepository, query: str
 ) -> None:
-    response = client.get(f"/sensors?{query}")
+    response = client.get(f"/v1/sensors?{query}")
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -163,7 +163,7 @@ def test_list_rejects_unknown_filter_values(
 def test_get_returns_the_sensor(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.get("/sensors/1")
+    response = client.get("/v1/sensors/1")
 
     assert response.status_code == 200
     assert response.json() == SENSOR_ONE
@@ -172,7 +172,7 @@ def test_get_returns_the_sensor(
 def test_get_missing_sensor_is_404(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.get("/sensors/99")
+    response = client.get("/v1/sensors/99")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Sensor 99 does not exist."
@@ -184,7 +184,7 @@ def test_get_missing_sensor_is_404(
 def test_create_returns_the_new_sensor(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.post("/sensors", json=NEW_SENSOR)
+    response = client.post("/v1/sensors", json=NEW_SENSOR)
 
     assert response.status_code == 201
     assert response.json() == {
@@ -200,7 +200,7 @@ def test_create_returns_the_new_sensor(
 def test_create_with_taken_serial_is_409(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.post("/sensors", json={**NEW_SENSOR, "serial_number": "S-1"})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, "serial_number": "S-1"})
 
     assert response.status_code == 409
 
@@ -212,7 +212,7 @@ def test_create_with_unknown_reference_is_422(
     field: str,
     value: object,
 ) -> None:
-    response = client.post("/sensors", json={**NEW_SENSOR, field: value})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, field: value})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -234,7 +234,7 @@ def test_create_rejects_invalid_values(
     field: str,
     value: object,
 ) -> None:
-    response = client.post("/sensors", json={**NEW_SENSOR, field: value})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, field: value})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Invalid request"
@@ -247,7 +247,7 @@ def test_create_rejects_invalid_values(
 def test_update_changes_only_the_sent_fields(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"serial_number": "S-1B"})
+    response = client.patch("/v1/sensors/1", json={"serial_number": "S-1B"})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -260,7 +260,7 @@ def test_update_changes_only_the_sent_fields(
 def test_update_can_change_the_type(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"sensor_type": "Humidity"})
+    response = client.patch("/v1/sensors/1", json={"sensor_type": "Humidity"})
 
     assert response.status_code == 200
     assert response.json()["sensor_type"] == "Humidity"
@@ -270,7 +270,7 @@ def test_update_can_change_the_type(
 def test_update_cannot_move_the_sensor_to_another_farm(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"farm_id": 2})
+    response = client.patch("/v1/sensors/1", json={"farm_id": 2})
 
     assert response.status_code == 422
     assert response.json()["errors"][0]["field"] == "body.farm_id"
@@ -280,7 +280,7 @@ def test_update_cannot_move_the_sensor_to_another_farm(
 def test_update_missing_sensor_is_404(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/99", json={"serial_number": "S-9"})
+    response = client.patch("/v1/sensors/99", json={"serial_number": "S-9"})
 
     assert response.status_code == 404
 
@@ -288,7 +288,7 @@ def test_update_missing_sensor_is_404(
 def test_update_to_taken_serial_is_409(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"serial_number": "S-2"})
+    response = client.patch("/v1/sensors/1", json={"serial_number": "S-2"})
 
     assert response.status_code == 409
 
@@ -296,7 +296,7 @@ def test_update_to_taken_serial_is_409(
 def test_update_with_unknown_type_is_422(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"sensor_type": "Wind"})
+    response = client.patch("/v1/sensors/1", json={"sensor_type": "Wind"})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -305,7 +305,7 @@ def test_update_with_unknown_type_is_422(
 def test_update_rejects_null(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.patch("/sensors/1", json={"serial_number": None})
+    response = client.patch("/v1/sensors/1", json={"serial_number": None})
 
     assert response.status_code == 422
     assert repository.sensors[1].serial_number == "S-1"
@@ -317,15 +317,15 @@ def test_update_rejects_null(
 def test_delete_removes_the_sensor(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.delete("/sensors/1")
+    response = client.delete("/v1/sensors/1")
 
     assert response.status_code == 204
-    assert client.get("/sensors/1").status_code == 404
+    assert client.get("/v1/sensors/1").status_code == 404
 
 
 def test_delete_missing_sensor_is_404(
     client: TestClient, repository: FakeSensorRepository
 ) -> None:
-    response = client.delete("/sensors/99")
+    response = client.delete("/v1/sensors/99")
 
     assert response.status_code == 404

@@ -143,7 +143,7 @@ NEW_FARM = {
 def test_list_returns_a_page_of_farms(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms?limit=1")
+    response = client.get("/v1/farms?limit=1")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -157,7 +157,7 @@ def test_list_returns_a_page_of_farms(
 def test_list_filters_by_city(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms?city_id=2")
+    response = client.get("/v1/farms?city_id=2")
 
     assert response.status_code == 200
     assert [farm["name"] for farm in response.json()["items"]] == ["Farm Two"]
@@ -167,7 +167,7 @@ def test_list_filters_by_city(
 def test_list_rejects_unknown_city(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms?city_id=99")
+    response = client.get("/v1/farms?city_id=99")
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -176,7 +176,7 @@ def test_list_rejects_unknown_city(
 def test_list_rejects_invalid_city_id(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms?city_id=0")
+    response = client.get("/v1/farms?city_id=0")
 
     assert response.status_code == 422
     assert response.json()["title"] == "Invalid request"
@@ -188,7 +188,7 @@ def test_list_rejects_invalid_city_id(
 def test_get_returns_the_farm(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms/1")
+    response = client.get("/v1/farms/1")
 
     assert response.status_code == 200
     assert response.json() == FARM_ONE
@@ -197,7 +197,7 @@ def test_get_returns_the_farm(
 def test_get_missing_farm_is_404(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.get("/farms/99")
+    response = client.get("/v1/farms/99")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Farm 99 does not exist."
@@ -209,7 +209,7 @@ def test_get_missing_farm_is_404(
 def test_create_returns_the_new_farm(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.post("/farms", json=NEW_FARM)
+    response = client.post("/v1/farms", json=NEW_FARM)
 
     assert response.status_code == 201
     body = response.json()
@@ -224,7 +224,7 @@ def test_create_returns_the_new_farm(
 def test_create_with_taken_name_is_409(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.post("/farms", json={**NEW_FARM, "name": "Farm One"})
+    response = client.post("/v1/farms", json={**NEW_FARM, "name": "Farm One"})
 
     assert response.status_code == 409
 
@@ -243,7 +243,7 @@ def test_create_with_unknown_reference_is_422(
     field: str,
     value: object,
 ) -> None:
-    response = client.post("/farms", json={**NEW_FARM, field: value})
+    response = client.post("/v1/farms", json={**NEW_FARM, field: value})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Unknown reference"
@@ -267,7 +267,7 @@ def test_create_rejects_invalid_values(
     field: str,
     value: object,
 ) -> None:
-    response = client.post("/farms", json={**NEW_FARM, field: value})
+    response = client.post("/v1/farms", json={**NEW_FARM, field: value})
 
     assert response.status_code == 422
     assert response.json()["title"] == "Invalid request"
@@ -277,7 +277,7 @@ def test_create_rejects_invalid_values(
 def test_create_rejects_unknown_fields(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.post("/farms", json={**NEW_FARM, "owner": "Ana"})
+    response = client.post("/v1/farms", json={**NEW_FARM, "owner": "Ana"})
 
     assert response.status_code == 422
 
@@ -288,7 +288,7 @@ def test_create_rejects_unknown_fields(
 def test_update_changes_only_the_sent_fields(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.patch("/farms/1", json={"growing_beds": 50})
+    response = client.patch("/v1/farms/1", json={"growing_beds": 50})
 
     assert response.status_code == 200
     assert response.json() == {**FARM_ONE, "growing_beds": 50, "updated_at": 2000}
@@ -298,7 +298,7 @@ def test_update_can_change_city_and_types(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
     response = client.patch(
-        "/farms/1",
+        "/v1/farms/1",
         json={
             "city_id": 2,
             "infrastructure_type": "Warehouse",
@@ -316,7 +316,7 @@ def test_update_can_change_city_and_types(
 def test_update_missing_farm_is_404(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.patch("/farms/99", json={"growing_beds": 50})
+    response = client.patch("/v1/farms/99", json={"growing_beds": 50})
 
     assert response.status_code == 404
 
@@ -324,7 +324,7 @@ def test_update_missing_farm_is_404(
 def test_update_to_taken_name_is_409(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.patch("/farms/1", json={"name": "Farm Two"})
+    response = client.patch("/v1/farms/1", json={"name": "Farm Two"})
 
     assert response.status_code == 409
 
@@ -332,7 +332,7 @@ def test_update_to_taken_name_is_409(
 def test_update_with_unknown_city_is_422(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.patch("/farms/1", json={"city_id": 99})
+    response = client.patch("/v1/farms/1", json={"city_id": 99})
 
     assert response.status_code == 422
     assert repository.farms[1].city_id == 1
@@ -341,7 +341,7 @@ def test_update_with_unknown_city_is_422(
 def test_update_rejects_null(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.patch("/farms/1", json={"growing_beds": None})
+    response = client.patch("/v1/farms/1", json={"growing_beds": None})
 
     assert response.status_code == 422
     assert repository.farms[1].growing_beds == 40
@@ -353,15 +353,15 @@ def test_update_rejects_null(
 def test_delete_removes_the_farm(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.delete("/farms/1")
+    response = client.delete("/v1/farms/1")
 
     assert response.status_code == 204
-    assert client.get("/farms/1").status_code == 404
+    assert client.get("/v1/farms/1").status_code == 404
 
 
 def test_delete_missing_farm_is_404(
     client: TestClient, repository: FakeFarmRepository
 ) -> None:
-    response = client.delete("/farms/99")
+    response = client.delete("/v1/farms/99")
 
     assert response.status_code == 404

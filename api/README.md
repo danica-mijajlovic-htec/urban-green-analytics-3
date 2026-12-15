@@ -32,15 +32,17 @@ The schema belongs to the init scripts in `services/postgres/`. The API never cr
 
 | Resource | Endpoints | Filters |
 |---|---|---|
-| Farms | `GET /farms`, `GET /farms/{id}`, `POST /farms`, `PATCH /farms/{id}`, `DELETE /farms/{id}` | `city_id` |
-| Sensors | `GET /sensors`, `GET /sensors/{id}`, `POST /sensors`, `PATCH /sensors/{id}`, `DELETE /sensors/{id}` | `farm_id`, `sensor_type` |
-| Crops | `GET /crops`, `GET /crops/{id}`, `POST /crops`, `PATCH /crops/{id}`, `DELETE /crops/{id}` | `category` |
-| Reference values | `GET /sensor-types`, `GET /crop-categories`, `GET /infrastructure-types`, `GET /growing-system-types`, `GET /cities` | |
+| Farms | `GET /v1/farms`, `GET /v1/farms/{id}`, `POST /v1/farms`, `PATCH /v1/farms/{id}`, `DELETE /v1/farms/{id}` | `city_id` |
+| Sensors | `GET /v1/sensors`, `GET /v1/sensors/{id}`, `POST /v1/sensors`, `PATCH /v1/sensors/{id}`, `DELETE /v1/sensors/{id}` | `farm_id`, `sensor_type` |
+| Crops | `GET /v1/crops`, `GET /v1/crops/{id}`, `POST /v1/crops`, `PATCH /v1/crops/{id}`, `DELETE /v1/crops/{id}` | `category` |
+| Reference values | `GET /v1/sensor-types`, `GET /v1/crop-categories`, `GET /v1/infrastructure-types`, `GET /v1/growing-system-types`, `GET /v1/cities` | |
 | Health | `GET /health` | |
 
 Every endpoint, with its request and response bodies and examples, is described at http://localhost:8000/docs.
 
 ## Conventions
+
+**Every resource is under `/v1`**, so a change that breaks clients can go under `/v2` while `/v1` keeps working. `/health` is not versioned.
 
 These hold for every endpoint, so a client can rely on them.
 
@@ -50,7 +52,7 @@ These hold for every endpoint, so a client can rely on them.
 
 **References use names, cities use ids.** A farm's infrastructure and growing system type, a sensor's type and a crop's category are sent and returned by name, as listed by the reference endpoints. A farm's city is sent as `city_id` and returned as an object with its name, region and country. A name or id that does not exist is a `422`, in a body and in a filter alike.
 
-**A sensor stays on its farm.** `PATCH /sensors/{id}` does not accept `farm_id`.
+**A sensor stays on its farm.** `PATCH /v1/sensors/{id}` does not accept `farm_id`.
 
 **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds. A database trigger keeps `updated_at` current on every update, whoever makes it, and keeps `created_at` from changing.
 
@@ -62,7 +64,7 @@ These hold for every endpoint, so a client can rely on them.
   "title": "Resource not found",
   "status": 404,
   "detail": "Farm 7 does not exist.",
-  "instance": "/farms/7"
+  "instance": "/v1/farms/7"
 }
 ```
 

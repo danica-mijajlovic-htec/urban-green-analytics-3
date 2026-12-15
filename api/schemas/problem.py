@@ -11,7 +11,7 @@ class ProblemDetails(BaseModel):
     title: str = Field(examples=["Resource not found"])
     status: int = Field(examples=[404])
     detail: str = Field(examples=["Farm 7 does not exist."])
-    instance: str = Field(examples=["/farms/7"])
+    instance: str = Field(examples=["/v1/farms/7"])
     errors: list[FieldError] | None = Field(
         default=None, description="Only for invalid requests: which fields."
     )
@@ -33,7 +33,7 @@ NOT_FOUND = {
             "title": "Resource not found",
             "status": 404,
             "detail": "Farm 7 does not exist.",
-            "instance": "/farms/7",
+            "instance": "/v1/farms/7",
         },
     )
 }
@@ -45,7 +45,7 @@ CONFLICT = {
             "title": "Conflict",
             "status": 409,
             "detail": "A farm with this name already exists.",
-            "instance": "/farms",
+            "instance": "/v1/farms",
         },
     )
 }
@@ -57,7 +57,7 @@ INVALID = {
             "title": "Invalid request",
             "status": 422,
             "detail": "The request has invalid fields.",
-            "instance": "/farms",
+            "instance": "/v1/farms",
             "errors": [
                 {
                     "field": "body.latitude",

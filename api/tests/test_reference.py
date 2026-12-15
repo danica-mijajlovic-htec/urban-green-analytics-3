@@ -48,7 +48,7 @@ LOOKUP_JSON = {"name": "Leafy Greens", "description": "Salad crops"}
     ("path", "item"),
     [
         (
-            "/sensor-types",
+            "/v1/sensor-types",
             {
                 "name": "Temperature",
                 "description": "Air temperature",
@@ -57,11 +57,11 @@ LOOKUP_JSON = {"name": "Leafy Greens", "description": "Salad crops"}
                 "normal_max": 26.0,
             },
         ),
-        ("/crop-categories", LOOKUP_JSON),
-        ("/infrastructure-types", LOOKUP_JSON),
-        ("/growing-system-types", LOOKUP_JSON),
+        ("/v1/crop-categories", LOOKUP_JSON),
+        ("/v1/infrastructure-types", LOOKUP_JSON),
+        ("/v1/growing-system-types", LOOKUP_JSON),
         (
-            "/cities",
+            "/v1/cities",
             {"id": 1, "name": "Berlin", "region": "Berlin", "country": "Germany"},
         ),
     ],
@@ -87,11 +87,11 @@ def test_reference_list_returns_the_requested_page(
 @pytest.mark.parametrize(
     "path",
     [
-        "/sensor-types",
-        "/crop-categories",
-        "/infrastructure-types",
-        "/growing-system-types",
-        "/cities",
+        "/v1/sensor-types",
+        "/v1/crop-categories",
+        "/v1/infrastructure-types",
+        "/v1/growing-system-types",
+        "/v1/cities",
     ],
 )
 def test_reference_list_rejects_a_page_over_the_limit(
