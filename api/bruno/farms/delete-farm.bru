@@ -1,0 +1,11 @@
+meta {
+  name: Delete farm
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/v1/farms/{{farmId}}
+  body: none
+  auth: none
+}
