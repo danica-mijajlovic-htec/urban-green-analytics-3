@@ -59,19 +59,19 @@ def store(client: TestClient) -> FakeReferenceStore:
     ("path", "first_item"),
     [
         (
-            "/cities",
+            "/v1/cities",
             {"id": 1, "name": "Berlin", "region": "Berlin", "country": "Germany"},
         ),
         (
-            "/infrastructure-types",
+            "/v1/infrastructure-types",
             {"id": 1, "name": "Rooftop", "description": "On a roof."},
         ),
         (
-            "/growing-system-types",
+            "/v1/growing-system-types",
             {"id": 1, "name": "Hydroponic", "description": "In water."},
         ),
         (
-            "/sensor-types",
+            "/v1/sensor-types",
             {
                 "id": 1,
                 "name": "Temperature",
@@ -82,11 +82,11 @@ def store(client: TestClient) -> FakeReferenceStore:
             },
         ),
         (
-            "/crop-categories",
+            "/v1/crop-categories",
             {"id": 1, "name": "Herbs", "description": "Herbs."},
         ),
         (
-            "/quality-grades",
+            "/v1/quality-grades",
             {"id": 1, "name": "A", "description": "Best quality."},
         ),
     ],
@@ -102,21 +102,21 @@ def test_reference_list_returns_its_values(client, store, path, first_item):
 
 
 def test_reference_list_is_paginated(client, store):
-    body = client.get("/cities?limit=1&offset=1").json()
+    body = client.get("/v1/cities?limit=1&offset=1").json()
 
     assert [city["name"] for city in body["items"]] == ["Munich"]
     assert body["total"] == 2
 
 
 def test_reference_list_rejects_an_invalid_limit(client, store):
-    response = client.get("/cities?limit=0")
+    response = client.get("/v1/cities?limit=0")
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_reference_values_cannot_be_created(client, store):
-    response = client.post("/cities", json={"name": "Paris"})
+    response = client.post("/v1/cities", json={"name": "Paris"})
 
     assert response.status_code == 405
     assert response.json()["error"]["code"] == "method_not_allowed"

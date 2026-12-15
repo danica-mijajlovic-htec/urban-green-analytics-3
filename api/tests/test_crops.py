@@ -86,20 +86,20 @@ def store(client: TestClient) -> FakeCropStore:
 
 
 def test_list_crops_returns_a_page(client, store):
-    body = client.get("/crops").json()
+    body = client.get("/v1/crops").json()
 
     assert [crop["id"] for crop in body["items"]] == [1, 2]
     assert body["total"] == 2
 
 
 def test_list_crops_filters_by_category(client, store):
-    body = client.get("/crops?crop_category_id=2").json()
+    body = client.get("/v1/crops?crop_category_id=2").json()
 
     assert [crop["id"] for crop in body["items"]] == [2]
 
 
 def test_list_crops_filters_by_part_of_the_name(client, store):
-    body = client.get("/crops?name=bas").json()
+    body = client.get("/v1/crops?name=bas").json()
 
     assert [crop["id"] for crop in body["items"]] == [1]
 
@@ -108,7 +108,7 @@ def test_list_crops_filters_by_part_of_the_name(client, store):
 
 
 def test_get_crop_returns_the_api_shape(client, store):
-    response = client.get("/crops/1")
+    response = client.get("/v1/crops/1")
 
     assert response.status_code == 200
     crop = response.json()
@@ -119,7 +119,7 @@ def test_get_crop_returns_the_api_shape(client, store):
 
 
 def test_get_missing_crop_returns_404(client, store):
-    response = client.get("/crops/999")
+    response = client.get("/v1/crops/999")
 
     assert response.status_code == 404
 
@@ -128,7 +128,7 @@ def test_get_missing_crop_returns_404(client, store):
 
 
 def test_create_crop_returns_201_and_the_new_crop(client, store):
-    response = client.post("/crops", json=NEW_CROP)
+    response = client.post("/v1/crops", json=NEW_CROP)
 
     assert response.status_code == 201
     assert response.json()["name"] == "Mint"
@@ -136,14 +136,14 @@ def test_create_crop_returns_201_and_the_new_crop(client, store):
 
 
 def test_create_crop_with_a_taken_name_returns_409(client, store):
-    response = client.post("/crops", json={**NEW_CROP, "name": "Basil"})
+    response = client.post("/v1/crops", json={**NEW_CROP, "name": "Basil"})
 
     assert response.status_code == 409
     assert store.commits == 0
 
 
 def test_create_crop_with_a_missing_category_returns_422(client, store):
-    response = client.post("/crops", json={**NEW_CROP, "crop_category_id": 999})
+    response = client.post("/v1/crops", json={**NEW_CROP, "crop_category_id": 999})
 
     assert response.status_code == 422
     error = response.json()["error"]
@@ -157,7 +157,7 @@ def test_create_crop_with_a_missing_category_returns_422(client, store):
     [{"name": ""}, {"description": ""}, {"crop_category_id": 0}, {"id": 5}],
 )
 def test_create_crop_with_invalid_input_returns_422(client, store, change):
-    response = client.post("/crops", json={**NEW_CROP, **change})
+    response = client.post("/v1/crops", json={**NEW_CROP, **change})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -167,7 +167,7 @@ def test_create_crop_with_invalid_input_returns_422(client, store, change):
 
 
 def test_update_crop_changes_only_the_fields_sent(client, store):
-    response = client.patch("/crops/1", json={"crop_category_id": 2})
+    response = client.patch("/v1/crops/1", json={"crop_category_id": 2})
 
     assert response.status_code == 200
     crop = response.json()
@@ -176,26 +176,26 @@ def test_update_crop_changes_only_the_fields_sent(client, store):
 
 
 def test_update_crop_to_a_taken_name_returns_409(client, store):
-    response = client.patch("/crops/1", json={"name": "Lettuce"})
+    response = client.patch("/v1/crops/1", json={"name": "Lettuce"})
 
     assert response.status_code == 409
 
 
 def test_update_crop_with_a_missing_category_returns_422(client, store):
-    response = client.patch("/crops/1", json={"crop_category_id": 999})
+    response = client.patch("/v1/crops/1", json={"crop_category_id": 999})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_reference"
 
 
 def test_update_crop_rejects_null(client, store):
-    response = client.patch("/crops/1", json={"name": None})
+    response = client.patch("/v1/crops/1", json={"name": None})
 
     assert response.status_code == 422
 
 
 def test_update_missing_crop_returns_404(client, store):
-    response = client.patch("/crops/999", json={"name": "X"})
+    response = client.patch("/v1/crops/999", json={"name": "X"})
 
     assert response.status_code == 404
 
@@ -204,7 +204,7 @@ def test_update_missing_crop_returns_404(client, store):
 
 
 def test_delete_crop_returns_204(client, store):
-    response = client.delete("/crops/1")
+    response = client.delete("/v1/crops/1")
 
     assert response.status_code == 204
     assert store.crops[1].is_deleted is True
@@ -212,22 +212,22 @@ def test_delete_crop_returns_204(client, store):
 
 
 def test_deleted_crop_returns_404_and_is_not_listed(client, store):
-    client.delete("/crops/1")
+    client.delete("/v1/crops/1")
 
-    assert client.get("/crops/1").status_code == 404
-    assert [c["id"] for c in client.get("/crops").json()["items"]] == [2]
+    assert client.get("/v1/crops/1").status_code == 404
+    assert [c["id"] for c in client.get("/v1/crops").json()["items"]] == [2]
 
 
 def test_delete_missing_crop_returns_404(client, store):
-    response = client.delete("/crops/999")
+    response = client.delete("/v1/crops/999")
 
     assert response.status_code == 404
     assert store.commits == 0
 
 
 def test_name_of_a_deleted_crop_stays_taken(client, store):
-    client.delete("/crops/1")
+    client.delete("/v1/crops/1")
 
-    response = client.post("/crops", json={**NEW_CROP, "name": "Basil"})
+    response = client.post("/v1/crops", json={**NEW_CROP, "name": "Basil"})
 
     assert response.status_code == 409

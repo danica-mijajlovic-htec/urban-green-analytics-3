@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 
 from api.config import get_settings
 from api.errors import register_error_handlers
@@ -16,9 +16,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 
 app = FastAPI(title="Urban green API", lifespan=lifespan)
+
+v1 = APIRouter(prefix="/v1")
+
+
+v1.include_router(farms.router)
+v1.include_router(crops.router)
+v1.include_router(sensors.router)
+v1.include_router(reference.router)
 register_error_handlers(app)
 app.include_router(health.router)
-app.include_router(farms.router)
-app.include_router(crops.router)
-app.include_router(sensors.router)
-app.include_router(reference.router)
+app.include_router(v1)

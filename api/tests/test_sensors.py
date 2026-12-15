@@ -102,32 +102,32 @@ def store(client: TestClient) -> FakeSensorStore:
 
 
 def test_list_sensors_returns_a_page(client, store):
-    body = client.get("/sensors").json()
+    body = client.get("/v1/sensors").json()
 
     assert [s["id"] for s in body["items"]] == [1, 2, 3]
     assert body["total"] == 3
 
 
 def test_list_sensors_filters_by_farm(client, store):
-    body = client.get("/sensors?farm_id=1").json()
+    body = client.get("/v1/sensors?farm_id=1").json()
 
     assert [s["id"] for s in body["items"]] == [1, 2]
 
 
 def test_list_sensors_filters_by_type(client, store):
-    body = client.get("/sensors?sensor_type_id=2").json()
+    body = client.get("/v1/sensors?sensor_type_id=2").json()
 
     assert [s["id"] for s in body["items"]] == [2]
 
 
 def test_list_sensors_filters_by_farm_and_type(client, store):
-    body = client.get("/sensors?farm_id=1&sensor_type_id=1").json()
+    body = client.get("/v1/sensors?farm_id=1&sensor_type_id=1").json()
 
     assert [s["id"] for s in body["items"]] == [1]
 
 
 def test_list_sensors_filters_by_part_of_the_serial(client, store):
-    body = client.get("/sensors?serial_number=sn-3").json()
+    body = client.get("/v1/sensors?serial_number=sn-3").json()
 
     assert [s["id"] for s in body["items"]] == [3]
 
@@ -136,7 +136,7 @@ def test_list_sensors_filters_by_part_of_the_serial(client, store):
 
 
 def test_get_sensor_returns_the_api_shape(client, store):
-    response = client.get("/sensors/1")
+    response = client.get("/v1/sensors/1")
 
     assert response.status_code == 200
     sensor = response.json()
@@ -147,14 +147,14 @@ def test_get_sensor_returns_the_api_shape(client, store):
 
 
 def test_get_missing_sensor_returns_404(client, store):
-    assert client.get("/sensors/999").status_code == 404
+    assert client.get("/v1/sensors/999").status_code == 404
 
 
 # ---------- Create ----------
 
 
 def test_create_sensor_returns_201_and_the_new_sensor(client, store):
-    response = client.post("/sensors", json=NEW_SENSOR)
+    response = client.post("/v1/sensors", json=NEW_SENSOR)
 
     assert response.status_code == 201
     assert response.json()["serial_number"] == "SN-NEW"
@@ -163,7 +163,7 @@ def test_create_sensor_returns_201_and_the_new_sensor(client, store):
 
 
 def test_create_sensor_with_a_taken_serial_returns_409(client, store):
-    response = client.post("/sensors", json={**NEW_SENSOR, "serial_number": "SN-1"})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, "serial_number": "SN-1"})
 
     assert response.status_code == 409
     assert response.json()["error"]["details"][0]["field"] == "serial_number"
@@ -177,7 +177,7 @@ def test_create_sensor_with_a_taken_serial_returns_409(client, store):
 def test_create_sensor_with_a_missing_reference_returns_422(
     client, store, change, field
 ):
-    response = client.post("/sensors", json={**NEW_SENSOR, **change})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, **change})
 
     assert response.status_code == 422
     error = response.json()["error"]
@@ -189,7 +189,7 @@ def test_create_sensor_with_a_missing_reference_returns_422(
 def test_create_sensor_on_a_deleted_farm_returns_422(client, store):
     store.deleted_farm_ids.add(1)
 
-    response = client.post("/sensors", json=NEW_SENSOR)
+    response = client.post("/v1/sensors", json=NEW_SENSOR)
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_reference"
@@ -197,7 +197,7 @@ def test_create_sensor_on_a_deleted_farm_returns_422(client, store):
 
 @pytest.mark.parametrize("change", [{"serial_number": ""}, {"farm_id": 0}, {"id": 5}])
 def test_create_sensor_with_invalid_input_returns_422(client, store, change):
-    response = client.post("/sensors", json={**NEW_SENSOR, **change})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, **change})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -207,7 +207,7 @@ def test_create_sensor_with_invalid_input_returns_422(client, store, change):
 
 
 def test_update_sensor_changes_only_the_fields_sent(client, store):
-    response = client.patch("/sensors/1", json={"sensor_type_id": 2})
+    response = client.patch("/v1/sensors/1", json={"sensor_type_id": 2})
 
     assert response.status_code == 200
     sensor = response.json()
@@ -216,7 +216,7 @@ def test_update_sensor_changes_only_the_fields_sent(client, store):
 
 
 def test_update_sensor_cannot_change_its_farm(client, store):
-    response = client.patch("/sensors/1", json={"farm_id": 2})
+    response = client.patch("/v1/sensors/1", json={"farm_id": 2})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -225,20 +225,20 @@ def test_update_sensor_cannot_change_its_farm(client, store):
 
 
 def test_update_sensor_to_a_taken_serial_returns_409(client, store):
-    response = client.patch("/sensors/1", json={"serial_number": "SN-2"})
+    response = client.patch("/v1/sensors/1", json={"serial_number": "SN-2"})
 
     assert response.status_code == 409
 
 
 def test_update_sensor_with_a_missing_type_returns_422(client, store):
-    response = client.patch("/sensors/1", json={"sensor_type_id": 999})
+    response = client.patch("/v1/sensors/1", json={"sensor_type_id": 999})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_reference"
 
 
 def test_update_missing_sensor_returns_404(client, store):
-    response = client.patch("/sensors/999", json={"sensor_type_id": 1})
+    response = client.patch("/v1/sensors/999", json={"sensor_type_id": 1})
 
     assert response.status_code == 404
 
@@ -247,7 +247,7 @@ def test_update_missing_sensor_returns_404(client, store):
 
 
 def test_delete_sensor_returns_204(client, store):
-    response = client.delete("/sensors/1")
+    response = client.delete("/v1/sensors/1")
 
     assert response.status_code == 204
     assert store.sensors[1].is_deleted is True
@@ -255,22 +255,22 @@ def test_delete_sensor_returns_204(client, store):
 
 
 def test_deleted_sensor_returns_404_and_is_not_listed(client, store):
-    client.delete("/sensors/1")
+    client.delete("/v1/sensors/1")
 
-    assert client.get("/sensors/1").status_code == 404
-    assert [s["id"] for s in client.get("/sensors").json()["items"]] == [2, 3]
+    assert client.get("/v1/sensors/1").status_code == 404
+    assert [s["id"] for s in client.get("/v1/sensors").json()["items"]] == [2, 3]
 
 
 def test_delete_missing_sensor_returns_404(client, store):
-    response = client.delete("/sensors/999")
+    response = client.delete("/v1/sensors/999")
 
     assert response.status_code == 404
     assert store.commits == 0
 
 
 def test_serial_of_a_deleted_sensor_stays_taken(client, store):
-    client.delete("/sensors/1")
+    client.delete("/v1/sensors/1")
 
-    response = client.post("/sensors", json={**NEW_SENSOR, "serial_number": "SN-1"})
+    response = client.post("/v1/sensors", json={**NEW_SENSOR, "serial_number": "SN-1"})
 
     assert response.status_code == 409

@@ -131,7 +131,7 @@ def store(client: TestClient) -> FakeFarmStore:
 
 
 def test_list_farms_returns_a_page(client, store):
-    body = client.get("/farms").json()
+    body = client.get("/v1/farms").json()
 
     assert [farm["id"] for farm in body["items"]] == [1, 2, 3]
     assert body["total"] == 3
@@ -140,7 +140,7 @@ def test_list_farms_returns_a_page(client, store):
 
 
 def test_list_farms_is_paginated(client, store):
-    body = client.get("/farms?limit=1&offset=1").json()
+    body = client.get("/v1/farms?limit=1&offset=1").json()
 
     assert [farm["id"] for farm in body["items"]] == [2]
     assert body["total"] == 3
@@ -149,20 +149,20 @@ def test_list_farms_is_paginated(client, store):
 
 
 def test_list_farms_filters_by_city(client, store):
-    body = client.get("/farms?city_id=5").json()
+    body = client.get("/v1/farms?city_id=5").json()
 
     assert [farm["id"] for farm in body["items"]] == [3]
     assert body["total"] == 1
 
 
 def test_list_farms_filters_by_part_of_the_name(client, store):
-    body = client.get("/farms?name=ug farm").json()
+    body = client.get("/v1/farms?name=ug farm").json()
 
     assert [farm["id"] for farm in body["items"]] == [1, 2]
 
 
 def test_list_farms_rejects_a_limit_over_the_maximum(client, store):
-    response = client.get("/farms?limit=101")
+    response = client.get("/v1/farms?limit=101")
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -172,7 +172,7 @@ def test_list_farms_rejects_a_limit_over_the_maximum(client, store):
 
 
 def test_get_farm_returns_the_api_shape(client, store):
-    response = client.get("/farms/1")
+    response = client.get("/v1/farms/1")
 
     assert response.status_code == 200
     farm = response.json()
@@ -185,7 +185,7 @@ def test_get_farm_returns_the_api_shape(client, store):
 
 
 def test_get_missing_farm_returns_404(client, store):
-    response = client.get("/farms/999")
+    response = client.get("/v1/farms/999")
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
@@ -195,7 +195,7 @@ def test_get_missing_farm_returns_404(client, store):
 
 
 def test_create_farm_returns_201_and_the_new_farm(client, store):
-    response = client.post("/farms", json=NEW_FARM)
+    response = client.post("/v1/farms", json=NEW_FARM)
 
     assert response.status_code == 201
     farm = response.json()
@@ -206,7 +206,7 @@ def test_create_farm_returns_201_and_the_new_farm(client, store):
 
 
 def test_create_farm_with_a_taken_name_returns_409(client, store):
-    response = client.post("/farms", json={**NEW_FARM, "name": "UG Farm 001"})
+    response = client.post("/v1/farms", json={**NEW_FARM, "name": "UG Farm 001"})
 
     assert response.status_code == 409
     assert response.json()["error"]["details"][0]["field"] == "name"
@@ -225,7 +225,7 @@ def test_create_farm_with_a_taken_name_returns_409(client, store):
     ],
 )
 def test_create_farm_with_a_missing_reference_returns_422(client, store, change, field):
-    response = client.post("/farms", json={**NEW_FARM, **change})
+    response = client.post("/v1/farms", json={**NEW_FARM, **change})
 
     assert response.status_code == 422
     error = response.json()["error"]
@@ -245,7 +245,7 @@ def test_create_farm_with_a_missing_reference_returns_422(client, store, change,
     ],
 )
 def test_create_farm_with_invalid_input_returns_422(client, store, change):
-    response = client.post("/farms", json={**NEW_FARM, **change})
+    response = client.post("/v1/farms", json={**NEW_FARM, **change})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -256,7 +256,7 @@ def test_create_farm_with_invalid_input_returns_422(client, store, change):
 
 
 def test_update_farm_changes_only_the_fields_sent(client, store):
-    response = client.patch("/farms/1", json={"growing_beds": 40})
+    response = client.patch("/v1/farms/1", json={"growing_beds": 40})
 
     assert response.status_code == 200
     farm = response.json()
@@ -266,7 +266,7 @@ def test_update_farm_changes_only_the_fields_sent(client, store):
 
 
 def test_update_farm_can_move_it_to_another_city(client, store):
-    response = client.patch("/farms/1", json={"location": {"city_id": 5}})
+    response = client.patch("/v1/farms/1", json={"location": {"city_id": 5}})
 
     assert response.status_code == 200
     location = response.json()["location"]
@@ -275,20 +275,20 @@ def test_update_farm_can_move_it_to_another_city(client, store):
 
 
 def test_update_farm_can_keep_its_own_name(client, store):
-    response = client.patch("/farms/1", json={"name": "UG Farm 001"})
+    response = client.patch("/v1/farms/1", json={"name": "UG Farm 001"})
 
     assert response.status_code == 200
 
 
 def test_update_farm_to_a_taken_name_returns_409(client, store):
-    response = client.patch("/farms/1", json={"name": "UG Farm 002"})
+    response = client.patch("/v1/farms/1", json={"name": "UG Farm 002"})
 
     assert response.status_code == 409
     assert store.commits == 0
 
 
 def test_update_farm_with_a_missing_city_returns_422(client, store):
-    response = client.patch("/farms/1", json={"location": {"city_id": 999}})
+    response = client.patch("/v1/farms/1", json={"location": {"city_id": 999}})
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_reference"
@@ -300,7 +300,7 @@ def test_update_farm_with_a_missing_city_returns_422(client, store):
     [{"name": None}, {"growing_beds": 0}, {"created_at": 0}],
 )
 def test_update_farm_with_invalid_input_returns_422(client, store, body):
-    response = client.patch("/farms/1", json=body)
+    response = client.patch("/v1/farms/1", json=body)
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
@@ -308,7 +308,7 @@ def test_update_farm_with_invalid_input_returns_422(client, store, body):
 
 
 def test_update_missing_farm_returns_404(client, store):
-    response = client.patch("/farms/999", json={"growing_beds": 40})
+    response = client.patch("/v1/farms/999", json={"growing_beds": 40})
 
     assert response.status_code == 404
 
@@ -317,81 +317,81 @@ def test_update_missing_farm_returns_404(client, store):
 
 
 def test_delete_farm_returns_204_without_a_body(client, store):
-    response = client.delete("/farms/1")
+    response = client.delete("/v1/farms/1")
 
     assert response.status_code == 204
     assert response.content == b""
 
 
 def test_deleted_farm_returns_404(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
-    response = client.get("/farms/1")
+    response = client.get("/v1/farms/1")
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
 
 
 def test_deleted_farm_is_not_listed(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
-    body = client.get("/farms").json()
+    body = client.get("/v1/farms").json()
 
     assert [farm["id"] for farm in body["items"]] == [2, 3]
     assert body["total"] == 2
 
 
 def test_delete_keeps_the_row_and_marks_it_deleted(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
     assert 1 in store.farms
     assert store.farms[1].is_deleted is True
 
 
 def test_delete_farm_also_deletes_its_sensors(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
     deleted = {s.id for s in store.sensors if s.is_deleted}
     assert deleted == {10, 11}
 
 
 def test_delete_farm_leaves_other_farms_sensors_alone(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
     other = next(s for s in store.sensors if s.id == 20)
     assert other.is_deleted is False
 
 
 def test_delete_farm_and_sensors_are_saved_in_one_commit(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
     assert store.commits == 1
 
 
 def test_delete_missing_farm_returns_404_and_saves_nothing(client, store):
-    response = client.delete("/farms/999")
+    response = client.delete("/v1/farms/999")
 
     assert response.status_code == 404
     assert store.commits == 0
 
 
 def test_deleting_twice_returns_404_the_second_time(client, store):
-    assert client.delete("/farms/1").status_code == 204
-    assert client.delete("/farms/1").status_code == 404
+    assert client.delete("/v1/farms/1").status_code == 204
+    assert client.delete("/v1/farms/1").status_code == 404
 
 
 def test_deleted_farm_cannot_be_updated(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
-    response = client.patch("/farms/1", json={"growing_beds": 40})
+    response = client.patch("/v1/farms/1", json={"growing_beds": 40})
 
     assert response.status_code == 404
 
 
 def test_name_of_a_deleted_farm_stays_taken(client, store):
-    client.delete("/farms/1")
+    client.delete("/v1/farms/1")
 
-    response = client.post("/farms", json={**NEW_FARM, "name": "UG Farm 001"})
+    response = client.post("/v1/farms", json={**NEW_FARM, "name": "UG Farm 001"})
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "conflict"
