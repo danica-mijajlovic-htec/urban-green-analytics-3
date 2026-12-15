@@ -34,6 +34,11 @@ class UnknownReferenceError(AppError):
     title = "Unknown reference"
 
 
+class InvalidValueError(AppError):
+    status = 422
+    title = "Invalid value"
+
+
 def problem(
     request: Request, status: int, title: str, detail: str, **extra: object
 ) -> JSONResponse:
