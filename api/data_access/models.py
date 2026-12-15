@@ -100,3 +100,24 @@ class Sensor(CommonColumns, Base):
 
     farm: Mapped[Farm] = relationship()
     sensor_type: Mapped[SensorType] = relationship()
+
+
+class QualityGrade(CommonColumns, Base):
+    __tablename__ = "quality_grades"
+
+    name: Mapped[str]
+    description: Mapped[str]
+
+
+class Harvest(CommonColumns, Base):
+    __tablename__ = "harvests"
+
+    farm_id: Mapped[int] = mapped_column(ForeignKey("farms.id"))
+    crop_id: Mapped[int] = mapped_column(ForeignKey("crops.id"))
+    quality_grade_id: Mapped[int] = mapped_column(ForeignKey("quality_grades.id"))
+    weight_kg: Mapped[Decimal]
+    harvested_at: Mapped[int]
+
+    farm: Mapped[Farm] = relationship()
+    crop: Mapped[Crop] = relationship()
+    quality_grade: Mapped[QualityGrade] = relationship()
