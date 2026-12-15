@@ -1,7 +1,14 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 
 def _from_epoch(value: object):
@@ -53,3 +60,18 @@ class Page[ItemT](BaseModel):
     total: int = Field(description="Number of matching items on all pages")
     limit: int = Field(description="Maximum number of items per page")
     offset: int = Field(description="Number of items skipped")
+
+
+class PatchModel(BaseModel):
+    """Base for PATCH bodies: unknown fields and nulls are rejected"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _reject_nulls(self):
+        nulls = sorted(
+            name for name in self.model_fields_set if getattr(self, name) is None
+        )
+        if nulls:
+            raise ValueError(f"Fields cannot be null: {', '.join(nulls)}")
+        return self

@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.models import Farm
-from api.schemas.common import Name, Timestamp
+from api.schemas.common import Name, PatchModel, Timestamp
 from api.schemas.reference import CityOut, ReferenceOut
 
 
@@ -27,21 +27,6 @@ class FarmCreate(BaseModel):
     growing_system_type_id: int = Field(gt=0, examples=[1])
     floor_area_sq_m: int = Field(gt=0, examples=[450])
     growing_beds: int = Field(gt=0, examples=[30])
-
-
-class PatchModel(BaseModel):
-    """Base for PATCH bodies: unknown fields and nulls are rejected"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    @model_validator(mode="after")
-    def _reject_nulls(self):
-        nulls = sorted(
-            name for name in self.model_fields_set if getattr(self, name) is None
-        )
-        if nulls:
-            raise ValueError(f"Fields cannot be null: {', '.join(nulls)}")
-        return self
 
 
 class LocationUpdate(PatchModel):
