@@ -1,3 +1,7 @@
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/api/v1")
+from api.routers import reference
+
+router = APIRouter(prefix="/v1")
+
+router.include_router(reference.router)
