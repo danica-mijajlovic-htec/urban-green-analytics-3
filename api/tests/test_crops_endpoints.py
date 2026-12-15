@@ -1,8 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
 
 from api.data_access.crops import get_crop_repository
 from api.main import app
+from api.models import Base, Crop, CropCategory
 from api.tests.fake_crop_store import FakeCropStore
 
 
@@ -194,3 +197,55 @@ def test_delete_returns_204_and_hides_the_crop(client, store):
 
 def test_delete_missing_crop_is_404(client, store):
     assert client.delete("/v1/crops/42").status_code == 404
+
+
+def test_soft_delete_filter_hides_deleted_crops_by_default():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    try:
+        with Session(engine) as session:
+            session.add(
+                CropCategory(
+                    id=1,
+                    name="Herbs",
+                    description="Herb crops.",
+                    created_at=1,
+                    updated_at=1,
+                    is_deleted=False,
+                )
+            )
+
+            session.add_all(
+                [
+                    Crop(
+                        id=1,
+                        name="Basil",
+                        crop_category_id=1,
+                        description="Active crop.",
+                        created_at=1,
+                        updated_at=1,
+                        is_deleted=False,
+                    ),
+                    Crop(
+                        id=2,
+                        name="Mint",
+                        crop_category_id=1,
+                        description="Deleted crop.",
+                        created_at=1,
+                        updated_at=1,
+                        is_deleted=True,
+                    ),
+                ]
+            )
+            session.commit()
+
+            visible_crops = session.scalars(select(Crop)).all()
+            all_crops = session.scalars(
+                select(Crop).execution_options(include_deleted=True)
+            ).all()
+
+            assert [crop.name for crop in visible_crops] == ["Basil"]
+            assert {crop.name for crop in all_crops} == {"Basil", "Mint"}
+    finally:
+        engine.dispose()

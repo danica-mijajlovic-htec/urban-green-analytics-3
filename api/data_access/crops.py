@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from api.db import get_session
-from api.models import Crop, CropCategory  # , Harvest
+from api.models import Crop, CropCategory
 
 
 class CropRepository:

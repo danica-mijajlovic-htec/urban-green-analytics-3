@@ -3,6 +3,7 @@ from functools import lru_cache
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+import api.data_access.soft_delete  # noqa: F401
 from api.config import get_settings
 
 

@@ -8,7 +8,6 @@ class FakeCropStore:
     def __init__(self):
         self.categories = {1: "Herbs", 2: "Leafy Greens"}
         self.crops: dict[int, SimpleNamespace] = {}
-        # self.harvested_crop_ids: set[int] = set()
         self._next_id = 1
 
     def _active(self):
@@ -31,9 +30,6 @@ class FakeCropStore:
 
     def category_exists(self, category_id):
         return category_id in self.categories
-
-    # def crop_has_harvests(self, crop_id):
-    # return crop_id in self.harvested_crop_ids
 
     def add_crop(self, values: dict[str, Any]):
         crop = SimpleNamespace(id=self._next_id, is_deleted=False, **values)

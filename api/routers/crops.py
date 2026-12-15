@@ -79,5 +79,5 @@ def update_crop(crop_id: ResourceId, data: CropUpdate, service: ServiceDep):
     responses=error_responses(404, 422),
 )
 def delete_crop(crop_id: ResourceId, service: ServiceDep):
-    """Mark the crop as deleted. Refused while harvests refer to it."""
+    """Mark the crop as deleted."""
     service.delete_crop(crop_id)
