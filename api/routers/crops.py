@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.crops import CropRepository, get_crop_repository
 from api.schemas.common import ErrorResponse, Page, PathId
@@ -26,10 +26,12 @@ def list_crops(params: Annotated[CropListParams, Query()], store: Store):
     status_code=status.HTTP_201_CREATED,
     responses=CONFLICT,
 )
-def create_crop(data: CropCreate, response: Response, store: Store):
+def create_crop(data: CropCreate, request: Request, response: Response, store: Store):
     # Create a crop, names stay unique even after a crop is deleted.
     crop = crops.create_crop(store, data)
-    response.headers["Location"] = f"/crops/{crop.id}"
+    response.headers["Location"] = str(
+        request.url_for("get_crop", crop_id=str(crop.id))
+    )
     return crop
 
 

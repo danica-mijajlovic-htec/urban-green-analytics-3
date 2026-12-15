@@ -1,8 +1,10 @@
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 
 from api.data_access.crops import get_crop_repository
+from api.main import API_V1_PREFIX
 
 pytestmark = pytest.mark.usefixtures("fixed_clock")
 VALID = {"name": "Mint", "crop_category_id": 1, "description": "Refreshing herb"}
@@ -78,7 +80,7 @@ def store(client):
 def test_list_returns_a_page_with_the_category(client, store):
     add_crop(store)
 
-    response = client.get("/crops")
+    response = client.get(f"{API_V1_PREFIX}/crops")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -99,7 +101,7 @@ def test_list_returns_a_page_with_the_category(client, store):
 
 
 def test_list_passes_filter_and_paging_to_the_store(client, store):
-    client.get("/crops?crop_category_id=2&limit=10&offset=5")
+    client.get(f"{API_V1_PREFIX}/crops?crop_category_id=2&limit=10&offset=5")
 
     assert store.list_calls == [(10, 5, 2)]
 
@@ -108,7 +110,7 @@ def test_list_passes_filter_and_paging_to_the_store(client, store):
     "query", ["crop_category_id=0", "crop_category_id=abc", "limit=0"]
 )
 def test_list_rejects_bad_query(client, store, query):
-    response = client.get(f"/crops?{query}")
+    response = client.get(f"{API_V1_PREFIX}/crops?{query}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -118,14 +120,14 @@ def test_list_rejects_bad_query(client, store, query):
 def test_get_returns_the_crop(client, store):
     add_crop(store)
 
-    response = client.get("/crops/1")
+    response = client.get(f"{API_V1_PREFIX}/crops/1")
 
     assert response.status_code == 200
     assert response.json()["name"] == "Basil"
 
 
 def test_get_missing_crop_is_404(client, store):
-    response = client.get("/crops/99")
+    response = client.get(f"{API_V1_PREFIX}/crops/99")
 
     assert response.status_code == 404
     assert response.json() == {
@@ -137,17 +139,17 @@ def test_get_missing_crop_is_404(client, store):
 
 @pytest.mark.parametrize("crop_id", ["0", "abc", "9223372036854775808"])
 def test_get_rejects_invalid_id(client, store, crop_id):
-    response = client.get(f"/crops/{crop_id}")
+    response = client.get(f"{API_V1_PREFIX}/crops/{crop_id}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
 
 
 def test_create_returns_201_with_location_and_timestamps(client, store):
-    response = client.post("/crops", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/crops", json=VALID)
 
     assert response.status_code == 201
-    assert response.headers["location"] == "/crops/1"
+    assert urlsplit(response.headers["location"]).path == (f"{API_V1_PREFIX}/crops/1")
     assert response.json() == {
         "id": 1,
         "name": "Mint",
@@ -161,7 +163,7 @@ def test_create_returns_201_with_location_and_timestamps(client, store):
 def test_create_with_a_taken_name_is_409(client, store):
     add_crop(store, name="Mint")
 
-    response = client.post("/crops", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/crops", json=VALID)
 
     assert response.status_code == 409
     assert response.json()["code"] == "conflict"
@@ -171,11 +173,13 @@ def test_create_with_a_taken_name_is_409(client, store):
 def test_create_with_the_name_of_a_deleted_crop_is_409(client, store):
     add_crop(store, name="Mint", is_deleted=True)
 
-    assert client.post("/crops", json=VALID).status_code == 409
+    assert client.post(f"{API_V1_PREFIX}/crops", json=VALID).status_code == 409
 
 
 def test_create_with_unknown_category_is_422(client, store):
-    response = client.post("/crops", json={**VALID, "crop_category_id": 99})
+    response = client.post(
+        f"{API_V1_PREFIX}/crops", json={**VALID, "crop_category_id": 99}
+    )
 
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_reference"
@@ -194,7 +198,7 @@ def test_create_with_unknown_category_is_422(client, store):
     ],
 )
 def test_create_rejects_an_invalid_body(client, store, change):
-    response = client.post("/crops", json={**VALID, **change})
+    response = client.post(f"{API_V1_PREFIX}/crops", json={**VALID, **change})
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -202,7 +206,7 @@ def test_create_rejects_an_invalid_body(client, store, change):
 
 
 def test_create_names_every_missing_field(client, store):
-    response = client.post("/crops", json={})
+    response = client.post(f"{API_V1_PREFIX}/crops", json={})
 
     fields = {detail["field"] for detail in response.json()["details"]}
     assert fields == {"body.name", "body.crop_category_id", "body.description"}
@@ -211,7 +215,9 @@ def test_create_names_every_missing_field(client, store):
 def test_update_changes_only_the_sent_fields(client, store):
     add_crop(store)
 
-    response = client.patch("/crops/1", json={"description": "New text"})
+    response = client.patch(
+        f"{API_V1_PREFIX}/crops/1", json={"description": "New text"}
+    )
 
     body = response.json()
     assert response.status_code == 200
@@ -224,7 +230,7 @@ def test_update_changes_only_the_sent_fields(client, store):
 def test_update_can_move_a_crop_to_another_category(client, store):
     add_crop(store)
 
-    response = client.patch("/crops/1", json={"crop_category_id": 2})
+    response = client.patch(f"{API_V1_PREFIX}/crops/1", json={"crop_category_id": 2})
 
     assert response.json()["crop_category"] == {"id": 2, "name": "Leafy Greens"}
 
@@ -232,27 +238,32 @@ def test_update_can_move_a_crop_to_another_category(client, store):
 def test_update_keeping_its_own_name_is_allowed(client, store):
     add_crop(store)
 
-    assert client.patch("/crops/1", json={"name": "Basil"}).status_code == 200
+    assert (
+        client.patch(f"{API_V1_PREFIX}/crops/1", json={"name": "Basil"}).status_code
+        == 200
+    )
 
 
 def test_update_to_the_name_of_another_crop_is_409(client, store):
     add_crop(store, name="Basil")
     add_crop(store, name="Mint")
 
-    response = client.patch("/crops/1", json={"name": "Mint"})
+    response = client.patch(f"{API_V1_PREFIX}/crops/1", json={"name": "Mint"})
 
     assert response.status_code == 409
     assert store.rows[1]["name"] == "Basil"
 
 
 def test_update_missing_crop_is_404(client, store):
-    assert client.patch("/crops/99", json={"name": "x"}).status_code == 404
+    assert (
+        client.patch(f"{API_V1_PREFIX}/crops/99", json={"name": "x"}).status_code == 404
+    )
 
 
 def test_update_with_unknown_category_is_422(client, store):
     add_crop(store)
 
-    response = client.patch("/crops/1", json={"crop_category_id": 99})
+    response = client.patch(f"{API_V1_PREFIX}/crops/1", json={"crop_category_id": 99})
 
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_reference"
@@ -265,7 +276,7 @@ def test_update_with_unknown_category_is_422(client, store):
 def test_update_rejects_an_invalid_body(client, store, body):
     add_crop(store)
 
-    response = client.patch("/crops/1", json=body)
+    response = client.patch(f"{API_V1_PREFIX}/crops/1", json=body)
 
     assert response.status_code == 422
     assert store.rows[1]["updated_at"] == 100
@@ -275,15 +286,15 @@ def test_update_rejects_an_invalid_body(client, store, body):
 def test_delete_marks_the_crop_deleted_and_refreshes_updated_at(client, store):
     add_crop(store)
 
-    response = client.delete("/crops/1")
+    response = client.delete(f"{API_V1_PREFIX}/crops/1")
 
     assert response.status_code == 204
     assert response.content == b""
     assert store.rows[1]["is_deleted"] is True
     assert store.rows[1]["updated_at"] == 1000
     assert store.rows[1]["created_at"] == 100
-    assert client.get("/crops/1").status_code == 404
+    assert client.get(f"{API_V1_PREFIX}/crops/1").status_code == 404
 
 
 def test_delete_missing_crop_is_404(client, store):
-    assert client.delete("/crops/99").status_code == 404
+    assert client.delete(f"{API_V1_PREFIX}/crops/99").status_code == 404

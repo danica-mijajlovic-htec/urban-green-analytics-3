@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.sensors import SensorRepository, get_sensor_repository
 from api.schemas.common import ErrorResponse, Page, PathId
@@ -33,10 +33,14 @@ def list_sensors(params: Annotated[SensorListParams, Query()], store: Store):
     status_code=status.HTTP_201_CREATED,
     responses=CONFLICT,
 )
-def create_sensor(data: SensorCreate, response: Response, store: Store):
+def create_sensor(
+    data: SensorCreate, request: Request, response: Response, store: Store
+):
     # Install sensor in a farm, serial numbers stay unique after delete.
     sensor = sensors.create_sensor(store, data)
-    response.headers["Location"] = f"/sensors/{sensor.id}"
+    response.headers["Location"] = str(
+        request.url_for("get_sensor", sensor_id=str(sensor.id))
+    )
     return sensor
 
 

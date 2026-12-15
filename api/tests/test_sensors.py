@@ -1,8 +1,10 @@
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 
 from api.data_access.sensors import get_sensor_repository
+from api.main import API_V1_PREFIX
 
 pytestmark = pytest.mark.usefixtures("fixed_clock")
 
@@ -102,7 +104,7 @@ def store(client):
 def test_list_returns_a_page_with_the_sensor_type(client, store):
     add_sensor(store)
 
-    response = client.get("/sensors")
+    response = client.get(f"{API_V1_PREFIX}/sensors")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -127,7 +129,7 @@ def test_list_filters_by_farm_and_type(client, store):
     add_sensor(store, serial_number="B", farm_id=2, type_id=1)
     add_sensor(store, serial_number="C", farm_id=2, type_id=2)
 
-    response = client.get("/sensors?farm_id=2&sensor_type_id=2")
+    response = client.get(f"{API_V1_PREFIX}/sensors?farm_id=2&sensor_type_id=2")
 
     body = response.json()
     assert store.list_calls == [(25, 0, 2, 2)]
@@ -136,7 +138,7 @@ def test_list_filters_by_farm_and_type(client, store):
 
 
 def test_list_passes_paging_to_the_store(client, store):
-    client.get("/sensors?limit=10&offset=5")
+    client.get(f"{API_V1_PREFIX}/sensors?limit=10&offset=5")
 
     assert store.list_calls == [(10, 5, None, None)]
 
@@ -145,7 +147,7 @@ def test_list_passes_paging_to_the_store(client, store):
     "query", ["farm_id=0", "sensor_type_id=abc", "limit=0", "offset=-1"]
 )
 def test_list_rejects_bad_query(client, store, query):
-    response = client.get(f"/sensors?{query}")
+    response = client.get(f"{API_V1_PREFIX}/sensors?{query}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -155,14 +157,14 @@ def test_list_rejects_bad_query(client, store, query):
 def test_get_returns_the_sensor(client, store):
     add_sensor(store)
 
-    response = client.get("/sensors/1")
+    response = client.get(f"{API_V1_PREFIX}/sensors/1")
 
     assert response.status_code == 200
     assert response.json()["sensor_type"] == TEMPERATURE
 
 
 def test_get_missing_sensor_is_404(client, store):
-    response = client.get("/sensors/99")
+    response = client.get(f"{API_V1_PREFIX}/sensors/99")
 
     assert response.status_code == 404
     assert response.json() == {
@@ -174,17 +176,17 @@ def test_get_missing_sensor_is_404(client, store):
 
 @pytest.mark.parametrize("sensor_id", ["0", "abc", "9223372036854775808"])
 def test_get_rejects_invalid_id(client, store, sensor_id):
-    response = client.get(f"/sensors/{sensor_id}")
+    response = client.get(f"{API_V1_PREFIX}/sensors/{sensor_id}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
 
 
 def test_create_returns_201_with_location_and_timestamps(client, store):
-    response = client.post("/sensors", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/sensors", json=VALID)
 
     assert response.status_code == 201
-    assert response.headers["location"] == "/sensors/1"
+    assert urlsplit(response.headers["location"]).path == (f"{API_V1_PREFIX}/sensors/1")
     assert response.json() == {
         "id": 1,
         "farm_id": 1,
@@ -198,7 +200,7 @@ def test_create_returns_201_with_location_and_timestamps(client, store):
 def test_create_with_a_taken_serial_number_is_409(client, store):
     add_sensor(store)
 
-    response = client.post("/sensors", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/sensors", json=VALID)
 
     assert response.status_code == 409
     assert response.json()["code"] == "conflict"
@@ -208,14 +210,14 @@ def test_create_with_a_taken_serial_number_is_409(client, store):
 def test_create_with_the_serial_number_of_a_deleted_sensor_is_409(client, store):
     add_sensor(store, is_deleted=True)
 
-    assert client.post("/sensors", json=VALID).status_code == 409
+    assert client.post(f"{API_V1_PREFIX}/sensors", json=VALID).status_code == 409
 
 
 @pytest.mark.parametrize(
     ("field", "label"), [("farm_id", "Farm"), ("sensor_type_id", "Sensor type")]
 )
 def test_create_with_unknown_reference_is_422(client, store, field, label):
-    response = client.post("/sensors", json={**VALID, field: 99})
+    response = client.post(f"{API_V1_PREFIX}/sensors", json={**VALID, field: 99})
 
     assert response.status_code == 422
     assert response.json() == {
@@ -237,7 +239,7 @@ def test_create_with_unknown_reference_is_422(client, store, field, label):
     ],
 )
 def test_create_rejects_an_invalid_body(client, store, change):
-    response = client.post("/sensors", json={**VALID, **change})
+    response = client.post(f"{API_V1_PREFIX}/sensors", json={**VALID, **change})
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -245,7 +247,7 @@ def test_create_rejects_an_invalid_body(client, store, change):
 
 
 def test_create_names_every_missing_field(client, store):
-    response = client.post("/sensors", json={})
+    response = client.post(f"{API_V1_PREFIX}/sensors", json={})
 
     fields = {detail["field"] for detail in response.json()["details"]}
     assert fields == {"body.farm_id", "body.sensor_type_id", "body.serial_number"}
@@ -254,7 +256,9 @@ def test_create_names_every_missing_field(client, store):
 def test_update_changes_only_the_sent_fields(client, store):
     add_sensor(store)
 
-    response = client.patch("/sensors/1", json={"serial_number": "NEW-001"})
+    response = client.patch(
+        f"{API_V1_PREFIX}/sensors/1", json={"serial_number": "NEW-001"}
+    )
 
     body = response.json()
     assert response.status_code == 200
@@ -267,7 +271,7 @@ def test_update_changes_only_the_sent_fields(client, store):
 def test_update_can_change_the_sensor_type(client, store):
     add_sensor(store)
 
-    response = client.patch("/sensors/1", json={"sensor_type_id": 2})
+    response = client.patch(f"{API_V1_PREFIX}/sensors/1", json={"sensor_type_id": 2})
 
     assert response.json()["sensor_type"] == HUMIDITY
 
@@ -275,7 +279,7 @@ def test_update_can_change_the_sensor_type(client, store):
 def test_update_cannot_change_the_farm(client, store):
     add_sensor(store, farm_id=1)
 
-    response = client.patch("/sensors/1", json={"farm_id": 2})
+    response = client.patch(f"{API_V1_PREFIX}/sensors/1", json={"farm_id": 2})
 
     assert response.status_code == 422
     assert response.json()["details"][0]["field"] == "body.farm_id"
@@ -286,7 +290,9 @@ def test_update_cannot_change_the_farm(client, store):
 def test_update_keeping_its_own_serial_number_is_allowed(client, store):
     add_sensor(store)
 
-    response = client.patch("/sensors/1", json={"serial_number": "UG-001-1-4E80F1"})
+    response = client.patch(
+        f"{API_V1_PREFIX}/sensors/1", json={"serial_number": "UG-001-1-4E80F1"}
+    )
 
     assert response.status_code == 200
 
@@ -295,20 +301,27 @@ def test_update_to_the_serial_number_of_another_sensor_is_409(client, store):
     add_sensor(store, serial_number="FIRST")
     add_sensor(store, serial_number="SECOND")
 
-    response = client.patch("/sensors/1", json={"serial_number": "SECOND"})
+    response = client.patch(
+        f"{API_V1_PREFIX}/sensors/1", json={"serial_number": "SECOND"}
+    )
 
     assert response.status_code == 409
     assert store.rows[1]["serial_number"] == "FIRST"
 
 
 def test_update_missing_sensor_is_404(client, store):
-    assert client.patch("/sensors/99", json={"serial_number": "x"}).status_code == 404
+    assert (
+        client.patch(
+            f"{API_V1_PREFIX}/sensors/99", json={"serial_number": "x"}
+        ).status_code
+        == 404
+    )
 
 
 def test_update_with_unknown_sensor_type_is_422(client, store):
     add_sensor(store)
 
-    response = client.patch("/sensors/1", json={"sensor_type_id": 99})
+    response = client.patch(f"{API_V1_PREFIX}/sensors/1", json={"sensor_type_id": 99})
 
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_reference"
@@ -322,7 +335,7 @@ def test_update_with_unknown_sensor_type_is_422(client, store):
 def test_update_rejects_an_invalid_body(client, store, body):
     add_sensor(store)
 
-    response = client.patch("/sensors/1", json=body)
+    response = client.patch(f"{API_V1_PREFIX}/sensors/1", json=body)
 
     assert response.status_code == 422
     assert store.rows[1]["updated_at"] == 100
@@ -332,15 +345,15 @@ def test_update_rejects_an_invalid_body(client, store, body):
 def test_delete_marks_the_sensor_deleted_and_refreshes_updated_at(client, store):
     add_sensor(store)
 
-    response = client.delete("/sensors/1")
+    response = client.delete(f"{API_V1_PREFIX}/sensors/1")
 
     assert response.status_code == 204
     assert response.content == b""
     assert store.rows[1]["is_deleted"] is True
     assert store.rows[1]["updated_at"] == 1000
     assert store.rows[1]["created_at"] == 100
-    assert client.get("/sensors/1").status_code == 404
+    assert client.get(f"{API_V1_PREFIX}/sensors/1").status_code == 404
 
 
 def test_delete_missing_sensor_is_404(client, store):
-    assert client.delete("/sensors/99").status_code == 404
+    assert client.delete(f"{API_V1_PREFIX}/sensors/99").status_code == 404

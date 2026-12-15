@@ -1,9 +1,11 @@
 from decimal import Decimal
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 
 from api.data_access.farms import get_farm_repository
+from api.main import API_V1_PREFIX
 
 pytestmark = pytest.mark.usefixtures("fixed_clock")
 
@@ -124,7 +126,7 @@ def store(client):
 def test_list_returns_a_page_with_nested_city_and_types(client, store):
     add_farm(store)
 
-    response = client.get("/farms")
+    response = client.get(f"{API_V1_PREFIX}/farms")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -154,7 +156,7 @@ def test_list_filters_by_city(client, store):
     add_farm(store, name="Berlin farm", city_id=1)
     add_farm(store, name="Munich farm", city_id=2)
 
-    response = client.get("/farms?city_id=2")
+    response = client.get(f"{API_V1_PREFIX}/farms?city_id=2")
 
     body = response.json()
     assert store.list_calls == [(25, 0, 2)]
@@ -163,14 +165,14 @@ def test_list_filters_by_city(client, store):
 
 
 def test_list_passes_paging_to_the_store(client, store):
-    client.get("/farms?limit=10&offset=5")
+    client.get(f"{API_V1_PREFIX}/farms?limit=10&offset=5")
 
     assert store.list_calls == [(10, 5, None)]
 
 
 @pytest.mark.parametrize("query", ["city_id=0", "city_id=abc", "limit=0", "offset=-1"])
 def test_list_rejects_bad_query(client, store, query):
-    response = client.get(f"/farms?{query}")
+    response = client.get(f"{API_V1_PREFIX}/farms?{query}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -180,14 +182,14 @@ def test_list_rejects_bad_query(client, store, query):
 def test_get_returns_the_farm(client, store):
     add_farm(store)
 
-    response = client.get("/farms/1")
+    response = client.get(f"{API_V1_PREFIX}/farms/1")
 
     assert response.status_code == 200
     assert response.json()["city"] == BERLIN
 
 
 def test_get_missing_farm_is_404(client, store):
-    response = client.get("/farms/99")
+    response = client.get(f"{API_V1_PREFIX}/farms/99")
 
     assert response.status_code == 404
     assert response.json() == {
@@ -199,18 +201,18 @@ def test_get_missing_farm_is_404(client, store):
 
 @pytest.mark.parametrize("farm_id", ["0", "abc", "9223372036854775808"])
 def test_get_rejects_invalid_id(client, store, farm_id):
-    response = client.get(f"/farms/{farm_id}")
+    response = client.get(f"{API_V1_PREFIX}/farms/{farm_id}")
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
 
 
 def test_create_returns_201_with_location_and_timestamps(client, store):
-    response = client.post("/farms", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/farms", json=VALID)
 
     body = response.json()
     assert response.status_code == 201
-    assert response.headers["location"] == "/farms/1"
+    assert urlsplit(response.headers["location"]).path == (f"{API_V1_PREFIX}/farms/1")
     assert body["name"] == "UG Farm 001"
     assert body["city"] == BERLIN
     assert body["latitude"] == 52.559075
@@ -220,7 +222,7 @@ def test_create_returns_201_with_location_and_timestamps(client, store):
 def test_create_with_a_taken_name_is_409(client, store):
     add_farm(store)
 
-    response = client.post("/farms", json=VALID)
+    response = client.post(f"{API_V1_PREFIX}/farms", json=VALID)
 
     assert response.status_code == 409
     assert response.json()["code"] == "conflict"
@@ -230,12 +232,12 @@ def test_create_with_a_taken_name_is_409(client, store):
 def test_create_with_the_name_of_a_deleted_farm_is_409(client, store):
     add_farm(store, is_deleted=True)
 
-    assert client.post("/farms", json=VALID).status_code == 409
+    assert client.post(f"{API_V1_PREFIX}/farms", json=VALID).status_code == 409
 
 
 @pytest.mark.parametrize(("field", "label"), REFERENCES)
 def test_create_with_unknown_reference_is_422(client, store, field, label):
-    response = client.post("/farms", json={**VALID, field: 99})
+    response = client.post(f"{API_V1_PREFIX}/farms", json={**VALID, field: 99})
 
     assert response.status_code == 422
     assert response.json() == {
@@ -265,7 +267,7 @@ def test_create_with_unknown_reference_is_422(client, store, field, label):
     ],
 )
 def test_create_rejects_an_invalid_body(client, store, change):
-    response = client.post("/farms", json={**VALID, **change})
+    response = client.post(f"{API_V1_PREFIX}/farms", json={**VALID, **change})
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_error"
@@ -273,7 +275,7 @@ def test_create_rejects_an_invalid_body(client, store, change):
 
 
 def test_create_names_every_missing_field(client, store):
-    response = client.post("/farms", json={})
+    response = client.post(f"{API_V1_PREFIX}/farms", json={})
 
     fields = {detail["field"] for detail in response.json()["details"]}
     assert fields == {f"body.{name}" for name in VALID}
@@ -282,7 +284,7 @@ def test_create_names_every_missing_field(client, store):
 def test_update_changes_only_the_sent_fields(client, store):
     add_farm(store)
 
-    response = client.patch("/farms/1", json={"growing_beds": 700})
+    response = client.patch(f"{API_V1_PREFIX}/farms/1", json={"growing_beds": 700})
 
     body = response.json()
     assert response.status_code == 200
@@ -295,7 +297,7 @@ def test_update_changes_only_the_sent_fields(client, store):
 def test_update_can_move_a_farm_to_another_city(client, store):
     add_farm(store)
 
-    response = client.patch("/farms/1", json={"city_id": 2})
+    response = client.patch(f"{API_V1_PREFIX}/farms/1", json={"city_id": 2})
 
     assert response.json()["city"] == MUNICH
 
@@ -303,28 +305,36 @@ def test_update_can_move_a_farm_to_another_city(client, store):
 def test_update_keeping_its_own_name_is_allowed(client, store):
     add_farm(store)
 
-    assert client.patch("/farms/1", json={"name": "UG Farm 001"}).status_code == 200
+    assert (
+        client.patch(
+            f"{API_V1_PREFIX}/farms/1", json={"name": "UG Farm 001"}
+        ).status_code
+        == 200
+    )
 
 
 def test_update_to_the_name_of_another_farm_is_409(client, store):
     add_farm(store, name="First")
     add_farm(store, name="Second")
 
-    response = client.patch("/farms/1", json={"name": "Second"})
+    response = client.patch(f"{API_V1_PREFIX}/farms/1", json={"name": "Second"})
 
     assert response.status_code == 409
     assert store.rows[1]["name"] == "First"
 
 
 def test_update_missing_farm_is_404(client, store):
-    assert client.patch("/farms/99", json={"growing_beds": 1}).status_code == 404
+    assert (
+        client.patch(f"{API_V1_PREFIX}/farms/99", json={"growing_beds": 1}).status_code
+        == 404
+    )
 
 
 @pytest.mark.parametrize(("field", "label"), REFERENCES)
 def test_update_with_unknown_reference_is_422(client, store, field, label):
     add_farm(store)
 
-    response = client.patch("/farms/1", json={field: 99})
+    response = client.patch(f"{API_V1_PREFIX}/farms/1", json={field: 99})
 
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_reference"
@@ -345,7 +355,7 @@ def test_update_with_unknown_reference_is_422(client, store, field, label):
 def test_update_rejects_an_invalid_body(client, store, body):
     add_farm(store)
 
-    response = client.patch("/farms/1", json=body)
+    response = client.patch(f"{API_V1_PREFIX}/farms/1", json=body)
 
     assert response.status_code == 422
     assert store.rows[1]["updated_at"] == 100
@@ -355,14 +365,14 @@ def test_update_rejects_an_invalid_body(client, store, body):
 def test_delete_returns_204_and_hides_the_farm(client, store):
     add_farm(store)
 
-    response = client.delete("/farms/1")
+    response = client.delete(f"{API_V1_PREFIX}/farms/1")
 
     assert response.status_code == 204
     assert response.content == b""
     assert store.deleted == [(1, 1000)]
-    assert client.get("/farms/1").status_code == 404
+    assert client.get(f"{API_V1_PREFIX}/farms/1").status_code == 404
 
 
 def test_delete_missing_farm_is_404(client, store):
-    assert client.delete("/farms/99").status_code == 404
+    assert client.delete(f"{API_V1_PREFIX}/farms/99").status_code == 404
     assert store.deleted == []

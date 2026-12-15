@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.farms import FarmRepository, get_farm_repository
 from api.schemas.common import ErrorResponse, Page, PathId
@@ -26,10 +26,12 @@ def list_farms(params: Annotated[FarmListParams, Query()], store: Store):
     status_code=status.HTTP_201_CREATED,
     responses=CONFLICT,
 )
-def create_farm(data: FarmCreate, response: Response, store: Store):
+def create_farm(data: FarmCreate, request: Request, response: Response, store: Store):
     # Create a farm. Names stay unique even after a farm is deleted.
     farm = farms.create_farm(store, data)
-    response.headers["Location"] = f"/farms/{farm.id}"
+    response.headers["Location"] = str(
+        request.url_for("get_farm", farm_id=str(farm.id))
+    )
     return farm
 
 
