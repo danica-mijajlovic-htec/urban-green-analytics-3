@@ -35,26 +35,33 @@ The schema belongs to the init scripts in `services/postgres/`. The API never cr
 | Farms | `GET /v1/farms`, `GET /v1/farms/{id}`, `POST /v1/farms`, `PATCH /v1/farms/{id}`, `DELETE /v1/farms/{id}` | `city_id` |
 | Sensors | `GET /v1/sensors`, `GET /v1/sensors/{id}`, `POST /v1/sensors`, `PATCH /v1/sensors/{id}`, `DELETE /v1/sensors/{id}` | `farm_id`, `sensor_type` |
 | Crops | `GET /v1/crops`, `GET /v1/crops/{id}`, `POST /v1/crops`, `PATCH /v1/crops/{id}`, `DELETE /v1/crops/{id}` | `category` |
-| Reference values | `GET /v1/sensor-types`, `GET /v1/crop-categories`, `GET /v1/infrastructure-types`, `GET /v1/growing-system-types`, `GET /v1/cities` | |
+| Harvests | `GET /v1/harvests`, `GET /v1/harvests/{id}`, `POST /v1/harvests`, `PATCH /v1/harvests/{id}`, `DELETE /v1/harvests/{id}` | `farm_id`, `crop_id`, `quality_grade`, `harvested_from`, `harvested_to`; `sort` |
+| Reference values | `GET /v1/sensor-types`, `GET /v1/crop-categories`, `GET /v1/infrastructure-types`, `GET /v1/growing-system-types`, `GET /v1/quality-grades`, `GET /v1/cities` | |
 | Health | `GET /health` | |
 
 Every endpoint, with its request and response bodies and examples, is described at http://localhost:8000/docs.
 
 ## Conventions
 
-**Every resource is under `/v1`**, so a change that breaks clients can go under `/v2` while `/v1` keeps working. `/health` is not versioned.
-
 These hold for every endpoint, so a client can rely on them.
+
+**Every resource is under `/v1`**, so a change that breaks clients can go under `/v2` while `/v1` keeps working. `/health` is not versioned.
 
 **Lists are paginated.** `limit` (1 to 100, default 20) and `offset` (default 0) choose the page. Every list returns `{"items": [...], "total": 57, "limit": 20, "offset": 0}`, where `total` counts all matching rows, not only this page.
 
-**Updates use `PATCH`.** Only the fields in the body change. A field can be left out, but not set to `null`.
+**Updates use `PATCH`.** Only the fields in the body change. A field can be left out, but not set to `null`. A field the client may not set, or an unknown query parameter, is a `422`.
 
-**References use names, cities use ids.** A farm's infrastructure and growing system type, a sensor's type and a crop's category are sent and returned by name, as listed by the reference endpoints. A farm's city is sent as `city_id` and returned as an object with its name, region and country. A name or id that does not exist is a `422`, in a body and in a filter alike.
+**References to resources use ids, references to reference values use names.** A farm's city, a sensor's farm and a harvest's farm and crop are sent by id. A farm's infrastructure and growing system type, a sensor's type, a crop's category and a harvest's quality grade are sent and returned by name, as listed by the reference endpoints. A name or id that does not exist is a `422`, in a body and in a filter alike.
 
 **A sensor stays on its farm.** `PATCH /v1/sensors/{id}` does not accept `farm_id`.
 
-**Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds. A database trigger keeps `updated_at` current on every update, whoever makes it, and keeps `created_at` from changing.
+**Times are UTC epoch seconds** everywhere, in bodies, responses and filters. A database trigger keeps `updated_at` current on every update, whoever makes it, and keeps `created_at` from changing.
+
+**A harvest has two times.** `harvested_at` is when the crop was harvested: the client sends it, it can't be in the future, and a later change can't move it past `created_at`. `created_at` is when the harvest was logged: the API sets it, and a client can neither send nor change it. About one harvest in ten is logged days after it happened, so reports by harvest date must group by `harvested_at`, not `created_at`.
+
+**A harvest's farm and crop never change.** `PATCH /v1/harvests/{id}` accepts only `quality_grade`, `weight_kg` and `harvested_at`.
+
+**The harvest list sorts** by `harvested_at` or `weight_kg`, ascending, or descending with a leading `-`, newest first by default. `harvested_from` and `harvested_to` include their bounds.
 
 **Errors** always have the same shape ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details, `Content-Type: application/problem+json`):
 
@@ -72,13 +79,19 @@ These hold for every endpoint, so a client can rely on them.
 |---|---|
 | `404` | The resource does not exist or was deleted. |
 | `409` | A name or serial number is already taken. |
-| `422` | A field is invalid (the body then lists them under `errors`), or a referenced name or id does not exist. |
+| `422` | A field is invalid (the body then lists them under `errors`), a referenced name or id does not exist, or a value breaks a rule about the row it changes. |
 
 **Deleting is a soft delete.** `DELETE` sets `is_deleted` and keeps the row. From then on the resource is left out of every list, and getting, changing or deleting it again is a `404`. Every query leaves deleted rows out by default, through a rule on the session in `db.py`. A query that needs them passes `execution_options(include_deleted=True)`.
 
 Deleting a farm also deletes its sensors, in the same transaction, since a sensor can't move to another farm. Its harvests stay, as the farm's history.
 
 A deleted row keeps its name or serial number, so a new farm, crop or sensor can't reuse it (`409`).
+
+## Performance
+
+The harvest table holds about 50,000 rows and grows every day. Its list is backed by three partial indexes in `services/postgres/db/init/09_create_harvest_indexes.sql`: by harvest time, by farm then harvest time, and by weight. Each holds only rows that are not deleted, with the same `is_deleted IS false` condition that every query uses: Postgres does not use a partial index on `is_deleted = false` for an `IS false` query.
+
+Measured through the API over the seeded database, every list call answers in under 10 ms, except the deepest page (`offset=40000`) at about 35 ms. Offset paging gets slower the deeper a client pages, since Postgres still steps over every skipped row. At today's size that cost is small, so the list keeps offset paging, like every other list. Keyset paging is the next step if the deepest page passes about 200 ms.
 
 ## Settings
 
@@ -136,7 +149,7 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 
 ## Bruno
 
-`api/bruno/` is a Bruno collection with a request for every endpoint, including the main error cases. Open it in Bruno with **Open Collection**, choose the `local` environment, and run the whole collection. Every request asserts its status and key fields, and the requests that create something save its id for the ones that follow, so the collection can be run again and again.
+`api/bruno/` is a Bruno collection with a request for every endpoint, including the main error cases and a filtered harvest list. Open it in Bruno with **Open Collection**, choose the `local` environment, and run the whole collection. Every request asserts its status and key fields, and the requests that create something save its id for the ones that follow, so the collection can be run again and again.
 
 ## Tests
 
@@ -146,7 +159,9 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In most tests FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own, for every endpoint's success and failure paths. `test_farm_repository.py` runs the real farm repository against an in-memory SQLite database, to show that deleting a farm deletes its sensors and that deleted rows stay hidden. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+The tests never need a running database. In most tests FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own, for every endpoint's success and failure paths. For harvests they also check that every filter reaches the data-access layer and which fields a client may set on create and on update. `test_farm_repository.py` runs the real farm repository against an in-memory SQLite database, to show that deleting a farm deletes its sensors and that deleted rows stay hidden. `test_integrity.py` checks that only a broken unique constraint becomes a `409`. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+
+Unit tests can't measure speed: the timings above come from the seeded database, as described in the pull request that added the harvest list.
 
 ## Coverage
 
