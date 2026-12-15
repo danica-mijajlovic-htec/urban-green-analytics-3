@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from api.config import get_settings
 from api.errors import register_error_handlers
-from api.routers import health
+from api.routers import farms, health
 
 
 @asynccontextmanager
@@ -18,3 +18,4 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(title="Urban green API", lifespan=lifespan)
 register_error_handlers(app)
 app.include_router(health.router)
+app.include_router(farms.router)
