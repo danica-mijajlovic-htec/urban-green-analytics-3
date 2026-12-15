@@ -1,0 +1,63 @@
+meta {
+  name: Create farm
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/farms
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "name": "Bruno Farm {{farmTestSuffix}}",
+    "street_address": "Test Street 15",
+    "city_id": "{{cityId}}",
+    "latitude": "52.520000",
+    "longitude": "13.405000",
+    "infrastructure_type_id": "{{infrastructureTypeId}}",
+    "growing_system_type_id": "{{growingSystemTypeId}}",
+    "floor_area_sq_m": 200,
+    "growing_beds": 40
+  }
+}
+
+script:pre-request {
+  bru.deleteVar("createdFarmId");
+  bru.setVar("farmTestSuffix", Date.now() + "-" + Math.random().toString(36).slice(2, 8));
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    const body = res.getBody();
+    bru.setVar("createdFarmId", String(body.id));
+  }
+}
+
+tests {
+  test("HTTP status is 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+
+  test("Resource has an ID and audit timestamps", function () {
+    const body = res.getBody();
+    expect(body.id).to.be.a("number");
+    expect(body.id).to.be.greaterThan(0);
+    expect(body.created_at).to.equal(body.updated_at);
+  });
+
+  test("Location header identifies the resource", function () {
+    expect(res.getHeader("location")).to.be.a("string");
+    expect(res.getHeader("location")).to.include("/v1/farms/" + res.getBody().id);
+  });
+}
+
+docs {
+  Create a uniquely named test resource and save its ID.
+}

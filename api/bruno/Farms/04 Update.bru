@@ -1,0 +1,42 @@
+meta {
+  name: Update farm
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/farms/{{createdFarmId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "growing_beds": 50
+  }
+}
+
+script:pre-request {
+  const id = bru.getVar("createdFarmId");
+  if (!id || !/^[1-9][0-9]*$/.test(String(id))) {
+    throw new Error("Run Create farm first.");
+  }
+}
+
+tests {
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response matches the created resource", function () {
+    expect(String(res.getBody().id)).to.equal(String(bru.getVar("createdFarmId")));
+  });
+}
+
+docs {
+  Update the test resource created in this workflow.
+}

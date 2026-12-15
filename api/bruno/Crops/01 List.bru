@@ -1,0 +1,30 @@
+meta {
+  name: List crops
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/crops?limit=5&offset=0&crop_category_id={{cropCategoryId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response is paginated", function () {
+    const body = res.getBody();
+
+    expect(body.items).to.be.an("array");
+    expect(body.total).to.be.at.least(body.items.length);
+    expect(body.items.length).to.be.at.most(body.limit);
+    expect(body.offset).to.be.at.least(0);
+  });
+}
+
+docs {
+  List active resources. Edit query parameters to filter.
+}

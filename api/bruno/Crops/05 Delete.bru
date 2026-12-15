@@ -1,0 +1,34 @@
+meta {
+  name: Delete crop
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/v1/crops/{{createdCropId}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  const id = bru.getVar("createdCropId");
+  if (!id || !/^[1-9][0-9]*$/.test(String(id))) {
+    throw new Error("Run Create crop first.");
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 204) {
+    bru.deleteVar("createdCropId");
+  }
+}
+
+tests {
+  test("HTTP status is 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
+
+docs {
+  Soft-delete the test resource. Do not use seed IDs.
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Get farm
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/farms/{{createdFarmId}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  const id = bru.getVar("createdFarmId");
+  if (!id || !/^[1-9][0-9]*$/.test(String(id))) {
+    throw new Error("Run Create farm first.");
+  }
+}
+
+tests {
+  test("HTTP status is 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("Response matches the created resource", function () {
+    expect(String(res.getBody().id)).to.equal(String(bru.getVar("createdFarmId")));
+  });
+}
+
+docs {
+  Run Create farm first.
+}
