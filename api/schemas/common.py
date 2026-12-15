@@ -1,4 +1,24 @@
-from pydantic import BaseModel, Field
+from datetime import UTC, datetime
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
+
+
+def _from_epoch(value: object):
+    if isinstance(value, int):
+        return datetime.fromtimestamp(value, tz=UTC)
+    return value
+
+
+Timestamp = Annotated[
+    datetime,
+    BeforeValidator(_from_epoch),
+    Field(description="UTC time in ISO 8601 format", examples=["2025-12-14T12:42:00Z"]),
+]
+
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
 
 
 class ErrorDetail(BaseModel):
