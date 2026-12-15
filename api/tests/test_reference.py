@@ -40,6 +40,9 @@ class FakeReferenceRepository:
     def list_cities(self, limit: int, offset: int):
         return self._rows(CITY, limit, offset)
 
+    def list_quality_grades(self, limit: int, offset: int):
+        return self._rows(LOOKUP, limit, offset)
+
 
 LOOKUP_JSON = {"name": "Leafy Greens", "description": "Salad crops"}
 
@@ -60,6 +63,7 @@ LOOKUP_JSON = {"name": "Leafy Greens", "description": "Salad crops"}
         ("/v1/crop-categories", LOOKUP_JSON),
         ("/v1/infrastructure-types", LOOKUP_JSON),
         ("/v1/growing-system-types", LOOKUP_JSON),
+        ("/v1/quality-grades", LOOKUP_JSON),
         (
             "/v1/cities",
             {"id": 1, "name": "Berlin", "region": "Berlin", "country": "Germany"},
@@ -92,6 +96,7 @@ def test_reference_list_returns_the_requested_page(
         "/v1/infrastructure-types",
         "/v1/growing-system-types",
         "/v1/cities",
+        "/v1/quality-grades",
     ],
 )
 def test_reference_list_rejects_a_page_over_the_limit(
@@ -100,3 +105,7 @@ def test_reference_list_rejects_a_page_over_the_limit(
     response = client.get(f"{path}?limit=101")
 
     assert response.status_code == 422
+
+
+def list_quality_grades(self, limit: int, offset: int):
+    return self._rows(LOOKUP, limit, offset)

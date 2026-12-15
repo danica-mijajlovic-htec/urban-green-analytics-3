@@ -11,6 +11,7 @@ from api.data_access.models import (
     CropCategory,
     GrowingSystemType,
     InfrastructureType,
+    QualityGrade,
     SensorType,
 )
 from api.db import get_session
@@ -51,6 +52,11 @@ class ReferenceRepository:
 
     def list_cities(self, limit: int, offset: int) -> tuple[Sequence[City], int]:
         return self._page(City, limit, offset)
+
+    def list_quality_grades(
+        self, limit: int, offset: int
+    ) -> tuple[Sequence[QualityGrade], int]:
+        return self._page(QualityGrade, limit, offset)
 
 
 def get_reference_repository(

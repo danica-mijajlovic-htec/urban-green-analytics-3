@@ -52,3 +52,10 @@ def get_growing_system_types(
 @router.get("/cities", responses=INVALID)
 def get_cities(repository: Repository, page: Pagination) -> Page[CityResponse]:
     return service.list_cities(repository, page)
+
+
+@router.get("/quality-grades", responses=INVALID)
+def get_quality_grades(
+    repository: Repository, page: Pagination
+) -> Page[LookupResponse]:
+    return service.list_quality_grades(repository, page)

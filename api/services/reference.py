@@ -19,6 +19,7 @@ class ReferenceData(Protocol):
     def list_infrastructure_types(self, limit: int, offset: int) -> Rows: ...
     def list_growing_system_types(self, limit: int, offset: int) -> Rows: ...
     def list_cities(self, limit: int, offset: int) -> Rows: ...
+    def list_quality_grades(self, limit: int, offset: int) -> Rows: ...
 
 
 def to_page[T: BaseModel](schema: type[T], rows: Rows, params: PageParams) -> Page[T]:
@@ -62,3 +63,10 @@ def list_growing_system_types(
 def list_cities(data: ReferenceData, params: PageParams) -> Page[CityResponse]:
     rows = data.list_cities(params.limit, params.offset)
     return to_page(CityResponse, rows, params)
+
+
+def list_quality_grades(
+    data: ReferenceData, params: PageParams
+) -> Page[LookupResponse]:
+    rows = data.list_quality_grades(params.limit, params.offset)
+    return to_page(LookupResponse, rows, params)
