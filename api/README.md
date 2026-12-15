@@ -365,10 +365,7 @@ Internal ORM queries can explicitly include deleted records using the `include_d
 For example:
 
 ```python
-statement = (
-    select(Farm)
-    .execution_options(include_deleted=True)
-)
+statement = select(Farm).execution_options(include_deleted=True)
 ```
 
 Raw SQL queries must apply soft-delete conditions explicitly.
