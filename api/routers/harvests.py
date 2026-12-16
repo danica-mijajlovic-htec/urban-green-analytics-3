@@ -2,10 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
-from api.data_access.harvests import (
-    HarvestRepository,
-    get_harvest_repository,
-)
+from api.data_access.harvests import HarvestRepository, get_harvest_repository
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.harvests import (
@@ -56,7 +53,7 @@ def create_harvest(
     response: Response,
     service: ServiceDep,
 ):
-    """Create a harvest and return its URL in the Location header."""
+    """Create a harvest and set the Location header."""
     harvest = service.create_harvest(data)
     response.headers["Location"] = str(
         request.url_for("get_harvest", harvest_id=harvest.id)
@@ -70,10 +67,7 @@ def create_harvest(
     summary="Get a harvest",
     responses=error_responses(404, 422),
 )
-def get_harvest(
-    harvest_id: ResourceId,
-    service: ServiceDep,
-):
+def get_harvest(harvest_id: ResourceId, service: ServiceDep):
     return service.get_harvest(harvest_id)
 
 
@@ -98,9 +92,6 @@ def update_harvest(
     summary="Delete a harvest",
     responses=error_responses(404, 422),
 )
-def delete_harvest(
-    harvest_id: ResourceId,
-    service: ServiceDep,
-):
+def delete_harvest(harvest_id: ResourceId, service: ServiceDep):
     """Mark the harvest as deleted."""
     service.delete_harvest(harvest_id)
