@@ -26,6 +26,7 @@ ROWS = {
     "crop-categories": [named(1), named(2)],
     "infrastructure-types": [named(1)],
     "growing-system-types": [named(1)],
+    "quality-grades": [named(1)],
     "cities": [
         SimpleNamespace(id=n, name=f"City {n}", region="R", country="C")
         for n in (1, 2, 3)
