@@ -73,3 +73,35 @@ def test_reference_store_dependency():
 
     assert isinstance(store, ReferenceRepository)
     assert store.session is session
+
+
+def test_city_row_is_converted_to_api_response(reference_client):
+    from api.data_access.models.reference import City
+
+    client, store = reference_client
+
+    city = City(
+        id=1,
+        name="Belgrade",
+        region="Belgrade",
+        country="Serbia",
+        created_at=1000,
+        updated_at=1000,
+        is_deleted=False,
+    )
+
+    store.list_cities.return_value = ([city], 1)
+
+    response = client.get("/v1/cities")
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["total"] == 1
+    assert len(body["items"]) == 1
+    assert body["items"][0]["id"] == 1
+    assert body["items"][0]["name"] == "Belgrade"
+    assert body["items"][0]["country"] == "Serbia"
+
+    store.list_cities.assert_called_once_with(20, 0)
