@@ -86,17 +86,27 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 | Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
-| Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities` |
+| Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
+| Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/quality-grades`, `/cities` |
 
 Interactive docs: http://localhost:8000/docs
 
 ### Conventions
 
-- **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`.
+- **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`; harvests by `farm_id`, `crop_id`, `quality_grade_id`, `harvested_from`, `harvested_to`.
 - **Errors** always look like `{"error": {"code", "message", "details"}}`: 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds, set by the API.
+- **A harvest has two times.** `harvested_at` is when the crop was harvested: the client sends it, it can't be in the future, and a later change can't move it past `created_at`. `created_at` is when the harvest was logged, set by the API. About one harvest in ten is logged days after it happened, so reports by harvest date must group by `harvested_at`.
+- **A harvest's farm and crop never change.** `PATCH /harvests/{id}` accepts only `quality_grade_id`, `weight_kg` and `harvested_at`. Deleting a farm keeps its harvests, as the farm's history.
+- **The harvest list sorts** by `harvested_at` or `weight_kg`, ascending, or descending with a leading `-`, newest harvest first by default. `harvested_from` and `harvested_to` include their bounds.
+
+## Performance
+
+The harvest table holds about 50,000 rows and grows every day. Its list is backed by three partial indexes in `services/postgres/db/init/08_create_harvest_indexes.sql`: by harvest time, by farm then harvest time, and by weight. Each holds only rows that are not deleted, with the same `is_deleted IS false` condition that `data_access/soft_delete.py` adds to every query. Postgres does not use a partial index on `is_deleted = false` for an `IS false` query.
+
+Measured through the API over the seeded database, every harvest list call answers in under 10 ms, except the deepest page (`offset=40000`) at about 35 ms. Offset paging gets slower the deeper a client pages, since Postgres still steps over every skipped row. At today's size that cost is small, so the list keeps offset paging, like every other list. Keyset paging is the next step if the deepest page passes about 200 ms.
 
 ## Bruno
 
