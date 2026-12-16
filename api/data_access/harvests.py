@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy import func, select
@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from api.db import get_session
 from api.models import Crop, Farm, Harvest, QualityGrade
+from api.schemas.harvests import HarvestSortBy, SortOrder
 
 REFERENCE_MODELS: dict[str, Any] = {
     "quality_grade": QualityGrade,
@@ -28,12 +29,10 @@ class HarvestRepository:
         quality_grade_id: int | None = None,
         harvested_from: int | None = None,
         harvested_to: int | None = None,
-        sort_by: Literal[
-            "id", "harvested_at", "created_at", "weight_kg"
-        ] = "harvested_at",
-        sort_order: Literal["asc", "desc"] = "desc",
+        sort_by: HarvestSortBy = "harvested_at",
+        sort_order: SortOrder = "desc",
     ) -> tuple[list[Harvest], int]:
-        conditions = [Harvest.is_deleted.is_(False)]
+        conditions = []
 
         if farm_id is not None:
             conditions.append(Harvest.farm_id == farm_id)
@@ -43,6 +42,7 @@ class HarvestRepository:
 
         if quality_grade_id is not None:
             conditions.append(Harvest.quality_grade_id == quality_grade_id)
+
         if harvested_from is not None:
             conditions.append(Harvest.harvested_at >= harvested_from)
 
@@ -67,7 +67,12 @@ class HarvestRepository:
             if sort_by != "id":
                 ordering.append(Harvest.id.desc())
 
-        total = self.session.scalar(select(func.count(Harvest.id)).where(*conditions))
+        total = self.session.scalar(
+            select(func.count(Harvest.id)).where(
+                Harvest.is_deleted.is_(False),
+                *conditions,
+            )
+        )
 
         harvests = self.session.scalars(
             self._select_harvests()
@@ -81,10 +86,7 @@ class HarvestRepository:
 
     def get_harvest(self, harvest_id: int) -> Harvest | None:
         return self.session.scalar(
-            self._select_harvests().where(
-                Harvest.id == harvest_id,
-                Harvest.is_deleted.is_(False),
-            )
+            self._select_harvests().where(Harvest.id == harvest_id)
         )
 
     def reference_exists(self, kind: str, ref_id: int) -> bool:
@@ -100,13 +102,18 @@ class HarvestRepository:
             is not None
         )
 
-    def add_harvest(self, values: dict[str, Any]) -> Harvest | None:
+    def add_harvest(self, values: dict[str, Any]) -> Harvest:
         harvest = Harvest(**values)
 
         self.session.add(harvest)
         self.session.commit()
 
-        return self.get_harvest(harvest.id)
+        result = self.get_harvest(harvest.id)
+
+        if result is None:
+            raise RuntimeError("Created harvest could not be loaded.")
+
+        return result
 
     def update_harvest(self, harvest_id: int, values: dict[str, Any]) -> Harvest | None:
         harvest = self.get_harvest(harvest_id)
@@ -134,10 +141,19 @@ class HarvestRepository:
         self.session.commit()
 
     def _select_harvests(self):
-        return select(Harvest).options(
-            joinedload(Harvest.farm),
-            joinedload(Harvest.crop),
-            joinedload(Harvest.quality_grade),
+        # Keep historical references, even when they are deleted.
+        return (
+            select(Harvest)
+            .where(Harvest.is_deleted.is_(False))
+            .options(
+                joinedload(Harvest.farm),
+                joinedload(Harvest.crop),
+                joinedload(Harvest.quality_grade),
+            )
+            .execution_options(
+                include_deleted=True,
+                populate_existing=True,
+            )
         )
 
 
