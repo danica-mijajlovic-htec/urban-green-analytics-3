@@ -99,7 +99,7 @@ Interactive docs: http://localhost:8000/docs
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds, set by the API.
 - **A harvest has two times.** `harvested_at` is when the crop was harvested: the client sends it, it can't be in the future, and a later change can't move it past `created_at`. `created_at` is when the harvest was logged, set by the API. About one harvest in ten is logged days after it happened, so reports by harvest date must group by `harvested_at`.
-- **A harvest's farm and crop never change.** `PATCH /harvests/{id}` accepts only `quality_grade_id`, `weight_kg` and `harvested_at`. Deleting a farm keeps its harvests, as the farm's history.
+- **A harvest's farm and crop never change.** `PATCH /harvests/{id}` accepts only `quality_grade_id`, `weight_kg` and `harvested_at`. Deleting a farm, crop or quality grade keeps its harvests, as history: they still load, with `"is_deleted": true` on the deleted farm, crop or grade.
 - **The harvest list sorts** by `harvested_at` or `weight_kg`, ascending, or descending with a leading `-`, newest harvest first by default. `harvested_from` and `harvested_to` include their bounds.
 
 ## Performance
@@ -122,7 +122,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. `test_harvest_repository.py` runs the real harvest repository against an in-memory SQLite database, to check the filters, the sort order and that a harvest of a deleted farm still loads.
 
 ## Coverage
 
