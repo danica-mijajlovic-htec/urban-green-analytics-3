@@ -1,28 +1,29 @@
 from typing import Any, Protocol
 
 from api.errors import ConflictError, InvalidReferenceError, NotFoundError
-from api.models import CommonColumns, Crop, CropCategory
 from api.pagination import PageParams
 from api.schemas.common import ErrorDetail, Page
 from api.schemas.crops import CropCreate, CropFilters, CropOut, CropUpdate
 
 
 class CropStore(Protocol):
-    def list(
-        self, filters: CropFilters, page: PageParams
-    ) -> tuple[list[Crop], int]: ...
-    def get(self, crop_id: int) -> Crop | None: ...
+    def list(self, filters: CropFilters, page: PageParams) -> tuple[list[Any], int]: ...
+    def get(self, crop_id: int) -> Any | None: ...
     def name_taken(self, name: str, exclude_id: int | None = None) -> bool: ...
-    def reference_exists(self, model: type[CommonColumns], ref_id: int) -> bool: ...
-    def add(self, crop: Crop) -> None: ...
-    def mark_deleted(self, crop: Crop) -> None: ...
+    def reference_exists(self, kind: str, ref_id: int) -> bool: ...
+    def create(self, values: dict[str, Any]) -> int: ...
+    def update(self, crop_id: int, changes: dict[str, Any]) -> None: ...
+    def mark_deleted(self, crop_id: int) -> None: ...
     def commit(self) -> None: ...
 
 
-_REFERENCES = (("crop_category_id", "crop_category_id", CropCategory, "Crop category"),)
+# (key in our data, field the client sees, reference kind, label)
+_REFERENCES = (
+    ("crop_category_id", "crop_category_id", "crop_category", "Crop category"),
+)
 
 
-def _get_or_404(store: CropStore, crop_id: int) -> Crop:
+def _get_or_404(store: CropStore, crop_id: int) -> Any:
     crop = store.get(crop_id)
     if crop is None:
         raise NotFoundError(f"Crop {crop_id} not found.")
@@ -38,9 +39,9 @@ def _check_name(store: CropStore, name: str, exclude_id: int | None = None) -> N
 
 
 def _check_references(store: CropStore, values: dict[str, Any]) -> None:
-    for key, field, model, label in _REFERENCES:
+    for key, field, kind, label in _REFERENCES:
         ref_id = values.get(key)
-        if ref_id is not None and not store.reference_exists(model, ref_id):
+        if ref_id is not None and not store.reference_exists(kind, ref_id):
             raise InvalidReferenceError(
                 f"{label} {ref_id} does not exist.",
                 details=[ErrorDetail(field=field, message="Does not exist.")],
@@ -64,34 +65,27 @@ def get_crop(store: CropStore, crop_id: int) -> CropOut:
 
 
 def create_crop(store: CropStore, data: CropCreate) -> CropOut:
-    _check_name(store, data.name)
-    _check_references(store, {"crop_category_id": data.crop_category_id})
-    crop = Crop(
-        name=data.name,
-        crop_category_id=data.crop_category_id,
-        description=data.description,
-    )
-    store.add(crop)
+    values = data.model_dump()
+    _check_name(store, values["name"])
+    _check_references(store, values)
+    crop_id = store.create(values)
     store.commit()
-    return get_crop(store, crop.id)
+    return get_crop(store, crop_id)
 
 
 def update_crop(store: CropStore, crop_id: int, data: CropUpdate) -> CropOut:
-    crop = _get_or_404(store, crop_id)
+    _get_or_404(store, crop_id)
     changes = data.model_dump(exclude_unset=True)
-
     if "name" in changes:
-        _check_name(store, changes["name"], exclude_id=crop.id)
+        _check_name(store, changes["name"], exclude_id=crop_id)
     _check_references(store, changes)
-
-    for field, value in changes.items():
-        setattr(crop, field, value)
+    store.update(crop_id, changes)
     store.commit()
-    return get_crop(store, crop.id)
+    return get_crop(store, crop_id)
 
 
 def delete_crop(store: CropStore, crop_id: int) -> None:
     """Soft-delete the crop. Harvests that refer to it are kept."""
-    crop = _get_or_404(store, crop_id)
-    store.mark_deleted(crop)
+    _get_or_404(store, crop_id)
+    store.mark_deleted(crop_id)
     store.commit()

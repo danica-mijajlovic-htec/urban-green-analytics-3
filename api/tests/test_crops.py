@@ -29,9 +29,6 @@ def make_crop(crop_id: int, name: str, category: CropCategory = HERBS) -> Crop:
 
 
 class FakeCropStore:
-    """In-memory stand-in for CropRepository,
-    used instead of the database."""
-
     def __init__(self):
         self.crops: dict[int, Crop] = {}
         self.categories = {HERBS.id: HERBS, GREENS.id: GREENS}
@@ -55,17 +52,23 @@ class FakeCropStore:
     def name_taken(self, name, exclude_id=None):
         return any(c.name == name and c.id != exclude_id for c in self.crops.values())
 
-    def reference_exists(self, model, ref_id):
-        return model is CropCategory and ref_id in self.categories
+    def reference_exists(self, kind, ref_id):
+        return kind == "crop_category" and ref_id in self.categories
 
-    def add(self, crop):
+    def create(self, values):
+        crop = Crop(**values)
         crop.id = max(self.crops, default=0) + 1
         crop.is_deleted = False
         crop.created_at = crop.updated_at = 1797249600
         self.put(crop)
+        return crop.id
 
-    def mark_deleted(self, crop):
-        crop.is_deleted = True
+    def update(self, crop_id, changes):
+        for field, value in changes.items():
+            setattr(self.crops[crop_id], field, value)
+
+    def mark_deleted(self, crop_id):
+        self.crops[crop_id].is_deleted = True
 
     def commit(self):
         for crop in self.crops.values():
