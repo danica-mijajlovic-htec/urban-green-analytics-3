@@ -94,10 +94,18 @@ class HarvestRepository:
         return found is not None
 
     def _select_harvests(self):
-        return select(Harvest).options(
-            joinedload(Harvest.farm),
-            joinedload(Harvest.crop),
-            joinedload(Harvest.quality_grade),
+        # Harvests stay as history: a deleted farm, crop or grade
+        # still loads with them. The global filter is switched off
+        # and applied to the harvest alone.
+        return (
+            select(Harvest)
+            .options(
+                joinedload(Harvest.farm),
+                joinedload(Harvest.crop),
+                joinedload(Harvest.quality_grade),
+            )
+            .where(Harvest.is_deleted.is_(False))
+            .execution_options(include_deleted=True)
         )
 
 

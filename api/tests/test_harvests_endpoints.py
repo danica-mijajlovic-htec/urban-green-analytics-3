@@ -37,9 +37,13 @@ def test_create_returns_201_with_location_and_references(client, store):
     assert response.status_code == 201
     assert response.headers["location"].endswith("/v1/harvests/1")
     body = response.json()
-    assert body["farm"] == {"id": 35, "name": "UG Farm 035"}
-    assert body["crop"] == {"id": 3, "name": "Basil"}
-    assert body["quality_grade"] == {"id": 1, "name": "Grade A - Premium"}
+    assert body["farm"] == {"id": 35, "name": "UG Farm 035", "is_deleted": False}
+    assert body["crop"] == {"id": 3, "name": "Basil", "is_deleted": False}
+    assert body["quality_grade"] == {
+        "id": 1,
+        "name": "Grade A - Premium",
+        "is_deleted": False,
+    }
     assert body["weight_kg"] == 302.6
     assert body["harvested_at"] == PAST
     assert body["created_at"] == body["updated_at"]

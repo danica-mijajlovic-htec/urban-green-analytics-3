@@ -20,16 +20,25 @@ Weight = Annotated[Decimal, Field(gt=0, max_digits=10, decimal_places=2)]
 class FarmRef(ResponseSchema):
     id: int
     name: str = Field(examples=["UG Farm 035"])
+    is_deleted: bool = Field(
+        default=False, description="True if the farm was deleted later."
+    )
 
 
 class CropRef(ResponseSchema):
     id: int
     name: str = Field(examples=["Basil"])
+    is_deleted: bool = Field(
+        default=False, description="True if the crop was deleted later."
+    )
 
 
 class QualityGradeRef(ResponseSchema):
     id: int
     name: str = Field(examples=["Grade A - Premium"])
+    is_deleted: bool = Field(
+        default=False, description="True if the grade was deleted later."
+    )
 
 
 class HarvestCreate(RequestSchema):
