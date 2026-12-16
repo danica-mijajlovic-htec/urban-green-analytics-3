@@ -35,6 +35,7 @@ LISTS = [
         "List growing system types",
     ),
     ("/cities", "cities", CityRead, "List cities"),
+    ("/quality-grades", "quality-grades", NamedReference, "List quality grades"),
 ]
 
 
