@@ -97,7 +97,7 @@ def test_deleted_sensor_is_hidden(session):
     sensors, total_before = repo.list(SensorFilters(), PageParams(limit=1, offset=0))
     sensor_id = sensors[0].id
 
-    repo.mark_deleted(sensors[0])
+    repo.mark_deleted(sensor_id)
     repo.commit()
     session.expire_all()
 
@@ -112,7 +112,7 @@ def test_deleted_crop_is_hidden(session):
     crops, total_before = repo.list(CropFilters(), ALL)
     crop_id = crops[0].id
 
-    repo.mark_deleted(crops[0])
+    repo.mark_deleted(crop_id)
     repo.commit()
     session.expire_all()
 
@@ -146,4 +146,13 @@ def test_deleted_crop_category_blocks_new_crops(session):
     )
     session.expire_all()
 
-    assert repo.reference_exists(category, category_id) is False
+    assert repo.reference_exists("crop_category", category_id) is False
+
+
+def test_deleted_farm_blocks_new_sensors(session):
+    farm_id = _farm_with_sensors(session).id
+
+    FarmRepository(session).mark_deleted(farm_id)
+    session.expire_all()
+
+    assert SensorRepository(session).reference_exists("farm", farm_id) is False
