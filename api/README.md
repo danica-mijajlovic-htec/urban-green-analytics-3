@@ -16,7 +16,12 @@ api/
 ├── tests/               # unit tests, no database needed
 │   ├── conftest.py      # shared fixtures: test client, clean state after each test
 │   ├── test_config.py   # settings and the startup check
-│   └── test_health.py   # /health with the database reachable and unreachable
+│   |── test_health.py   # /health with the database reachable and unreachable
+│   |── test_pagination.py   # pagination and filtering
+│   |── test_*_endpoint.py   # API endpoint tests (HTTP behaviour and responses)
+│   |── test_*_service.py   # service tests (business logic)
+│   |── test_harvest_repository.py   # tests harvest database operations using SQLite
+│   └── fake_*_store.py   # in-memory fake stores used by tests 
 ├── Dockerfile
 └── bruno/               # Bruno collection for calling the API by hand
 ```
@@ -86,7 +91,8 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 | Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
-| Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities` |
+| Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
+| Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities`, `/quality-grades` |
 
 Interactive docs: http://localhost:8000/docs
 
@@ -96,7 +102,7 @@ Interactive docs: http://localhost:8000/docs
 - **Errors** always look like `{"error": {"code", "message", "details"}}`: 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
-- **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds, set by the API.
+- **Times** are UTC epoch seconds. For harvests, `harvested_at` is when the crop was picked (set by the client), while `created_at` is when the harvest was logged (set by the API). The time-range filter uses `harvested_at`.
 
 ## Bruno
 
