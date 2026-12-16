@@ -1,0 +1,21 @@
+meta {
+  name: Update harvest
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/harvests/{{harvestId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "weight_kg": 310.5
+  }
+}
+
+assert {
+  res.status: eq 200
+}

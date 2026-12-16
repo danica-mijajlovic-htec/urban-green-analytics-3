@@ -1,0 +1,22 @@
+meta {
+  name: Change harvest farm is rejected
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/v1/harvests/{{harvestId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": 36
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq validation_error
+}

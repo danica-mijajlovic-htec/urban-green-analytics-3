@@ -1,0 +1,22 @@
+meta {
+  name: List farm harvests in range
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests
+  body: none
+  auth: none
+}
+
+params:query {
+  farm_id: {{harvestFarmId}}
+  harvested_from: 1767225600
+  harvested_to: 1798761599
+  sort: -weight_kg
+}
+
+assert {
+  res.status: eq 200
+}

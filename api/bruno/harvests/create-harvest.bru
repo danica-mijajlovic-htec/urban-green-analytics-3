@@ -1,0 +1,29 @@
+meta {
+  name: Create harvest
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": {{harvestFarmId}},
+    "crop_id": {{harvestCropId}},
+    "quality_grade_id": {{qualityGradeId}},
+    "weight_kg": 302.6,
+    "harvested_at": 1788975000
+  }
+}
+
+vars:post-response {
+  harvestId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+}
