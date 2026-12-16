@@ -106,7 +106,9 @@ Interactive docs: http://localhost:8000/docs
 
 The harvest table holds about 50,000 rows and grows every day. Its list is backed by three partial indexes in `services/postgres/db/init/08_create_harvest_indexes.sql`: by harvest time, by farm then harvest time, and by weight. Each holds only rows that are not deleted, with the same `is_deleted IS false` condition that `data_access/soft_delete.py` adds to every query. Postgres does not use a partial index on `is_deleted = false` for an `IS false` query.
 
-Measured through the API over the seeded database, every harvest list call answers in under 10 ms, except the deepest page (`offset=40000`) at about 35 ms. Offset paging gets slower the deeper a client pages, since Postgres still steps over every skipped row. At today's size that cost is small, so the list keeps offset paging, like every other list. Keyset paging is the next step if the deepest page passes about 200 ms.
+`04_create_indexes.sql` already indexes `harvests` by `farm_id` and by `updated_at`. Neither helps the default list or the sort by weight: without the new indexes, Postgres reads the whole table and sorts it to return one page, about 10 ms in the database. The farm index finds a farm's harvests quickly, but they still have to be sorted. With the new indexes, each of these reads only the rows of the page, in under 0.1 ms. Counting the matching rows for `total` uses the same indexes when the list is filtered. Counting every harvest reads the whole table whichever way it goes, about 5 ms today.
+
+Measured through the API over the seeded database, every harvest list call answers in about 10 ms or less, except the deepest page (`offset=40000`) at about 30 ms. Offset paging gets slower the deeper a client pages, since Postgres still steps over every skipped row. At today's size that cost is small, so the list keeps offset paging, like every other list. Keyset paging is the next step if the deepest page passes about 200 ms.
 
 ## Bruno
 
