@@ -30,9 +30,6 @@ def make_sensor(
 
 
 class FakeSensorStore:
-    """In-memory stand-in for SensorRepository,
-    used instead of the database."""
-
     def __init__(self):
         self.sensors: dict[int, Sensor] = {}
         self.farms = {FARM_1.id: FARM_1, FARM_2.id: FARM_2}
@@ -64,22 +61,28 @@ class FakeSensorStore:
             for s in self.sensors.values()
         )
 
-    def reference_exists(self, model, ref_id):
-        if model is Farm:
+    def reference_exists(self, kind, ref_id):
+        if kind == "farm":
             # Like the database: deleted farms are hidden.
             return ref_id in self.farms and ref_id not in self.deleted_farm_ids
-        if model is SensorType:
+        if kind == "sensor_type":
             return ref_id in self.types
         return False
 
-    def add(self, sensor):
+    def create(self, values):
+        sensor = Sensor(**values)
         sensor.id = max(self.sensors, default=0) + 1
         sensor.is_deleted = False
         sensor.created_at = sensor.updated_at = 1797249600
         self.put(sensor)
+        return sensor.id
 
-    def mark_deleted(self, sensor):
-        sensor.is_deleted = True
+    def update(self, sensor_id, changes):
+        for field, value in changes.items():
+            setattr(self.sensors[sensor_id], field, value)
+
+    def mark_deleted(self, sensor_id):
+        self.sensors[sensor_id].is_deleted = True
 
     def commit(self):
         for sensor in self.sensors.values():

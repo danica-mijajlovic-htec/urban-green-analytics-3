@@ -1,7 +1,6 @@
 from typing import Any, Protocol
 
 from api.errors import ConflictError, InvalidReferenceError, NotFoundError
-from api.models import CommonColumns, Farm, Sensor, SensorType
 from api.pagination import PageParams
 from api.schemas.common import ErrorDetail, Page
 from api.schemas.sensors import SensorCreate, SensorFilters, SensorOut, SensorUpdate
@@ -10,22 +9,24 @@ from api.schemas.sensors import SensorCreate, SensorFilters, SensorOut, SensorUp
 class SensorStore(Protocol):
     def list(
         self, filters: SensorFilters, page: PageParams
-    ) -> tuple[list[Sensor], int]: ...
-    def get(self, sensor_id: int) -> Sensor | None: ...
+    ) -> tuple[list[Any], int]: ...
+    def get(self, sensor_id: int) -> Any | None: ...
     def serial_taken(self, serial: str, exclude_id: int | None = None) -> bool: ...
-    def reference_exists(self, model: type[CommonColumns], ref_id: int) -> bool: ...
-    def add(self, sensor: Sensor) -> None: ...
-    def mark_deleted(self, sensor: Sensor) -> None: ...
+    def reference_exists(self, kind: str, ref_id: int) -> bool: ...
+    def create(self, values: dict[str, Any]) -> int: ...
+    def update(self, sensor_id: int, changes: dict[str, Any]) -> None: ...
+    def mark_deleted(self, sensor_id: int) -> None: ...
     def commit(self) -> None: ...
 
 
+# (key in our data, field the client sees, reference kind, label)
 _REFERENCES = (
-    ("farm_id", "farm_id", Farm, "Farm"),
-    ("sensor_type_id", "sensor_type_id", SensorType, "Sensor type"),
+    ("farm_id", "farm_id", "farm", "Farm"),
+    ("sensor_type_id", "sensor_type_id", "sensor_type", "Sensor type"),
 )
 
 
-def _get_or_404(store: SensorStore, sensor_id: int) -> Sensor:
+def _get_or_404(store: SensorStore, sensor_id: int) -> Any:
     sensor = store.get(sensor_id)
     if sensor is None:
         raise NotFoundError(f"Sensor {sensor_id} not found.")
@@ -43,9 +44,9 @@ def _check_serial(
 
 
 def _check_references(store: SensorStore, values: dict[str, Any]) -> None:
-    for key, field, model, label in _REFERENCES:
+    for key, field, kind, label in _REFERENCES:
         ref_id = values.get(key)
-        if ref_id is not None and not store.reference_exists(model, ref_id):
+        if ref_id is not None and not store.reference_exists(kind, ref_id):
             raise InvalidReferenceError(
                 f"{label} {ref_id} does not exist.",
                 details=[ErrorDetail(field=field, message="Does not exist.")],
@@ -69,37 +70,27 @@ def get_sensor(store: SensorStore, sensor_id: int) -> SensorOut:
 
 
 def create_sensor(store: SensorStore, data: SensorCreate) -> SensorOut:
-    _check_serial(store, data.serial_number)
-    _check_references(
-        store,
-        {"farm_id": data.farm_id, "sensor_type_id": data.sensor_type_id},
-    )
-    sensor = Sensor(
-        farm_id=data.farm_id,
-        sensor_type_id=data.sensor_type_id,
-        serial_number=data.serial_number,
-    )
-    store.add(sensor)
+    values = data.model_dump()
+    _check_serial(store, values["serial_number"])
+    _check_references(store, values)
+    sensor_id = store.create(values)
     store.commit()
-    return get_sensor(store, sensor.id)
+    return get_sensor(store, sensor_id)
 
 
 def update_sensor(store: SensorStore, sensor_id: int, data: SensorUpdate) -> SensorOut:
-    sensor = _get_or_404(store, sensor_id)
+    _get_or_404(store, sensor_id)
     changes = data.model_dump(exclude_unset=True)
-
     if "serial_number" in changes:
-        _check_serial(store, changes["serial_number"], exclude_id=sensor.id)
+        _check_serial(store, changes["serial_number"], exclude_id=sensor_id)
     _check_references(store, changes)
-
-    for field, value in changes.items():
-        setattr(sensor, field, value)
+    store.update(sensor_id, changes)
     store.commit()
-    return get_sensor(store, sensor.id)
+    return get_sensor(store, sensor_id)
 
 
 def delete_sensor(store: SensorStore, sensor_id: int) -> None:
     """Soft-delete the sensor."""
-    sensor = _get_or_404(store, sensor_id)
-    store.mark_deleted(sensor)
+    _get_or_404(store, sensor_id)
+    store.mark_deleted(sensor_id)
     store.commit()
