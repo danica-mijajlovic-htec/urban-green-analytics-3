@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 
 from api.data_access.farms import FarmRepository, get_farm_repository
 from api.pagination import PageParams, page_params
-from api.schemas.common import ErrorResponse, Page
+from api.schemas.common import ErrorResponse, Page, PathId, QueryId
 from api.schemas.farms import FarmCreate, FarmFilters, FarmOut, FarmUpdate
 from api.services import farms as farm_service
 
@@ -29,9 +29,9 @@ def list_farms(
     name: Annotated[
         str | None, Query(description="Part of the name, case-insensitive")
     ] = None,
-    city_id: Annotated[int | None, Query(gt=0)] = None,
-    infrastructure_type_id: Annotated[int | None, Query(gt=0)] = None,
-    growing_system_type_id: Annotated[int | None, Query(gt=0)] = None,
+    city_id: QueryId = None,
+    infrastructure_type_id: QueryId = None,
+    growing_system_type_id: QueryId = None,
 ):
     filters = FarmFilters(
         name=name,
@@ -56,7 +56,7 @@ def create_farm(store: Store, data: FarmCreate):
 @router.get(
     "/{farm_id}", response_model=FarmOut, summary="Get a farm", responses=_NOT_FOUND
 )
-def get_farm(store: Store, farm_id: int):
+def get_farm(store: Store, farm_id: PathId):
     return farm_service.get_farm(store, farm_id)
 
 
@@ -64,10 +64,10 @@ def get_farm(store: Store, farm_id: int):
     "/{farm_id}",
     response_model=FarmOut,
     summary="Update a farm",
-    description="Send only the fields that should change",
+    description="Send only the fields that should change.",
     responses={**_NOT_FOUND, **_CONFLICT, **_INVALID},
 )
-def update_farm(store: Store, farm_id: int, data: FarmUpdate):
+def update_farm(store: Store, farm_id: PathId, data: FarmUpdate):
     return farm_service.update_farm(store, farm_id, data)
 
 
@@ -76,10 +76,10 @@ def update_farm(store: Store, farm_id: int, data: FarmUpdate):
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a farm",
     description=(
-        "Marks the farm and all of its sensors as deleted"
-        "Harvests of the farm are kept as historical records"
+        "Marks the farm and all of its sensors as deleted. "
+        "Harvests of the farm are kept as historical records."
     ),
     responses=_NOT_FOUND,
 )
-def delete_farm(store: Store, farm_id: int):
+def delete_farm(store: Store, farm_id: PathId):
     farm_service.delete_farm(store, farm_id)

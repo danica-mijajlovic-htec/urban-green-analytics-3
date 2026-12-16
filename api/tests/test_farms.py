@@ -395,3 +395,40 @@ def test_name_of_a_deleted_farm_stays_taken(client, store):
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "conflict"
+
+
+TOO_LARGE_ID = 2**63
+
+
+def test_farm_id_too_large_for_the_database_returns_422(client, store):
+    response = client.get(f"/v1/farms/{TOO_LARGE_ID}")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
+def test_filter_id_too_large_for_the_database_returns_422(client, store):
+    response = client.get(f"/v1/farms?city_id={TOO_LARGE_ID}")
+
+    assert response.status_code == 422
+
+
+def test_offset_too_large_for_the_database_returns_422(client, store):
+    response = client.get(f"/v1/farms?offset={TOO_LARGE_ID}")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"location": {**NEW_FARM["location"], "city_id": TOO_LARGE_ID}},
+        {"infrastructure_type_id": TOO_LARGE_ID},
+    ],
+)
+def test_numbers_too_large_for_the_database_return_422(client, store, change):
+    response = client.post("/v1/farms", json={**NEW_FARM, **change})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    assert store.commits == 0

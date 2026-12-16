@@ -3,6 +3,8 @@ from typing import Annotated
 
 from fastapi import Query
 
+from api.schemas.common import MAX_ID
+
 DEFAULT_LIMIT = 25
 MAX_LIMIT = 100
 
@@ -15,11 +17,12 @@ class PageParams:
 
 def page_params(
     limit: Annotated[
-        int, Query(ge=1, le=MAX_LIMIT, description="Maximum number of items")
+        int,
+        Query(ge=1, le=MAX_LIMIT, description="Maximum number of items."),
     ] = DEFAULT_LIMIT,
     offset: Annotated[
         int,
-        Query(ge=0, description="Numbers of items to skip"),
+        Query(ge=0, le=MAX_ID, description="Number of items to skip."),
     ] = 0,
-):
+) -> PageParams:
     return PageParams(limit=limit, offset=offset)

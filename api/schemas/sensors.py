@@ -4,7 +4,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from api.models import Sensor
-from api.schemas.common import PatchModel, Timestamp
+from api.schemas.common import Id, PatchModel, Timestamp
 from api.schemas.reference import ReferenceOut
 
 SerialNumber = Annotated[
@@ -18,8 +18,8 @@ class SensorCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    farm_id: int = Field(gt=0, examples=[1])
-    sensor_type_id: int = Field(gt=0, examples=[1])
+    farm_id: Id = Field(examples=[1])
+    sensor_type_id: Id = Field(examples=[1])
     serial_number: SerialNumber = Field(examples=["UG-001-1-4E80F1"])
 
 
@@ -30,7 +30,7 @@ class SensorUpdate(PatchModel):
     installed in.
     """
 
-    sensor_type_id: int | None = Field(default=None, gt=0)
+    sensor_type_id: Id | None = None
     serial_number: SerialNumber | None = None
 
 

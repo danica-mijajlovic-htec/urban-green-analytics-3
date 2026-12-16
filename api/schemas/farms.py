@@ -1,55 +1,63 @@
 from dataclasses import dataclass
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.models import Farm
-from api.schemas.common import Name, PatchModel, Timestamp
+from api.schemas.common import Id, Name, PatchModel, Timestamp
 from api.schemas.reference import CityOut, ReferenceOut
+
+# ---------- What the client sends ----------
 
 
 class LocationIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     street_address: str = Field(min_length=1, max_length=200, examples=["Torstrasse 1"])
-    city_id: int = Field(gt=0, examples=[4])
+    city_id: Id = Field(examples=[4])
     latitude: float = Field(ge=-90, le=90, examples=[52.52])
     longitude: float = Field(ge=-180, le=180, examples=[13.405])
 
 
 class FarmCreate(BaseModel):
-    """Everything needed to create a farm"""
+    """Everything needed to create a farm."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: Name = Field(examples=["UG Farm 101"])
     location: LocationIn
-    infrastructure_type_id: int = Field(gt=0, examples=[2])
-    growing_system_type_id: int = Field(gt=0, examples=[1])
+    infrastructure_type_id: Id = Field(examples=[2])
+    growing_system_type_id: Id = Field(examples=[1])
     floor_area_sq_m: int = Field(gt=0, examples=[450])
     growing_beds: int = Field(gt=0, examples=[30])
 
 
 class LocationUpdate(PatchModel):
     street_address: str | None = Field(default=None, min_length=1, max_length=200)
-    city_id: int | None = Field(default=None, gt=0)
+    city_id: Id | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 class FarmUpdate(PatchModel):
+    """Only the fields that should change. Leave out the rest."""
+
     name: Name | None = None
     location: LocationUpdate | None = None
-    infrastructure_type_id: int | None = Field(default=None, gt=0)
-    growing_system_type_id: int | None = Field(default=None, gt=0)
+    infrastructure_type_id: Id | None = None
+    growing_system_type_id: Id | None = None
     floor_area_sq_m: int | None = Field(default=None, gt=0)
     growing_beds: int | None = Field(default=None, gt=0)
+
+
+# ---------- What the client gets back ----------
 
 
 class LocationOut(BaseModel):
     street_address: str = Field(examples=["Torstrasse 1"])
     city: CityOut
-    latitude: float = Field(ge=-90, le=90, examples=[52.52])
-    longitude: float = Field(ge=-180, le=180, examples=[13.405])
+    latitude: float = Field(examples=[52.52])
+    longitude: float = Field(examples=[13.405])
 
 
 class FarmOut(BaseModel):
@@ -64,7 +72,8 @@ class FarmOut(BaseModel):
     updated_at: Timestamp
 
     @classmethod
-    def from_model(cls, farm: Farm):
+    def from_model(cls, farm: Farm) -> Self:
+        """Build the API shape from the database row."""
         return cls(
             id=farm.id,
             name=farm.name,

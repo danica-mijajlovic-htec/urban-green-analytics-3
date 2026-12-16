@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
+from fastapi import Path, Query
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -9,6 +10,12 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+
+MAX_ID = 2**63 - 1  # largest value a Postgres BIGINT can hold
+
+Id = Annotated[int, Field(gt=0, le=MAX_ID)]
+PathId = Annotated[int, Path(gt=0, le=MAX_ID)]
+QueryId = Annotated[int | None, Query(gt=0, le=MAX_ID)]
 
 
 def _from_epoch(value: object):

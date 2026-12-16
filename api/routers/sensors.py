@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 
 from api.data_access.sensors import SensorRepository, get_sensor_repository
 from api.pagination import PageParams, page_params
-from api.schemas.common import ErrorResponse, Page
+from api.schemas.common import ErrorResponse, Page, PathId, QueryId
 from api.schemas.sensors import SensorCreate, SensorFilters, SensorOut, SensorUpdate
 from api.services import sensors as sensor_service
 
@@ -30,8 +30,8 @@ _CONFLICT = {
 def list_sensors(
     store: Store,
     page: Annotated[PageParams, Depends(page_params)],
-    farm_id: Annotated[int | None, Query(gt=0)] = None,
-    sensor_type_id: Annotated[int | None, Query(gt=0)] = None,
+    farm_id: QueryId = None,
+    sensor_type_id: QueryId = None,
     serial_number: Annotated[
         str | None,
         Query(description="Part of the serial number, case-insensitive."),
@@ -62,7 +62,7 @@ def create_sensor(store: Store, data: SensorCreate):
     summary="Get a sensor",
     responses=_NOT_FOUND,
 )
-def get_sensor(store: Store, sensor_id: int):
+def get_sensor(store: Store, sensor_id: PathId):
     return sensor_service.get_sensor(store, sensor_id)
 
 
@@ -76,7 +76,7 @@ def get_sensor(store: Store, sensor_id: int):
     ),
     responses={**_NOT_FOUND, **_INVALID, **_CONFLICT},
 )
-def update_sensor(store: Store, sensor_id: int, data: SensorUpdate):
+def update_sensor(store: Store, sensor_id: PathId, data: SensorUpdate):
     return sensor_service.update_sensor(store, sensor_id, data)
 
 
@@ -86,5 +86,5 @@ def update_sensor(store: Store, sensor_id: int, data: SensorUpdate):
     summary="Delete a sensor",
     responses=_NOT_FOUND,
 )
-def delete_sensor(store: Store, sensor_id: int) -> None:
+def delete_sensor(store: Store, sensor_id: PathId) -> None:
     sensor_service.delete_sensor(store, sensor_id)

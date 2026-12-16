@@ -4,7 +4,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.models import Crop
-from api.schemas.common import Name, PatchModel, Timestamp
+from api.schemas.common import Id, Name, PatchModel, Timestamp
 from api.schemas.reference import ReferenceOut
 
 
@@ -14,7 +14,7 @@ class CropCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name = Field(examples=["Basil"])
-    crop_category_id: int = Field(gt=0, examples=[1])
+    crop_category_id: Id = Field(examples=[1])
     description: str = Field(min_length=1, examples=["Sweet basil."])
 
 
@@ -22,7 +22,7 @@ class CropUpdate(PatchModel):
     """Only the fields that should change. Leave out the rest."""
 
     name: Name | None = None
-    crop_category_id: int | None = Field(default=None, gt=0)
+    crop_category_id: Id | None = None
     description: str | None = Field(default=None, min_length=1)
 
 
