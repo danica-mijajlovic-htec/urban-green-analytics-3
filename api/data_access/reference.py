@@ -10,6 +10,7 @@ from api.models import (
     CropCategory,
     GrowingSystemType,
     InfrastructureType,
+    QualityGrade,
     SensorType,
 )
 
@@ -19,6 +20,7 @@ MODELS: dict[str, Any] = {
     "infrastructure-types": InfrastructureType,
     "growing-system-types": GrowingSystemType,
     "cities": City,
+    "quality-grades": QualityGrade,
 }
 
 

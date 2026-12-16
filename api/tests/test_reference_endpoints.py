@@ -24,6 +24,7 @@ ROWS = {
         )
     ],
     "crop-categories": [named(1), named(2)],
+    "quality-grades": [named(1), named(2)],
     "infrastructure-types": [named(1)],
     "growing-system-types": [named(1)],
     "cities": [
