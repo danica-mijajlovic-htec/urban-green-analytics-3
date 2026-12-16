@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from pydantic import ConfigDict, Field, model_validator
 
 from api.schemas.common import (
+    BIGINT_MAX,
     Id,
     Number,
     RequestSchema,
@@ -15,8 +16,16 @@ from api.schemas.reference import IdName, NamedReference
 
 WeightKg = Annotated[
     Decimal,
-    Field(gt=0, max_digits=12, decimal_places=2),
+    Field(gt=0, max_digits=10, decimal_places=2),
 ]
+
+EpochSeconds = Annotated[
+    int,
+    Field(ge=0, le=BIGINT_MAX),
+]
+
+HarvestSortBy = Literal["id", "harvested_at", "created_at", "weight_kg"]
+SortOrder = Literal["asc", "desc"]
 
 
 class HarvestCreate(RequestSchema):
@@ -38,17 +47,17 @@ class HarvestCreate(RequestSchema):
     crop_id: Id = Field(description="Id of an existing crop.")
     quality_grade_id: Id = Field(description="Id of an existing quality grade.")
     weight_kg: WeightKg = Field(description="Weight in kilograms.")
-    harvested_at: int = Field(ge=0, description="UTC epoch seconds.")
+    harvested_at: EpochSeconds = Field(description="UTC epoch seconds.")
 
 
 class HarvestUpdate(UpdateSchema):
     """Only the fields sent are changed."""
 
-    farm_id: Id | None = Field(default=None)
-    crop_id: Id | None = Field(default=None)
-    quality_grade_id: Id | None = Field(default=None)
-    weight_kg: WeightKg | None = Field(default=None)
-    harvested_at: int | None = Field(default=None, ge=0)
+    farm_id: Id | None = None
+    crop_id: Id | None = None
+    quality_grade_id: Id | None = None
+    weight_kg: WeightKg | None = None
+    harvested_at: EpochSeconds | None = None
 
 
 class HarvestRead(ResponseSchema):
@@ -63,25 +72,29 @@ class HarvestRead(ResponseSchema):
 
 
 class HarvestFilters(PaginationParams):
-    farm_id: Id | None = Field(default=None, description="Only harvests in this farm.")
-    crop_id: Id | None = Field(default=None, description="Only harvests of this crop.")
-    quality_grade_id: Id | None = Field(
-        default=None, description="Only harvests with this quality grade."
-    )
-    harvested_from: int | None = Field(
+    farm_id: Id | None = Field(
         default=None,
-        ge=0,
+        description="Only harvests in this farm.",
+    )
+    crop_id: Id | None = Field(
+        default=None,
+        description="Only harvests of this crop.",
+    )
+    quality_grade_id: Id | None = Field(
+        default=None,
+        description="Only harvests with this quality grade.",
+    )
+    harvested_from: EpochSeconds | None = Field(
+        default=None,
         description="Inclusive lower harvest time in UTC epoch seconds.",
     )
-    harvested_to: int | None = Field(
+    harvested_to: EpochSeconds | None = Field(
         default=None,
-        ge=0,
         description="Inclusive upper harvest time in UTC epoch seconds.",
     )
 
-    sort_by: Literal["id", "harvested_at", "created_at", "weight_kg"] = "harvested_at"
-
-    sort_order: Literal["asc", "desc"] = "desc"
+    sort_by: HarvestSortBy = "harvested_at"
+    sort_order: SortOrder = "desc"
 
     @model_validator(mode="after")
     def validate_harvest_range(self) -> Self:
@@ -91,4 +104,5 @@ class HarvestFilters(PaginationParams):
             and self.harvested_from > self.harvested_to
         ):
             raise ValueError("harvested_from must not be after harvested_to.")
+
         return self

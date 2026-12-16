@@ -121,7 +121,7 @@ class Harvest(Entity):
     farm_id: Mapped[BigInt] = mapped_column(ForeignKey("farms.id"))
     crop_id: Mapped[BigInt] = mapped_column(ForeignKey("crops.id"))
     quality_grade_id: Mapped[BigInt] = mapped_column(ForeignKey("quality_grades.id"))
-    weight_kg: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     harvested_at: Mapped[BigInt]
 
     farm: Mapped[Farm] = relationship(lazy="raise")
