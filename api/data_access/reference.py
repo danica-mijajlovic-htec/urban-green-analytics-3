@@ -10,6 +10,7 @@ from api.models import (
     CropCategory,
     GrowingSystemType,
     InfrastructureType,
+    QualityGrade,
     SensorType,
 )
 
@@ -19,6 +20,7 @@ MODELS: dict[str, Any] = {
     "infrastructure-types": InfrastructureType,
     "growing-system-types": GrowingSystemType,
     "cities": City,
+    "quality-grades": QualityGrade,
 }
 
 
@@ -30,10 +32,18 @@ class ReferenceRepository:
         self, kind: str, *, limit: int, offset: int
     ) -> tuple[list[Any], int]:
         model = MODELS[kind]
-        total = self.session.scalar(select(func.count(model.id)))
+        condition = model.is_deleted.is_(False)
+
+        total = self.session.scalar(select(func.count(model.id)).where(condition))
+
         rows = self.session.scalars(
-            select(model).order_by(model.name, model.id).limit(limit).offset(offset)
+            select(model)
+            .where(condition)
+            .order_by(model.name, model.id)
+            .limit(limit)
+            .offset(offset)
         ).all()
+
         return list(rows), total or 0
 
 
