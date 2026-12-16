@@ -57,17 +57,14 @@ def make_sensor(sensor_id: int, farm_id: int) -> Sensor:
 
 
 class FakeFarmStore:
-    """In-memory stand-in for FarmRepository, used instead of
-    the database."""
-
     def __init__(self):
         self.farms: dict[int, Farm] = {}
         self.sensors: list[Sensor] = []
         self.cities = {BERLIN.id: BERLIN, MUNICH.id: MUNICH}
         self.references = {
-            City: set(self.cities),
-            InfrastructureType: {INFRA.id},
-            GrowingSystemType: {GROWING.id},
+            "city": set(self.cities),
+            "infrastructure_type": {INFRA.id},
+            "growing_system_type": {GROWING.id},
         }
         self.commits = 0
 
@@ -90,17 +87,23 @@ class FakeFarmStore:
         # Like the real database: deleted farms keep their names.
         return any(f.name == name and f.id != exclude_id for f in self.farms.values())
 
-    def reference_exists(self, model, ref_id):
-        return ref_id in self.references.get(model, set())
+    def reference_exists(self, kind, ref_id):
+        return ref_id in self.references.get(kind, set())
 
-    def add(self, farm):
+    def create(self, values):
+        farm = Farm(**values)
         farm.id = max(self.farms, default=0) + 1
         farm.is_deleted = False
         farm.created_at = farm.updated_at = 1797249600
         self.put(farm)
+        return farm.id
 
-    def mark_deleted(self, farm):
-        farm.is_deleted = True
+    def update(self, farm_id, changes):
+        for field, value in changes.items():
+            setattr(self.farms[farm_id], field, value)
+
+    def mark_deleted(self, farm_id):
+        self.farms[farm_id].is_deleted = True
 
     def mark_sensors_deleted(self, farm_id):
         for sensor in self.sensors:

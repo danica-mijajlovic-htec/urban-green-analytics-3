@@ -10,3 +10,12 @@ def commit_or_raise(session: Session):
     except IntegrityError as exc:
         session.rollback()
         raise from_integrity_error(exc) from exc
+
+
+def flush_or_raise(session: Session) -> None:
+    """Flush, and report a constraint violation as a client error."""
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise from_integrity_error(exc) from exc

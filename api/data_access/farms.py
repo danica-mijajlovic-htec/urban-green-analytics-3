@@ -1,20 +1,35 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
-from api.data_access.common import commit_or_raise
+from api.data_access.common import commit_or_raise, flush_or_raise
 from api.db import get_session
-from api.models import CommonColumns, Farm, Sensor
+from api.models import (
+    City,
+    CommonColumns,
+    Farm,
+    GrowingSystemType,
+    InfrastructureType,
+    Sensor,
+)
 from api.pagination import PageParams
 from api.schemas.farms import FarmFilters
 
+# Load city and types in the same query as the farm (avoids N+1).
 _RELATED = (
     joinedload(Farm.city),
     joinedload(Farm.infrastructure_type),
     joinedload(Farm.growing_system_type),
 )
+
+# The service names a reference; only this layer knows its table.
+_REFERENCE_TABLES: dict[str, type[CommonColumns]] = {
+    "city": City,
+    "infrastructure_type": InfrastructureType,
+    "growing_system_type": GrowingSystemType,
+}
 
 
 def _apply_filters(query: Select, filters: FarmFilters) -> Select:
@@ -55,7 +70,6 @@ class FarmRepository:
         ).first()
 
     def name_taken(self, name: str, exclude_id: int | None = None) -> bool:
-        # Deleted farms count too: the database keeps their names unique
         query = (
             select(Farm.id)
             .where(Farm.name == name)
@@ -65,16 +79,27 @@ class FarmRepository:
             query = query.where(Farm.id != exclude_id)
         return self.session.scalar(query.limit(1)) is not None
 
-    def reference_exists(self, model: type[CommonColumns], ref_id: int) -> bool:
+    def reference_exists(self, kind: str, ref_id: int) -> bool:
+        table = _REFERENCE_TABLES[kind]
         return (
-            self.session.scalar(select(model.id).where(model.id == ref_id)) is not None
+            self.session.scalar(select(table.id).where(table.id == ref_id)) is not None
         )
 
-    def add(self, farm: Farm) -> None:
+    def create(self, values: dict[str, Any]) -> int:
+        farm = Farm(**values)
         self.session.add(farm)
+        flush_or_raise(self.session)  # assigns the id
+        return farm.id
 
-    def mark_deleted(self, farm: Farm) -> None:
-        farm.is_deleted = True
+    def update(self, farm_id: int, changes: dict[str, Any]) -> None:
+        farm = self.get(farm_id)
+        for field, value in changes.items():
+            setattr(farm, field, value)
+
+    def mark_deleted(self, farm_id: int) -> None:
+        self.session.execute(
+            update(Farm).where(Farm.id == farm_id).values(is_deleted=True)
+        )
 
     def mark_sensors_deleted(self, farm_id: int) -> None:
         self.session.execute(

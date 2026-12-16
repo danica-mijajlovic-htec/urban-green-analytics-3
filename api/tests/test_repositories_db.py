@@ -48,7 +48,7 @@ def test_deleted_farm_is_hidden_everywhere(session):
     farm_id, name = farm.id, farm.name
     _, total_before = repo.list(FarmFilters(), ALL)
 
-    repo.mark_deleted(farm)
+    repo.mark_deleted(farm_id)
     repo.commit()
     session.expire_all()
 
@@ -56,8 +56,7 @@ def test_deleted_farm_is_hidden_everywhere(session):
     assert repo.get(farm_id) is None
     assert farm_id not in [f.id for f in farms]
     assert total_after == total_before - 1
-    assert repo.reference_exists(Farm, farm_id) is False
-    assert repo.name_taken(name) is True  # deleted names stay taken
+    assert repo.name_taken(name) is True
 
 
 def test_deleting_a_farm_hides_its_sensors(session):
@@ -67,7 +66,7 @@ def test_deleting_a_farm_hides_its_sensors(session):
     farm_id = farm.id
     sensor_id = sensors.list(SensorFilters(farm_id=farm_id), ALL)[0][0].id
 
-    farms.mark_deleted(farm)
+    farms.mark_deleted(farm_id)
     farms.mark_sensors_deleted(farm_id)
     farms.commit()
     session.expire_all()
@@ -82,7 +81,7 @@ def test_soft_delete_updates_updated_at_but_not_created_at(session):
     farm_id = farm.id
     created_before, updated_before = farm.created_at, farm.updated_at
 
-    repo.mark_deleted(farm)
+    repo.mark_deleted(farm_id)
     repo.commit()
 
     row = session.scalars(
