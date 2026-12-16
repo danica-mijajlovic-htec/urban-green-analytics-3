@@ -6,12 +6,6 @@ from api.data_access.models.farm import Farm
 from api.data_access.models.reference import SensorType
 from api.data_access.models.sensor import Sensor
 from api.errors import ApplicationError, ErrorCode
-from api.schemas.sensors import (
-    SensorCreate,
-    SensorFilters,
-    SensorPatch,
-    SensorResponse,
-)
 
 
 class SensorRepository:
@@ -51,20 +45,25 @@ class SensorRepository:
 
     def list_sensors(
         self,
-        filters: SensorFilters,
-    ) -> tuple[list[SensorResponse], int]:
+        *,
+        limit: int,
+        offset: int,
+        farm_id: int | None = None,
+        sensor_type_id: int | None = None,
+        serial_number: str | None = None,
+    ) -> tuple[list[Sensor], int]:
         conditions = []
 
-        if filters.farm_id is not None:
-            conditions.append(Sensor.farm_id == filters.farm_id)
+        if farm_id is not None:
+            conditions.append(Sensor.farm_id == farm_id)
 
-        if filters.sensor_type_id is not None:
-            conditions.append(Sensor.sensor_type_id == filters.sensor_type_id)
+        if sensor_type_id is not None:
+            conditions.append(Sensor.sensor_type_id == sensor_type_id)
 
-        if filters.serial_number is not None:
+        if serial_number is not None:
             conditions.append(
                 Sensor.serial_number.icontains(
-                    filters.serial_number,
+                    serial_number,
                     autoescape=True,
                 )
             )
@@ -78,28 +77,21 @@ class SensorRepository:
                 self._select_sensors()
                 .where(*conditions)
                 .order_by(Sensor.id)
-                .limit(filters.limit)
-                .offset(filters.offset)
+                .limit(limit)
+                .offset(offset)
             )
 
-            sensors = self.session.scalars(statement).all()
+            sensors = list(self.session.scalars(statement).all())
 
-            items = [SensorResponse.model_validate(sensor) for sensor in sensors]
-
-            return items, total
+            return sensors, total
 
     def get_sensor(
         self,
         sensor_id: int,
         for_update: bool = False,
-    ) -> SensorResponse | None:
+    ) -> Sensor | None:
         with database_operation(self.session):
-            sensor = self._find(sensor_id, for_update)
-
-            if sensor is None:
-                return None
-
-            return SensorResponse.model_validate(sensor)
+            return self._find(sensor_id, for_update)
 
     def farm_exists(self, farm_id: int) -> bool:
         """Check and lock an active farm until transaction end."""
@@ -119,12 +111,12 @@ class SensorRepository:
 
     def create_sensor(
         self,
-        data: SensorCreate,
+        data: dict[str, object],
         now: int,
-    ) -> SensorResponse:
+    ) -> Sensor:
         with database_operation(self.session):
             sensor = Sensor(
-                **data.model_dump(),
+                **data,
                 created_at=now,
                 updated_at=now,
                 is_deleted=False,
@@ -133,33 +125,25 @@ class SensorRepository:
             self.session.add(sensor)
             self.session.flush()
 
-            result = SensorResponse.model_validate(self._require(sensor.id))
-
-            self.session.commit()
-
-            return result
+            return self._require(sensor.id)
 
     def update_sensor(
         self,
         sensor_id: int,
-        data: SensorPatch,
+        changes: dict[str, object],
         now: int,
-    ) -> SensorResponse:
+    ) -> Sensor:
         with database_operation(self.session):
             sensor = self._require(sensor_id)
 
-            for field, value in data.model_dump(exclude_unset=True).items():
+            for field, value in changes.items():
                 setattr(sensor, field, value)
 
             sensor.updated_at = max(now, sensor.updated_at + 1)
 
             self.session.flush()
 
-            result = SensorResponse.model_validate(self._require(sensor_id))
-
-            self.session.commit()
-
-            return result
+            return self._require(sensor_id)
 
     def delete_sensor(self, sensor_id: int, now: int) -> None:
         with database_operation(self.session):
@@ -168,4 +152,6 @@ class SensorRepository:
             sensor.is_deleted = True
             sensor.updated_at = max(now, sensor.updated_at + 1)
 
+    def commit(self) -> None:
+        with database_operation(self.session):
             self.session.commit()

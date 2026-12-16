@@ -3,10 +3,11 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from api.data_access.models.farm import Farm
+from api.data_access.models.sensor import Sensor
 from api.errors import ApplicationError, ErrorCode
 from api.main import app
 from api.routers.sensors import get_sensor_store
-from api.schemas.sensors import SensorResponse
 from api.services.sensors import SensorStore
 
 
@@ -21,12 +22,13 @@ def sensor_data():
 
 @pytest.fixture
 def sensor_client(sensor_data):
-    sensor = SensorResponse(
+    sensor = Sensor(
         **sensor_data,
         id=1,
         created_at=1000,
         updated_at=1000,
-        farm={"id": 1, "name": "Test Farm"},
+        is_deleted=False,
+        farm=Farm(id=1, name="Test Farm"),
         sensor_type=None,
     )
 
@@ -56,13 +58,13 @@ def test_list_sensors(sensor_client):
     assert response.status_code == 200
     assert response.json()["total"] == 1
 
-    filters = store.list_sensors.call_args.args[0]
+    filters = store.list_sensors.call_args.kwargs
 
-    assert filters.limit == 2
-    assert filters.offset == 1
-    assert filters.farm_id == 1
-    assert filters.sensor_type_id == 1
-    assert filters.serial_number == "TEST"
+    assert filters["limit"] == 2
+    assert filters["offset"] == 1
+    assert filters["farm_id"] == 1
+    assert filters["sensor_type_id"] == 1
+    assert filters["serial_number"] == "TEST"
 
 
 def test_get_sensor(sensor_client):
@@ -98,6 +100,7 @@ def test_create_sensor(sensor_client, sensor_data):
     store.farm_exists.assert_called_once_with(1)
     store.sensor_type_exists.assert_called_once_with(1)
     store.create_sensor.assert_called_once()
+    store.commit.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -162,7 +165,8 @@ def test_patch_sensor(sensor_client):
 
     patch = store.update_sensor.call_args.args[1]
 
-    assert patch.model_dump(exclude_unset=True) == {"serial_number": "UPDATED"}
+    assert patch == {"serial_number": "UPDATED"}
+    store.commit.assert_called_once()
 
     store.farm_exists.assert_not_called()
     store.sensor_type_exists.assert_not_called()
@@ -210,6 +214,7 @@ def test_delete_sensor(sensor_client):
     assert response.status_code == 204
     assert response.content == b""
     store.delete_sensor.assert_called_once()
+    store.commit.assert_called_once()
 
 
 def test_sensor_store_dependency():
