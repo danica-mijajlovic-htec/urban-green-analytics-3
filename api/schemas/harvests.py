@@ -33,6 +33,13 @@ WeightKg = Annotated[
 ]
 
 
+class HarvestReference(IdName):
+    deleted: bool = Field(
+        validation_alias="is_deleted",
+        description="True if it has been deleted since the harvest was logged.",
+    )
+
+
 class HarvestCreate(RequestSchema):
     model_config = ConfigDict(
         json_schema_extra={
@@ -69,9 +76,9 @@ class HarvestUpdate(UpdateSchema):
 
 class HarvestRead(ResponseSchema):
     id: int
-    farm: IdName
-    crop: IdName
-    quality_grade: IdName
+    farm: HarvestReference
+    crop: HarvestReference
+    quality_grade: HarvestReference
     weight_kg: Number = Field(description="Kilograms.")
     harvested_at: int = Field(description="When harvested, UTC epoch seconds.")
     created_at: int = Field(description="When logged, UTC epoch seconds.")
