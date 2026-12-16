@@ -87,16 +87,17 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
 | Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities` |
+| Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
 
 Interactive docs: http://localhost:8000/docs
 
 ### Conventions
 
-- **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`.
+- **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a harvest time range (`harvested_from`, `harvested_to`, both inclusive), sorted with `sort_by` (`harvested_at`, `created_at`, `weight_kg`) and `order` (`asc`, `desc`). The default is newest harvest first.
 - **Errors** always look like `{"error": {"code", "message", "details"}}`: 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
-- **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds, set by the API.
+- **Timestamps** are UTC epoch seconds (integers) everywhere in the API: in requests, responses and query parameters. `created_at` and `updated_at` are set by the API. A harvest also has `harvested_at`, the time the crop was harvested. The client sets it and it cannot be in the future. `created_at` is when the entry was logged and can be days later, so reports must group by `harvested_at`.
 
 ## Bruno
 

@@ -1,0 +1,15 @@
+meta {
+  name: Get harvest
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests/{{harvestId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+}

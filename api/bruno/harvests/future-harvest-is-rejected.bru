@@ -1,0 +1,26 @@
+meta {
+  name: Harvest time in the future is rejected
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "farm_id": {{harvestFarmId}},
+    "crop_id": {{harvestCropId}},
+    "quality_grade_id": {{qualityGradeId}},
+    "weight_kg": 12.5,
+    "harvested_at": 4102444800
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq unprocessable
+}
