@@ -5,9 +5,11 @@ from fastapi.testclient import TestClient
 
 from api.config import get_settings
 from api.data_access.farms import get_farm_repository
+from api.data_access.harvests import get_harvest_repository
 from api.data_access.sensors import get_sensor_repository
 from api.main import app
 from api.tests.fake_farm_store import FakeFarmSensorStore
+from api.tests.fake_harvest_store import FakeHarvestStore
 
 
 @pytest.fixture
@@ -27,4 +29,11 @@ def farm_store(client: TestClient) -> FakeFarmSensorStore:
     fake = FakeFarmSensorStore()
     app.dependency_overrides[get_farm_repository] = lambda: fake
     app.dependency_overrides[get_sensor_repository] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def harvest_store(client: TestClient) -> FakeHarvestStore:
+    fake = FakeHarvestStore()
+    app.dependency_overrides[get_harvest_repository] = lambda: fake
     return fake
