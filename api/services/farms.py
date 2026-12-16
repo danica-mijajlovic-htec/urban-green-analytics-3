@@ -1,6 +1,7 @@
 import time
 from typing import Literal, Protocol
 
+from api.data_access.models.farm import Farm
 from api.errors import ApplicationError, ErrorCode
 from api.schemas.common import PaginatedResponse
 from api.schemas.farms import (
@@ -20,23 +21,34 @@ ReferenceKind = Literal[
 class FarmStore(Protocol):
     """Define the data access contract for farms."""
 
-    def list_farms(self, filters: FarmFilters) -> tuple[list[FarmResponse], int]: ...
+    def list_farms(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        name: str | None = None,
+        city_id: int | None = None,
+        infrastructure_type_id: int | None = None,
+        growing_system_type_id: int | None = None,
+    ) -> tuple[list[Farm], int]: ...
 
-    def get_farm(
-        self, farm_id: int, for_update: bool = False
-    ) -> FarmResponse | None: ...
+    def get_farm(self, farm_id: int, for_update: bool = False) -> Farm | None: ...
 
     def reference_exists(self, kind: ReferenceKind, reference_id: int) -> bool: ...
 
-    def create_farm(self, data: FarmCreate, now: int) -> FarmResponse: ...
+    def create_farm(self, data: dict[str, object], now: int) -> Farm: ...
 
-    def update_farm(self, farm_id: int, data: FarmPatch, now: int) -> FarmResponse: ...
+    def update_farm(
+        self, farm_id: int, changes: dict[str, object], now: int
+    ) -> Farm: ...
 
     def farm_has_sensors(self, farm_id: int) -> bool: ...
 
     def farm_has_user_permissions(self, farm_id: int) -> bool: ...
 
     def delete_farm(self, farm_id: int, now: int) -> None: ...
+
+    def commit(self) -> None: ...
 
 
 def now_epoch() -> int:
@@ -66,7 +78,7 @@ def _require_farm(
     store: FarmStore,
     farm_id: int,
     for_update: bool = False,
-) -> FarmResponse:
+) -> Farm:
     farm = store.get_farm(farm_id, for_update=for_update)
 
     if farm is None:
@@ -82,7 +94,16 @@ def list_farms(
     store: FarmStore,
     filters: FarmFilters,
 ) -> PaginatedResponse[FarmResponse]:
-    items, total = store.list_farms(filters)
+    rows, total = store.list_farms(
+        limit=filters.limit,
+        offset=filters.offset,
+        name=filters.name,
+        city_id=filters.city_id,
+        infrastructure_type_id=filters.infrastructure_type_id,
+        growing_system_type_id=filters.growing_system_type_id,
+    )
+
+    items = [FarmResponse.model_validate(row) for row in rows]
 
     return PaginatedResponse[FarmResponse](
         items=items,
@@ -93,7 +114,8 @@ def list_farms(
 
 
 def get_farm(store: FarmStore, farm_id: int) -> FarmResponse:
-    return _require_farm(store, farm_id)
+    farm = _require_farm(store, farm_id)
+    return FarmResponse.model_validate(farm)
 
 
 def create_farm(
@@ -102,7 +124,11 @@ def create_farm(
 ) -> FarmResponse:
     _validate_references(store, data)
 
-    return store.create_farm(data, now_epoch())
+    farm = store.create_farm(data.model_dump(), now_epoch())
+    response = FarmResponse.model_validate(farm)
+    store.commit()
+
+    return response
 
 
 def update_farm(
@@ -113,7 +139,15 @@ def update_farm(
     _require_farm(store, farm_id, for_update=True)
     _validate_references(store, data)
 
-    return store.update_farm(farm_id, data, now_epoch())
+    farm = store.update_farm(
+        farm_id,
+        data.model_dump(exclude_unset=True),
+        now_epoch(),
+    )
+    response = FarmResponse.model_validate(farm)
+    store.commit()
+
+    return response
 
 
 def delete_farm(store: FarmStore, farm_id: int) -> None:
@@ -132,3 +166,4 @@ def delete_farm(store: FarmStore, farm_id: int) -> None:
         )
 
     store.delete_farm(farm_id, now_epoch())
+    store.commit()

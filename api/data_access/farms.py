@@ -12,12 +12,6 @@ from api.data_access.models.reference import (
 )
 from api.data_access.models.sensor import Sensor
 from api.errors import ApplicationError, ErrorCode
-from api.schemas.farms import (
-    FarmCreate,
-    FarmFilters,
-    FarmPatch,
-    FarmResponse,
-)
 
 ReferenceKind = Literal[
     "city",
@@ -64,25 +58,27 @@ class FarmRepository:
 
     def list_farms(
         self,
-        filters: FarmFilters,
-    ) -> tuple[list[FarmResponse], int]:
+        *,
+        limit: int,
+        offset: int,
+        name: str | None = None,
+        city_id: int | None = None,
+        infrastructure_type_id: int | None = None,
+        growing_system_type_id: int | None = None,
+    ) -> tuple[list[Farm], int]:
         conditions = []
 
-        if filters.name is not None:
-            conditions.append(Farm.name.icontains(filters.name, autoescape=True))
+        if name is not None:
+            conditions.append(Farm.name.icontains(name, autoescape=True))
 
-        if filters.city_id is not None:
-            conditions.append(Farm.city_id == filters.city_id)
+        if city_id is not None:
+            conditions.append(Farm.city_id == city_id)
 
-        if filters.infrastructure_type_id is not None:
-            conditions.append(
-                Farm.infrastructure_type_id == filters.infrastructure_type_id
-            )
+        if infrastructure_type_id is not None:
+            conditions.append(Farm.infrastructure_type_id == infrastructure_type_id)
 
-        if filters.growing_system_type_id is not None:
-            conditions.append(
-                Farm.growing_system_type_id == filters.growing_system_type_id
-            )
+        if growing_system_type_id is not None:
+            conditions.append(Farm.growing_system_type_id == growing_system_type_id)
 
         with database_operation(self.session):
             count_statement = select(func.count(Farm.id)).where(*conditions)
@@ -93,28 +89,21 @@ class FarmRepository:
                 self._select_farms()
                 .where(*conditions)
                 .order_by(Farm.id)
-                .limit(filters.limit)
-                .offset(filters.offset)
+                .limit(limit)
+                .offset(offset)
             )
 
-            farms = self.session.scalars(statement).all()
+            farms = list(self.session.scalars(statement).all())
 
-            items = [FarmResponse.model_validate(farm) for farm in farms]
-
-            return items, total
+            return farms, total
 
     def get_farm(
         self,
         farm_id: int,
         for_update: bool = False,
-    ) -> FarmResponse | None:
+    ) -> Farm | None:
         with database_operation(self.session):
-            farm = self._find(farm_id, for_update)
-
-            if farm is None:
-                return None
-
-            return FarmResponse.model_validate(farm)
+            return self._find(farm_id, for_update)
 
     def reference_exists(
         self,
@@ -136,12 +125,12 @@ class FarmRepository:
 
     def create_farm(
         self,
-        data: FarmCreate,
+        data: dict[str, object],
         now: int,
-    ) -> FarmResponse:
+    ) -> Farm:
         with database_operation(self.session):
             farm = Farm(
-                **data.model_dump(),
+                **data,
                 created_at=now,
                 updated_at=now,
                 is_deleted=False,
@@ -150,22 +139,16 @@ class FarmRepository:
             self.session.add(farm)
             self.session.flush()
 
-            result = FarmResponse.model_validate(self._require(farm.id))
-
-            self.session.commit()
-
-            return result
+            return self._require(farm.id)
 
     def update_farm(
         self,
         farm_id: int,
-        data: FarmPatch,
+        changes: dict[str, object],
         now: int,
-    ) -> FarmResponse:
+    ) -> Farm:
         with database_operation(self.session):
             farm = self._require(farm_id)
-
-            changes = data.model_dump(exclude_unset=True)
 
             for field, value in changes.items():
                 setattr(farm, field, value)
@@ -174,11 +157,7 @@ class FarmRepository:
 
             self.session.flush()
 
-            result = FarmResponse.model_validate(self._require(farm_id))
-
-            self.session.commit()
-
-            return result
+            return self._require(farm_id)
 
     def farm_has_sensors(self, farm_id: int) -> bool:
         with database_operation(self.session):
@@ -211,4 +190,6 @@ class FarmRepository:
             farm.is_deleted = True
             farm.updated_at = max(now, farm.updated_at + 1)
 
+    def commit(self) -> None:
+        with database_operation(self.session):
             self.session.commit()

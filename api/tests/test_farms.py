@@ -3,10 +3,10 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from api.data_access.models.farm import Farm
 from api.errors import ApplicationError, ErrorCode
 from api.main import app
 from api.routers.farms import get_farm_store
-from api.schemas.farms import FarmResponse
 from api.services.farms import FarmStore
 
 
@@ -27,11 +27,12 @@ def farm_data():
 
 @pytest.fixture
 def farm_client(farm_data):
-    farm = FarmResponse(
+    farm = Farm(
         **farm_data,
         id=1,
         created_at=1000,
         updated_at=1000,
+        is_deleted=False,
         city=None,
         infrastructure_type=None,
         growing_system_type=None,
@@ -63,11 +64,11 @@ def test_list_farms(farm_client):
     assert response.json()["total"] == 1
     assert response.json()["items"][0]["name"] == "Test Farm"
 
-    filters = store.list_farms.call_args.args[0]
+    filters = store.list_farms.call_args.kwargs
 
-    assert filters.city_id == 1
-    assert filters.name == "Test"
-    assert filters.limit == 10
+    assert filters["city_id"] == 1
+    assert filters["name"] == "Test"
+    assert filters["limit"] == 10
 
 
 def test_get_farm(farm_client):
@@ -101,6 +102,7 @@ def test_create_farm(farm_client, farm_data):
     assert response.headers["Location"].endswith("/v1/farms/1")
     assert store.reference_exists.call_count == 3
     store.create_farm.assert_called_once()
+    store.commit.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -161,7 +163,8 @@ def test_patch_farm(farm_client):
 
     patch = store.update_farm.call_args.args[1]
 
-    assert patch.model_dump(exclude_unset=True) == {"name": "Updated Farm"}
+    assert patch == {"name": "Updated Farm"}
+    store.commit.assert_called_once()
 
     store.reference_exists.assert_not_called()
 
@@ -216,6 +219,7 @@ def test_delete_farm(farm_client):
     assert response.status_code == 204
     assert response.content == b""
     store.delete_farm.assert_called_once()
+    store.commit.assert_called_once()
 
 
 def test_farm_store_dependency():
