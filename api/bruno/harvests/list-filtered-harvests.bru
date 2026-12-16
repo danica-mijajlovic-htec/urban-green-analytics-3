@@ -1,0 +1,27 @@
+meta {
+  name: List filtered harvests
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests
+  body: none
+  auth: none
+}
+
+params:query {
+  farm_id: {{benchmarkFarmId}}
+  harvested_from: {{harvestedFrom}}
+  harvested_to: {{harvestedTo}}
+  ~crop_id: {{existingCropId}}
+  ~quality_grade_id: {{qualityGradeId}}
+  sort_by: harvested_at
+  sort_order: desc
+  limit: 50
+  offset: 0
+}
+
+assert {
+  res.status: eq 200
+}

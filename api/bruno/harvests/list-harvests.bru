@@ -1,0 +1,22 @@
+meta {
+  name: List harvests
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 50
+  offset: 0
+  sort_by: harvested_at
+  sort_order: desc
+}
+
+assert {
+  res.status: eq 200
+}
