@@ -1,0 +1,21 @@
+meta {
+  name: Update sensor
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/sensors/{{sensorId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "serial_number": "BRUNO-UPDATED-{{$timestamp}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+}

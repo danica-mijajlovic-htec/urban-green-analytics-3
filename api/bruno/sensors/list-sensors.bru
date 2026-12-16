@@ -1,0 +1,22 @@
+meta {
+  name: List sensors
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/sensors
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  offset: 0
+  ~farm_id: {{existingFarmId}}
+  ~sensor_type_id: {{sensorTypeId}}
+}
+
+assert {
+  res.status: eq 200
+}

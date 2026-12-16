@@ -1,0 +1,22 @@
+meta {
+  name: List crops
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/crops
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  offset: 0
+  ~category_id: {{cropCategoryId}}
+  ~name: basil
+}
+
+assert {
+  res.status: eq 200
+}

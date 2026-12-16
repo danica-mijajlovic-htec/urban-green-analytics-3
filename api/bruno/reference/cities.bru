@@ -1,0 +1,20 @@
+meta {
+  name: List cities
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/cities
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 50
+  offset: 0
+}
+
+assert {
+  res.status: eq 200
+}

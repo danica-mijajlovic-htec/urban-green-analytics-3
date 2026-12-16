@@ -79,6 +79,29 @@ API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_POR
 
 A connection attempt gives up after 3 seconds, so `/health` answers `503` quickly even when the database host doesn't respond. When the check fails, the reason (wrong password, wrong host, database down) is logged.
 
+## Resources
+
+| Resource | Endpoints |
+|---|---|
+| Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
+| Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
+| Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
+| Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities` |
+
+Interactive docs: http://localhost:8000/docs
+
+### Conventions
+
+- **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
+- **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
+- **Timestamps** (`created_at`, `updated_at`) are UTC epoch seconds, set by the API.
+
+## Bruno
+
+`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes.
+
 ## Tests
 
 From the repository root:
