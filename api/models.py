@@ -66,6 +66,13 @@ class SensorType(Entity):
     normal_max: Mapped[Decimal] = mapped_column(Numeric(12, 2))
 
 
+class QualityGrade(Entity):
+    __tablename__ = "quality_grades"
+
+    name: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text)
+
+
 class Farm(Entity):
     __tablename__ = "farms"
 
@@ -106,3 +113,17 @@ class Sensor(Entity):
     serial_number: Mapped[str] = mapped_column(String(50))
 
     sensor_type: Mapped[SensorType] = relationship(lazy="raise")
+
+
+class Harvest(Entity):
+    __tablename__ = "harvests"
+
+    farm_id: Mapped[BigInt] = mapped_column(ForeignKey("farms.id"))
+    crop_id: Mapped[BigInt] = mapped_column(ForeignKey("crops.id"))
+    quality_grade_id: Mapped[BigInt] = mapped_column(ForeignKey("quality_grades.id"))
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    harvested_at: Mapped[BigInt]
+
+    farm: Mapped[Farm] = relationship(lazy="raise")
+    crop: Mapped[Crop] = relationship(lazy="raise")
+    quality_grade: Mapped[QualityGrade] = relationship(lazy="raise")
