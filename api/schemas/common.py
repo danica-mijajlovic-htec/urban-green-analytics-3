@@ -36,3 +36,5 @@ INT32_MAX = 2**31 - 1
 
 Int32Positive = Annotated[int, Field(gt=0, le=INT32_MAX)]
 Number = Annotated[float, BeforeValidator(float)]
+
+EpochSeconds = Annotated[int, Field(ge=0, le=BIGINT_MAX)]
