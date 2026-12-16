@@ -1,6 +1,7 @@
 import time
 from typing import Protocol
 
+from api.data_access.models.crop import Crop
 from api.errors import ApplicationError, ErrorCode
 from api.schemas.common import PaginatedResponse
 from api.schemas.crops import (
@@ -14,28 +15,37 @@ from api.schemas.crops import (
 class CropStore(Protocol):
     """Define the data access contract for crops."""
 
-    def list_crops(self, filters: CropFilters) -> tuple[list[CropResponse], int]: ...
+    def list_crops(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        name: str | None = None,
+        crop_category_id: int | None = None,
+    ) -> tuple[list[Crop], int]: ...
 
-    def get_crop(
-        self, crop_id: int, for_update: bool = False
-    ) -> CropResponse | None: ...
+    def get_crop(self, crop_id: int, for_update: bool = False) -> Crop | None: ...
 
     def crop_category_exists(self, crop_category_id: int) -> bool: ...
 
-    def create_crop(self, data: CropCreate, now: int) -> CropResponse: ...
+    def create_crop(self, data: dict[str, object], now: int) -> Crop: ...
 
-    def update_crop(self, crop_id: int, data: CropPatch, now: int) -> CropResponse: ...
+    def update_crop(
+        self, crop_id: int, changes: dict[str, object], now: int
+    ) -> Crop: ...
 
     def crop_has_harvests(self, crop_id: int) -> bool: ...
 
     def delete_crop(self, crop_id: int, now: int) -> None: ...
+
+    def commit(self) -> None: ...
 
 
 def _require_crop(
     store: CropStore,
     crop_id: int,
     for_update: bool = False,
-) -> CropResponse:
+) -> Crop:
     crop = store.get_crop(crop_id, for_update=for_update)
 
     if crop is None:
@@ -62,7 +72,13 @@ def list_crops(
     store: CropStore,
     filters: CropFilters,
 ) -> PaginatedResponse[CropResponse]:
-    items, total = store.list_crops(filters)
+    rows, total = store.list_crops(
+        limit=filters.limit,
+        offset=filters.offset,
+        name=filters.name,
+        crop_category_id=filters.crop_category_id,
+    )
+    items = [CropResponse.model_validate(row) for row in rows]
 
     return PaginatedResponse[CropResponse](
         items=items,
@@ -73,7 +89,7 @@ def list_crops(
 
 
 def get_crop(store: CropStore, crop_id: int) -> CropResponse:
-    return _require_crop(store, crop_id)
+    return CropResponse.model_validate(_require_crop(store, crop_id))
 
 
 def create_crop(
@@ -82,7 +98,10 @@ def create_crop(
 ) -> CropResponse:
     _validate_category(store, data.crop_category_id)
 
-    return store.create_crop(data, int(time.time()))
+    crop = store.create_crop(data.model_dump(), int(time.time()))
+    response = CropResponse.model_validate(crop)
+    store.commit()
+    return response
 
 
 def update_crop(
@@ -93,7 +112,14 @@ def update_crop(
     _require_crop(store, crop_id, for_update=True)
     _validate_category(store, data.crop_category_id)
 
-    return store.update_crop(crop_id, data, int(time.time()))
+    crop = store.update_crop(
+        crop_id,
+        data.model_dump(exclude_unset=True),
+        int(time.time()),
+    )
+    response = CropResponse.model_validate(crop)
+    store.commit()
+    return response
 
 
 def delete_crop(store: CropStore, crop_id: int) -> None:
@@ -106,3 +132,4 @@ def delete_crop(store: CropStore, crop_id: int) -> None:
         )
 
     store.delete_crop(crop_id, int(time.time()))
+    store.commit()

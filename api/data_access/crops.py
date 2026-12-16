@@ -5,12 +5,6 @@ from api.data_access.database_errors import database_operation
 from api.data_access.models.crop import Crop
 from api.data_access.models.reference import CropCategory
 from api.errors import ApplicationError, ErrorCode
-from api.schemas.crops import (
-    CropCreate,
-    CropFilters,
-    CropPatch,
-    CropResponse,
-)
 
 
 class CropRepository:
@@ -47,15 +41,19 @@ class CropRepository:
 
     def list_crops(
         self,
-        filters: CropFilters,
-    ) -> tuple[list[CropResponse], int]:
+        *,
+        limit: int,
+        offset: int,
+        name: str | None = None,
+        crop_category_id: int | None = None,
+    ) -> tuple[list[Crop], int]:
         conditions = []
 
-        if filters.name is not None:
-            conditions.append(Crop.name.icontains(filters.name, autoescape=True))
+        if name is not None:
+            conditions.append(Crop.name.icontains(name, autoescape=True))
 
-        if filters.crop_category_id is not None:
-            conditions.append(Crop.crop_category_id == filters.crop_category_id)
+        if crop_category_id is not None:
+            conditions.append(Crop.crop_category_id == crop_category_id)
 
         with database_operation(self.session):
             count_statement = select(func.count(Crop.id)).where(*conditions)
@@ -66,28 +64,26 @@ class CropRepository:
                 self._select_crops()
                 .where(*conditions)
                 .order_by(Crop.id)
-                .limit(filters.limit)
-                .offset(filters.offset)
+                .limit(limit)
+                .offset(offset)
             )
 
-            crops = self.session.scalars(statement).all()
+            crops = list(self.session.scalars(statement).all())
 
-            items = [CropResponse.model_validate(crop) for crop in crops]
-
-            return items, total
+            return crops, total
 
     def get_crop(
         self,
         crop_id: int,
         for_update: bool = False,
-    ) -> CropResponse | None:
+    ) -> Crop | None:
         with database_operation(self.session):
             crop = self._find(crop_id, for_update)
 
             if crop is None:
                 return None
 
-            return CropResponse.model_validate(crop)
+            return crop
 
     def crop_category_exists(
         self,
@@ -102,12 +98,12 @@ class CropRepository:
 
     def create_crop(
         self,
-        data: CropCreate,
+        data: dict[str, object],
         now: int,
-    ) -> CropResponse:
+    ) -> Crop:
         with database_operation(self.session):
             crop = Crop(
-                **data.model_dump(),
+                **data,
                 created_at=now,
                 updated_at=now,
                 is_deleted=False,
@@ -116,33 +112,25 @@ class CropRepository:
             self.session.add(crop)
             self.session.flush()
 
-            result = CropResponse.model_validate(self._require(crop.id))
-
-            self.session.commit()
-
-            return result
+            return self._require(crop.id)
 
     def update_crop(
         self,
         crop_id: int,
-        data: CropPatch,
+        changes: dict[str, object],
         now: int,
-    ) -> CropResponse:
+    ) -> Crop:
         with database_operation(self.session):
             crop = self._require(crop_id)
 
-            for field, value in data.model_dump(exclude_unset=True).items():
+            for field, value in changes.items():
                 setattr(crop, field, value)
 
             crop.updated_at = max(now, crop.updated_at + 1)
 
             self.session.flush()
 
-            result = CropResponse.model_validate(self._require(crop_id))
-
-            self.session.commit()
-
-            return result
+            return self._require(crop_id)
 
     def crop_has_harvests(self, crop_id: int) -> bool:
         """Check whether active harvests reference the crop."""
@@ -170,4 +158,6 @@ class CropRepository:
             crop.is_deleted = True
             crop.updated_at = max(now, crop.updated_at + 1)
 
+    def commit(self) -> None:
+        with database_operation(self.session):
             self.session.commit()

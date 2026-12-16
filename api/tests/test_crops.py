@@ -3,10 +3,11 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from api.data_access.models.crop import Crop
+from api.data_access.models.reference import CropCategory
 from api.errors import ApplicationError, ErrorCode
 from api.main import app
 from api.routers.crops import get_crop_store
-from api.schemas.crops import CropResponse
 from api.services.crops import CropStore
 
 
@@ -21,16 +22,20 @@ def crop_data():
 
 @pytest.fixture
 def crop_client(crop_data):
-    crop = CropResponse(
+    crop = Crop(
         **crop_data,
         id=1,
         created_at=1000,
         updated_at=1000,
-        crop_category={
-            "id": 1,
-            "name": "Herbs",
-            "description": "Aromatic plants.",
-        },
+        is_deleted=False,
+        crop_category=CropCategory(
+            id=1,
+            name="Herbs",
+            description="Aromatic plants.",
+            created_at=1000,
+            updated_at=1000,
+            is_deleted=False,
+        ),
     )
 
     store = Mock(spec=CropStore)
@@ -57,11 +62,11 @@ def test_list_crops(crop_client):
     assert response.status_code == 200
     assert response.json()["total"] == 1
 
-    filters = store.list_crops.call_args.args[0]
+    filters = store.list_crops.call_args.kwargs
 
-    assert filters.limit == 5
-    assert filters.name == "Basil"
-    assert filters.crop_category_id == 1
+    assert filters["limit"] == 5
+    assert filters["name"] == "Basil"
+    assert filters["crop_category_id"] == 1
 
 
 def test_get_crop(crop_client):
@@ -96,6 +101,7 @@ def test_create_crop(crop_client, crop_data):
 
     store.crop_category_exists.assert_called_once_with(1)
     store.create_crop.assert_called_once()
+    store.commit.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -156,9 +162,7 @@ def test_patch_crop(crop_client):
 
     patch = store.update_crop.call_args.args[1]
 
-    assert patch.model_dump(exclude_unset=True) == {
-        "description": "Updated description."
-    }
+    assert patch == {"description": "Updated description."}
 
     store.crop_category_exists.assert_not_called()
 
@@ -217,6 +221,7 @@ def test_delete_crop(crop_client):
     assert response.status_code == 204
     assert response.content == b""
     store.delete_crop.assert_called_once()
+    store.commit.assert_called_once()
 
 
 def test_crop_store_dependency():
