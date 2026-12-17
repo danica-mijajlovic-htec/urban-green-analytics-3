@@ -29,6 +29,7 @@ class ErrorResponse(BaseModel):
 
 
 ERROR_DESCRIPTIONS = {
+    401: "Missing, invalid or expired credentials.",
     404: "The resource does not exist, or has been deleted.",
     409: "The request conflicts with existing data.",
     422: "The request is invalid.",

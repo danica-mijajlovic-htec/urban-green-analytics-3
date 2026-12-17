@@ -5,7 +5,7 @@ from fastapi import APIRouter, FastAPI
 
 from api.config import get_settings
 from api.error_handlers import register_error_handlers
-from api.routers import crops, farms, harvests, health, reference, sensors
+from api.routers import auth, crops, farms, harvests, health, reference, sensors
 
 
 @asynccontextmanager
@@ -25,6 +25,7 @@ v1.include_router(crops.router)
 v1.include_router(farms.router)
 v1.include_router(sensors.router)
 v1.include_router(harvests.router)
+v1.include_router(auth.router)
 
 
 app.include_router(v1)
