@@ -59,7 +59,6 @@ services:
     command: ["python", "-m", "api.seed"]
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
-      API_JWT_SECRET: ${API_JWT_SECRET}
     volumes: 
       - ./data:/app/data:ro
     depends_on:

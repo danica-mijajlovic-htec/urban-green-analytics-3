@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from api.config import get_settings
+from api.config import SeedSettings
 from api.db import get_engine
 from api.models import Farm, Role, User, UserPermission
 from api.services.clock import now_epoch
@@ -18,7 +18,7 @@ FARM_SEPARATOR = ";"
 
 
 class SeedError(Exception):
-    "The CSV refers to a role or a farm that doesn't exist."
+    """The CSV refers to a role or a farm that doesn't exist."""
 
 
 def seed_users(
@@ -100,7 +100,7 @@ def _lookup(ids: dict[str, int], name: str, kind: str, email: str) -> int:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    path = Path(get_settings().users_csv)
+    path = Path(SeedSettings().users_csv)
     with (
         path.open(newline="", encoding="utf-8") as file,
         Session(get_engine()) as session,

@@ -2,15 +2,17 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from api.config import Settings, get_settings
+from api.config import SeedSettings, Settings, get_settings
 from api.main import app
+
+TEST_SECRET = "test-secret-that-is-long-enough-32"
 
 
 def test_settings_read_database_url_from_api_database_url(monkeypatch):
+    monkeypatch.setenv("API_JWT_SECRET", TEST_SECRET)
     monkeypatch.setenv(
         "API_DATABASE_URL", "postgresql+psycopg://user:secret@db:5432/urban"
     )
-    monkeypatch.setenv("API_JWT_SECRET", "test-secret-that-is-long-enough-32")
     get_settings.cache_clear()
 
     assert (
@@ -20,6 +22,7 @@ def test_settings_read_database_url_from_api_database_url(monkeypatch):
 
 
 def test_settings_ignore_variables_without_api_prefix(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_JWT_SECRET", TEST_SECRET)
     monkeypatch.delenv("API_DATABASE_URL", raising=False)
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:secret@db:5432/urban")
 
@@ -28,6 +31,7 @@ def test_settings_ignore_variables_without_api_prefix(monkeypatch: pytest.Monkey
 
 
 def test_app_does_not_start_without_database_url(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_JWT_SECRET", TEST_SECRET)
     monkeypatch.delenv("API_DATABASE_URL", raising=False)
     get_settings.cache_clear()
 
@@ -36,9 +40,6 @@ def test_app_does_not_start_without_database_url(monkeypatch: pytest.MonkeyPatch
             pass
 
     get_settings.cache_clear()
-
-
-TEST_SECRET = "test-secret-that-is-long-enough-32"
 
 
 def set_required_env(monkeypatch, secret=TEST_SECRET):
@@ -85,3 +86,13 @@ def test_the_signing_secret_never_shows_when_settings_are_printed(monkeypatch):
 
     assert TEST_SECRET not in repr(get_settings())
     assert TEST_SECRET not in str(get_settings().jwt_secret)
+
+
+def test_seed_settings_need_no_signing_secret(monkeypatch):
+    monkeypatch.setenv("API_DATABASE_URL", "postgresql+psycopg://u:p@db/urban")
+    monkeypatch.delenv("API_JWT_SECRET", raising=False)
+
+    settings = SeedSettings()
+
+    assert settings.users_csv == "data/users_export.csv"
+    assert not hasattr(settings, "jwt_secret")
