@@ -15,6 +15,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv(
         "API_DATABASE_URL", "postgresql+psycopg://test:test@localhost/test"
     )
+    monkeypatch.setenv("API_JWT_SECRET", "test-secret-that-is-long-enough-32")
     get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
