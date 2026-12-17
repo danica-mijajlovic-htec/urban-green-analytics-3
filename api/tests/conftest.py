@@ -9,6 +9,15 @@ from api.data_access.sensors import get_sensor_repository
 from api.main import app
 from api.tests.fake_farm_store import FakeFarmSensorStore
 
+TEST_JWT_SECRET = "test-only-secret-" + "0" * 32
+TEST_JWT_EXPIRE_MINUTES = 15
+
+
+@pytest.fixture(autouse=True)
+def jwt_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("API_JWT_SECRET", TEST_JWT_SECRET)
+    monkeypatch.setenv("API_JWT_EXPIRE_MINUTES", str(TEST_JWT_EXPIRE_MINUTES))
+
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:

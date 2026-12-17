@@ -4,6 +4,9 @@ from pydantic import ValidationError
 
 from api.config import Settings, get_settings
 from api.main import app
+from api.tests.conftest import TEST_JWT_EXPIRE_MINUTES, TEST_JWT_SECRET
+
+DATABASE_URL = "postgresql+psycopg://user:secret@db:5432/urban"
 
 
 def test_settings_read_database_url_from_api_database_url(monkeypatch):
@@ -35,3 +38,77 @@ def test_app_does_not_start_without_database_url(monkeypatch: pytest.MonkeyPatch
             pass
 
     get_settings.cache_clear()
+
+
+def test_settings_read_the_token_settings(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+
+    settings = Settings()
+
+    assert settings.jwt_secret.get_secret_value() == TEST_JWT_SECRET
+    assert settings.jwt_expire_minutes == TEST_JWT_EXPIRE_MINUTES
+
+
+@pytest.mark.parametrize(
+    ("variable", "field"),
+    [
+        ("API_JWT_SECRET", "jwt_secret"),
+        ("API_JWT_EXPIRE_MINUTES", "jwt_expire_minutes"),
+    ],
+)
+def test_app_does_not_start_without_token_settings(
+    monkeypatch: pytest.MonkeyPatch, variable: str, field: str
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.delenv(variable)
+    get_settings.cache_clear()
+
+    with pytest.raises(ValidationError, match=field):
+        with TestClient(app):
+            pass
+
+    get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("secret", ["", "short", "x" * 31])
+def test_settings_reject_a_short_jwt_secret(
+    monkeypatch: pytest.MonkeyPatch, secret: str
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("API_JWT_SECRET", secret)
+
+    with pytest.raises(ValidationError, match="jwt_secret"):
+        Settings()
+
+
+@pytest.mark.parametrize("minutes", ["0", "-5", "1441", "abc", ""])
+def test_settings_reject_an_invalid_token_lifetime(
+    monkeypatch: pytest.MonkeyPatch, minutes: str
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("API_JWT_EXPIRE_MINUTES", minutes)
+
+    with pytest.raises(ValidationError, match="jwt_expire_minutes"):
+        Settings()
+
+
+def test_settings_never_show_the_jwt_secret(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+
+    settings = Settings()
+
+    assert TEST_JWT_SECRET not in repr(settings)
+    assert TEST_JWT_SECRET not in str(settings)
+
+
+def test_a_rejected_jwt_secret_is_not_in_the_error(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    too_short = "do-not-leak-me"
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("API_JWT_SECRET", too_short)
+
+    with pytest.raises(ValidationError) as error:
+        Settings()
+
+    assert too_short not in str(error.value)
