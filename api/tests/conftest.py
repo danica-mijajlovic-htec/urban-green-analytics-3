@@ -2,6 +2,8 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import BigInteger
+from sqlalchemy.ext.compiler import compiles
 
 from api.config import get_settings
 from api.data_access.farms import get_farm_repository
@@ -10,6 +12,13 @@ from api.main import app
 from api.tests.fake_farm_store import FakeFarmSensorStore
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256"
+
+
+@compiles(BigInteger, "sqlite")
+def _bigint_as_sqlite_integer(type_, compiler, **kw):
+    # SQLite fills in ids only for INTEGER PRIMARY KEY columns, so the
+    # BIGINT ids that Postgres generates become INTEGER in the tests.
+    return "INTEGER"
 
 
 @pytest.fixture
