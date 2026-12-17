@@ -19,6 +19,7 @@ api/
 │   └── test_health.py   # /health with the database reachable and unreachable
 ├── Dockerfile
 ├──seed.py   # python -m api.seed: loads the users, see Seeding users
+├── dependencies.py      # login scheme and the token check, shared by routers
 └── bruno/               # Bruno collection for calling the API by hand
 ```
 
@@ -94,6 +95,7 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
 | Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
 | Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities`, `/quality-grades` |
+| Auth | `POST /v1/auth/login` (the only endpoint besides `/health` that needs no token) |
 
 Interactive docs: http://localhost:8000/docs
 
@@ -104,6 +106,7 @@ Interactive docs: http://localhost:8000/docs
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
+- **Authentication.** Every endpoint except `/health` and `/v1/auth/login` needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token gets `401` with `WWW-Authenticate: Bearer`.
 
 ### Harvests
 
@@ -117,6 +120,33 @@ Harvests stay as history when their farm, crop or quality grade is deleted. They
 `sort` takes `harvested_at`, `weight_kg` or `created_at`, with a leading `-` for descending. The default is `-harvested_at`, newest first. Harvests with the same value are ordered by `id` in the same direction, so pages never overlap.
 
 The list is backed by two partial indexes in `services/postgres/db/init/04_create_indexes.sql`, `(harvested_at DESC, id DESC)` and `(weight_kg DESC, id DESC)`, both `WHERE is_deleted IS false`. They match the order and the deleted-row condition that the API sends, so the first page is read straight from the index instead of sorting the whole table. With about 50,000 harvests every list request answers in under 50 ms. The condition is written as `IS false` because that is what SQLAlchemy sends, and Postgres uses a partial index only when the query's condition matches it.
+
+## Authentication
+
+`POST /v1/auth/login` takes a form with `username` (the email) and
+`password`, and returns `{"access_token", "token_type", "expires_in"}`.
+Send the token as `Authorization: Bearer <token>`. In the interactive
+docs, click **Authorize** and enter the email and password.
+
+The token is a JWT signed with HS256, and it holds only the user id,
+when it was issued and when it expires. The API checks the signature
+and the expiry and never looks a session up, so it stays stateless.
+A token can't be taken back once it is issued, so its lifetime is
+short and comes from `API_JWT_EXPIRE_MINUTES`. A user who is deleted
+keeps a token that was already issued until it expires, but cannot
+log in again.
+
+A wrong email and a wrong password get the same `401`, and an unknown
+email costs as much time as a wrong password, so neither the answer
+nor its speed says which accounts exist.
+
+Passwords are hashed with Argon2id (`argon2-cffi`) and tokens are
+made with PyJWT. The secret comes from `API_JWT_SECRET` and is never
+logged. Every route under `/v1` is protected by one dependency on the
+`/v1` router in `main.py`, so a new route is locked by default.
+`tests/test_auth.py` walks every registered route to prove it.
+
+Not included: limiting login attempts, and refresh tokens.
 
 ## Seeding users
 
