@@ -1,11 +1,12 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from api.config import get_settings
 from api.error_handlers import register_error_handlers
 from api.routers import auth, crops, farms, harvests, health, reference, sensors
+from api.routers.auth import get_current_user
 
 
 @asynccontextmanager
@@ -22,7 +23,8 @@ register_error_handlers(app)
 public_v1 = APIRouter(prefix="/v1")
 public_v1.include_router(auth.router)
 
-v1 = APIRouter(prefix="/v1")
+# Every route below needs a valid token.
+v1 = APIRouter(prefix="/v1", dependencies=[Depends(get_current_user)])
 
 v1.include_router(reference.router)
 v1.include_router(crops.router)
