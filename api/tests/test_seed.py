@@ -187,7 +187,7 @@ def test_read_users_splits_farms_and_keeps_the_password_out_of_repr(tmp_path):
     csv_file.write_text(
         "email,full_name,role,assigned_farms,initial_password\n"
         "erika@example.com,Erika Beckmann,admin,,secret\n"
-        "max@example.com,Max Müller,manager,UG Farm 001; UG Farm 002,secret\n",
+        "Max@Example.com,Max Müller,manager,UG Farm 001; UG Farm 002,secret\n",
         encoding="utf-8",
     )
 
@@ -196,6 +196,7 @@ def test_read_users_splits_farms_and_keeps_the_password_out_of_repr(tmp_path):
     assert users[0].farms == ()
     assert users[1].full_name == "Max Müller"
     assert users[1].farms == ("UG Farm 001", "UG Farm 002")
+    assert users[1].email == "max@example.com"
     assert "secret" not in repr(users[1])
 
 

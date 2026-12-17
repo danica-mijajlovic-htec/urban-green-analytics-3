@@ -43,7 +43,7 @@ def read_users(path: Path) -> list[SeedUser]:
     with path.open(encoding="utf-8", newline="") as file:
         return [
             SeedUser(
-                email=row["email"].strip(),
+                email=row["email"].strip().lower(),
                 full_name=row["full_name"].strip(),
                 role=row["role"].strip(),
                 farms=tuple(
