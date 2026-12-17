@@ -35,6 +35,8 @@ services:
     restart: unless-stopped
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
+      API_JWT_SECRET: ${API_JWT_SECRET}
+      API_ACCESS_TOKEN_MINUTES: ${API_ACCESS_TOKEN_MINUTES:-15}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
