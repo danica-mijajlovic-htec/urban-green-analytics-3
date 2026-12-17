@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from api.config import Settings, get_settings
+from api.config import DatabaseSettings, Settings, get_database_settings, get_settings
 from api.main import app
 
 DATABASE_URL = "postgresql+psycopg://user:secret@db:5432/urban"
@@ -77,3 +77,13 @@ def test_jwt_secret_is_hidden_when_settings_are_printed(
 
     assert JWT_SECRET not in repr(settings)
     assert settings.jwt_secret.get_secret_value() == JWT_SECRET
+
+
+def test_database_settings_need_no_jwt_secret(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.delenv("API_JWT_SECRET", raising=False)
+    get_database_settings.cache_clear()
+
+    assert DatabaseSettings().database_url == DATABASE_URL
+    assert get_database_settings().database_url == DATABASE_URL
+    get_database_settings.cache_clear()

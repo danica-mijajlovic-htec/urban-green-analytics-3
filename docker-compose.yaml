@@ -38,7 +38,6 @@ services:
     restart: "no"
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
-      API_JWT_SECRET: ${API_JWT_SECRET}
     volumes:
       - ./data/users_export.csv:/app/data/users_export.csv:ro
     depends_on:

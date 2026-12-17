@@ -4,9 +4,16 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class DatabaseSettings(BaseSettings):
+    """What anything that uses the database needs, the seed included."""
+
     model_config = SettingsConfigDict(env_prefix="API_")
     database_url: str
+
+
+class Settings(DatabaseSettings):
+    """What the API needs: the database plus the token settings."""
+
     jwt_secret: SecretStr
     access_token_minutes: int = Field(default=15, ge=1)
 
@@ -19,5 +26,10 @@ class Settings(BaseSettings):
 
 
 @lru_cache  # read settings only once
-def get_settings():
+def get_database_settings() -> DatabaseSettings:
+    return DatabaseSettings()
+
+
+@lru_cache  # read settings only once
+def get_settings() -> Settings:
     return Settings()

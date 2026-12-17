@@ -95,7 +95,7 @@ The seed step:
 - skips users whose email already exists, deleted ones included, so running it again changes nothing
 - checks every role and farm name before it writes anything, and stops with the list of problems if one is unknown or deleted
 
-The CSV is mounted read-only into `api-seed` only, so the API container never holds the file with the plain-text passwords. Every seeded user has the development password `urbangreen`. Seed data like this belongs on developer machines only.
+`api-seed` gets only `API_DATABASE_URL`: it reads `DatabaseSettings`, so it never holds the token-signing secret. The CSV is mounted read-only into `api-seed` only, so the API container never holds the file with the plain-text passwords. Every seeded user has the development password `urbangreen`. Seed data like this belongs on developer machines only.
 
 ### Logging in
 
