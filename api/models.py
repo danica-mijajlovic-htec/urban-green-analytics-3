@@ -127,3 +127,32 @@ class Harvest(Entity):
     farm: Mapped[Farm] = relationship(lazy="raise")
     crop: Mapped[Crop] = relationship(lazy="raise")
     quality_grade: Mapped[QualityGrade] = relationship(lazy="raise")
+
+
+class User(Entity):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(String(254))
+    full_name: Mapped[str] = mapped_column(String(150))
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
+class Role(Entity):
+    __tablename__ = "roles"
+
+    name: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text)
+
+
+class UserPermission(Entity):
+    __tablename__ = "user_permissions"
+
+    user_id: Mapped[BigInt] = mapped_column(ForeignKey("users.id"))
+    farm_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("farms.id"), nullable=True
+    )
+    role_id: Mapped[BigInt] = mapped_column(ForeignKey("roles.id"))
+
+    user: Mapped[User] = relationship(lazy="raise")
+    farm: Mapped[Farm | None] = relationship(lazy="raise")
+    role: Mapped[Role] = relationship(lazy="raise")
