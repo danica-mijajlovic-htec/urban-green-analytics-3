@@ -1,0 +1,15 @@
+meta {
+  name: Delete harvest
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/harvests/{{harvestId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
