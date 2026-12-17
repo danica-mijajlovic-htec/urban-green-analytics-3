@@ -9,12 +9,15 @@ from api.data_access.sensors import get_sensor_repository
 from api.main import app
 from api.tests.fake_farm_store import FakeFarmSensorStore
 
+TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256"
+
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv(
         "API_DATABASE_URL", "postgresql+psycopg://test:test@localhost/test"
     )
+    monkeypatch.setenv("API_JWT_SECRET", TEST_JWT_SECRET)
     get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
