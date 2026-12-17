@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends
 from sqlalchemy import func, select
@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session, joinedload
 
 from api.db import get_session
 from api.models import Crop, Farm, Harvest, QualityGrade
-from api.schemas.harvests import HarvestSortBy, SortOrder
 
 REFERENCE_MODELS: dict[str, Any] = {
     "quality_grade": QualityGrade,
@@ -29,8 +28,10 @@ class HarvestRepository:
         quality_grade_id: int | None = None,
         harvested_from: int | None = None,
         harvested_to: int | None = None,
-        sort_by: HarvestSortBy = "harvested_at",
-        sort_order: SortOrder = "desc",
+        sort_by: Literal[
+            "id", "harvested_at", "created_at", "weight_kg"
+        ] = "harvested_at",
+        sort_order: Literal["asc", "desc"] = "desc",
     ) -> tuple[list[Harvest], int]:
         conditions = []
 
