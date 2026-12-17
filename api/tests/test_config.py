@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -112,3 +114,27 @@ def test_a_rejected_jwt_secret_is_not_in_the_error(
         Settings()
 
     assert too_short not in str(error.value)
+
+
+def test_seeding_is_off_by_default(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.delenv("API_SEED_USERS", raising=False)
+    monkeypatch.delenv("API_USERS_CSV_PATH", raising=False)
+
+    settings = Settings()
+
+    assert settings.seed_users is False
+    assert settings.users_csv_path == Path("/data/users_export.csv")
+
+
+def test_seed_settings_are_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("API_SEED_USERS", "true")
+    monkeypatch.setenv("API_USERS_CSV_PATH", "/tmp/users.csv")
+
+    settings = Settings()
+
+    assert settings.seed_users is True
+    assert settings.users_csv_path == Path("/tmp/users.csv")

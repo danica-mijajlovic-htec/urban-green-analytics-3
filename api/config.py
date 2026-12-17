@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,9 @@ class Settings(BaseSettings):
     # SecretStr hides the value in repr(), logs and error messages.
     jwt_secret: SecretStr
     jwt_expire_minutes: int = Field(ge=1, le=MAX_JWT_EXPIRE_MINUTES)
+
+    seed_users: bool = False
+    users_csv_path: Path = Path("/data/users_export.csv")
 
     @field_validator("jwt_secret")
     @classmethod

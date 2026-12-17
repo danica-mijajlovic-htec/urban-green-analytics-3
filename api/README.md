@@ -18,6 +18,7 @@ api/
 │   ├── test_config.py   # settings and the startup check
 │   └── test_health.py   # /health with the database reachable and unreachable
 ├── Dockerfile
+├──seed.py   # python -m api.seed: loads the users, see Seeding users
 └── bruno/               # Bruno collection for calling the API by hand
 ```
 
@@ -37,6 +38,11 @@ All settings come from environment variables that start with `API_`. They are do
 | `API_PORT` | Port on which Docker Compose exposes the API on the host. The default is 8000. |
 
 Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting.
+
+| `API_JWT_SECRET` | Secret that signs login tokens. Required, at least 32 characters. Generate one with `openssl rand -hex 32`. |
+| `API_JWT_EXPIRE_MINUTES` | Token lifetime in minutes, from 1 to 1440. Required. |
+| `API_SEED_USERS` | `true` loads the users from the CSV at startup. Default `false`. Development only. |
+| `API_USERS_CSV_PATH` | CSV the seed reads. Default `/data/users_export.csv`. |
 
 ## Run
 
@@ -111,6 +117,25 @@ Harvests stay as history when their farm, crop or quality grade is deleted. They
 `sort` takes `harvested_at`, `weight_kg` or `created_at`, with a leading `-` for descending. The default is `-harvested_at`, newest first. Harvests with the same value are ordered by `id` in the same direction, so pages never overlap.
 
 The list is backed by two partial indexes in `services/postgres/db/init/04_create_indexes.sql`, `(harvested_at DESC, id DESC)` and `(weight_kg DESC, id DESC)`, both `WHERE is_deleted IS false`. They match the order and the deleted-row condition that the API sends, so the first page is read straight from the index instead of sorting the whole table. With about 50,000 harvests every list request answers in under 50 ms. The condition is written as `IS false` because that is what SQLAlchemy sends, and Postgres uses a partial index only when the query's condition matches it.
+
+## Seeding users
+
+`python -m api.seed` loads `data/users_export.csv` into `users` and
+`user_permissions`. Passwords are hashed with Argon2id on the way in;
+the plain-text column is never stored or logged.
+
+In Docker Compose it runs as the one-shot service `fastapi-seed-users`,
+and the API starts only after it has finished successfully. Only that
+service mounts `data/`, so the API container never sees the plain-text
+passwords. It does nothing unless `API_SEED_USERS=true`, which is meant
+for development machines: every seeded user shares one known password.
+
+It is safe to run again. A user whose email already exists (deleted
+ones included) is skipped together with their permissions, so changes
+made later are never undone. All new users are created in one
+transaction, and a lock stops two runs from racing. Seed data that
+can't be resolved, such as an unknown farm, stops it with a message
+that names the CSV line.
 
 ## Bruno
 

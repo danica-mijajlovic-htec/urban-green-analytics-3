@@ -31,6 +31,7 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
+    image: urban-green-api
     container_name: fastapi-operational-api
     restart: unless-stopped
     environment:
@@ -42,12 +43,33 @@ services:
     depends_on:
       postgres-operational-db:
         condition: service_healthy
+      fastapi-seed-users:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
       interval: 10s
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  fastapi-seed-users:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: urban-green-api
+    container_name: fastapi-seed-users
+    restart: "no"
+    command: ["python", "-m", "api.seed"]
+    environment:
+      API_DATABASE_URL: ${API_DATABASE_URL}
+      API_JWT_SECRET: ${API_JWT_SECRET}
+      API_JWT_EXPIRE_MINUTES: ${API_JWT_EXPIRE_MINUTES}
+      API_SEED_USERS: ${API_SEED_USERS:-false}
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      postgres-operational-db:
+        condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
