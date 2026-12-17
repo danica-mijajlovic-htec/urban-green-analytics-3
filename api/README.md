@@ -9,6 +9,7 @@ api/
 ├── main.py              # creates the app, checks settings at startup, includes the routers
 ├── config.py            # settings from environment variables starting with API_
 ├── db.py                # SQLAlchemy engine and one session per request
+├── seed.py              # loads users_export.csv into the user tables
 ├── routers/             # HTTP: paths, status codes, request and response handling
 ├── services/            # logic, independent of HTTP and of SQLAlchemy
 ├── data_access/         # the only code that runs SQL queries
@@ -35,8 +36,10 @@ All settings come from environment variables that start with `API_`. They are do
 |---|---|
 | `API_DATABASE_URL` | SQLAlchemy URL of the operational database, e.g. `postgresql+psycopg://user:password@postgres-operational-db:5432/urban_green` |
 | `API_PORT` | Port on which Docker Compose exposes the API on the host. The default is 8000. |
+| `API_JWT_SECRET` | Secret that signs access tokens, at least 32 characters. Generate one with `openssl rand -hex 32`. Only the API gets it, not the seed step. |
+| `API_JWT_EXPIRE_MINUTES` | How long an access token is valid, 1 to 60 minutes. The default is 15. |
 
-Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting.
+Settings are checked when the app starts. Without `API_DATABASE_URL` or a valid `API_JWT_SECRET` the API stops right away with a validation error naming the missing setting.
 
 ## Run
 
@@ -49,7 +52,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-The API starts only once `postgres-operational-db` is healthy. It has its own health check, so `docker compose ps` shows `fastapi-operational-api` as `healthy` once `/health` answers.
+The API starts only once `postgres-operational-db` is healthy and the user seed has finished. It has its own health check, so `docker compose ps` shows `fastapi-operational-api` as `healthy` once `/health` answers.
 
 - Health: http://localhost:8000/health
 - Interactive docs: http://localhost:8000/docs
@@ -65,7 +68,8 @@ docker compose logs fastapi-operational-api
 Postgres has to be running. Run it from the repository root. If the API container is running too, stop it first (`docker compose stop fastapi-operational-api`) or add `--port 8001`, because both use port 8000. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
 
 ```bash
-API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" uv run fastapi dev api/main.py
+API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" \
+API_JWT_SECRET="$(openssl rand -hex 32)" uv run fastapi dev api/main.py
 ```
 
 ## Health endpoint
@@ -79,6 +83,33 @@ API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_POR
 
 A connection attempt gives up after 3 seconds, so `/health` answers `503` quickly even when the database host doesn't respond. When the check fails, the reason (wrong password, wrong host, database down) is logged.
 
+
+## Users and the seed step
+
+The accounts come from `data/users_export.csv`, with each user's role and assigned farms. The `fastapi-operational-user-seed` service loads them with `python -m api.seed` and exits. `docker compose up` runs it once Postgres is healthy, and the API starts only after it finished successfully, so a fresh database gets its users without manual steps.
+
+The users are loaded by the API code rather than by the Postgres init scripts because every password is hashed with Argon2 on the way in, with the same code the login uses to check it. The plain-text passwords from the CSV are never stored.
+
+Running the seed again changes nothing. A user that already exists, matched by email, is left as it is and is not hashed again, and a permission is added only if the user doesn't have it yet. Deleted users and permissions count as existing, so the seed doesn't bring them back. All rows are committed together, so a row with an unknown role or farm stops the seed and leaves the tables unchanged.
+
+Seeded rows get `created_at` and `updated_at` set to the time of the seed and `is_deleted` set to false, like the rows the init scripts load. The seed only needs the database URL, so its container doesn't get the token signing secret.
+
+## Authentication
+
+Every endpoint except `GET /health` and `POST /v1/auth/login` needs a valid access token.
+
+1. Log in with `POST /v1/auth/login`. It takes a form, not JSON, as OAuth2 expects: the email goes in `username`. It returns `{"access_token", "token_type": "bearer", "expires_in"}`.
+2. Send the token with every request as `Authorization: Bearer <token>`.
+
+In the interactive docs, click **Authorize**, enter an email and password, and the docs send the token with every request. Every seeded user has the development password `urbangreen`.
+
+A token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only the user's id (`sub`), when it was issued (`iat`) and when it expires (`exp`). Anyone holding a token can read these, so nothing private goes into it. The API checks the signature and the expiry and doesn't look anything up, so it stays stateless. A token can't be taken back once issued, which is why it expires after 15 minutes by default.
+
+A wrong email and a wrong password get the same 401, and an unknown email is checked against a dummy hash, so neither the message nor the response time shows which one was wrong. A missing, malformed, tampered or expired token also gets 401, in the usual error format and with `WWW-Authenticate: Bearer`.
+
+Tokens use [PyJWT](https://pyjwt.readthedocs.io/) and passwords [pwdlib](https://frankie567.github.io/pwdlib/) with Argon2. Both are maintained and are what the FastAPI documentation uses. Older tutorials use `python-jose` and `passlib`, which are no longer maintained.
+
+
 ## Resources
 
 | Resource | Endpoints |
@@ -88,6 +119,7 @@ A connection attempt gives up after 3 seconds, so `/health` answers `503` quickl
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
 | Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
 | Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities`, `/quality-grades` |
+| Login (no token needed) | `POST /auth/login` |
 
 Interactive docs: http://localhost:8000/docs
 
@@ -114,7 +146,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 
 ## Bruno
 
-`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes.
+`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run the collection. The `auth` folder runs first: it logs in with `userEmail` and `userPassword` from the environment and saves the token, and every other request sends it through the collection's bearer auth. The `auth` folder also has two requests that expect a 401: a login with a wrong password, and **List farms without a token**, which sends no token on purpose. A token lasts 15 minutes, so run **Log in** again before running a single folder later. Update the matching `.bru` file whenever an endpoint changes.
 
 ## Tests
 
@@ -124,7 +156,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture counts as logged in, so endpoint tests don't deal with tokens. `anonymous_client` sends no token and is used by `test_auth.py` to check login and every kind of invalid token. `test_seed.py` runs the seed on an in-memory SQLite database.
 
 ## Coverage
 
