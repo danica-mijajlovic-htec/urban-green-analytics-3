@@ -35,3 +35,104 @@ def test_app_does_not_start_without_database_url(monkeypatch: pytest.MonkeyPatch
             pass
 
     get_settings.cache_clear()
+
+
+def test_settings_read_jwt_configuration(monkeypatch):
+    monkeypatch.setenv("API_JWT_SECRET_KEY", "a" * 64)
+    monkeypatch.setenv("API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "15")
+
+    settings = Settings(database_url="postgresql+psycopg://db/test")
+
+    assert settings.jwt_secret_key.get_secret_value() == "a" * 64
+    assert settings.jwt_access_token_expire_minutes == 15
+
+
+def test_settings_require_jwt_secret_key(monkeypatch):
+    monkeypatch.delenv("API_JWT_SECRET_KEY", raising=False)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url="postgresql+psycopg://db/test")
+
+    assert any(
+        error["loc"] == ("jwt_secret_key",)
+        for error in exc_info.value.errors(include_input=False)
+    )
+
+
+@pytest.mark.parametrize("secret", ["", "short-secret", " " * 64])
+def test_settings_reject_invalid_jwt_secret_key(monkeypatch, secret):
+    monkeypatch.setenv("API_JWT_SECRET_KEY", secret)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url="postgresql+psycopg://db/test")
+
+    assert any(
+        error["loc"] == ("jwt_secret_key",)
+        for error in exc_info.value.errors(include_input=False)
+    )
+
+
+@pytest.mark.parametrize("lifetime", ["0", "-1", "invalid"])
+def test_settings_reject_invalid_token_lifetime(monkeypatch, lifetime):
+    monkeypatch.setenv(
+        "API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
+        lifetime,
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url="postgresql+psycopg://db/test")
+
+    assert any(
+        error["loc"] == ("jwt_access_token_expire_minutes",)
+        for error in exc_info.value.errors(include_input=False)
+    )
+
+
+def test_settings_default_token_lifetime(monkeypatch):
+    monkeypatch.delenv(
+        "API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES",
+        raising=False,
+    )
+
+    settings = Settings(database_url="postgresql+psycopg://db/test")
+
+    assert settings.jwt_access_token_expire_minutes == 30
+
+
+def test_settings_mask_jwt_secret_key(monkeypatch):
+    secret = "test-secret-" * 5
+    monkeypatch.setenv("API_JWT_SECRET_KEY", secret)
+
+    settings = Settings(database_url="postgresql+psycopg://db/test")
+
+    assert secret not in repr(settings)
+    assert secret not in str(settings)
+
+
+def test_settings_hide_secret_in_validation_error(monkeypatch):
+    secret = "invalid-secret"
+    monkeypatch.setenv("API_JWT_SECRET_KEY", secret)
+
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(database_url="postgresql+psycopg://db/test")
+
+    assert secret not in str(exc_info.value)
+
+
+def test_app_does_not_start_without_jwt_secret_key(monkeypatch):
+    monkeypatch.setenv(
+        "API_DATABASE_URL",
+        "postgresql+psycopg://db/test",
+    )
+    monkeypatch.delenv("API_JWT_SECRET_KEY", raising=False)
+
+    get_settings.cache_clear()
+
+    with pytest.raises(ValidationError) as exc_info:
+        with TestClient(app):
+            pass
+
+    assert any(
+        error["loc"] == ("jwt_secret_key",)
+        for error in exc_info.value.errors(include_input=False)
+    )

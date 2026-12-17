@@ -10,6 +10,21 @@ from api.main import app
 from api.tests.fake_farm_store import FakeFarmSensorStore
 
 
+@pytest.fixture(autouse=True)
+def jwt_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv(
+        "API_JWT_SECRET_KEY",
+        "test-only-signing-key-not-for-production",
+    )
+    monkeypatch.setenv("API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30")
+
+    get_settings.cache_clear()
+
+    yield
+
+    get_settings.cache_clear()
+
+
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv(
