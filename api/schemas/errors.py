@@ -41,3 +41,11 @@ def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
         code: {"model": ErrorResponse, "description": ERROR_DESCRIPTIONS[code]}
         for code in codes
     }
+
+
+ERROR_DESCRIPTIONS = {
+    401: "Missing, invalid or expired token, or wrong login.",
+    404: "The resource does not exist, or has been deleted.",
+    409: "The request conflicts with existing data.",
+    422: "The request is invalid.",
+}
