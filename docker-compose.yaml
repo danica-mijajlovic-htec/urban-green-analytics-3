@@ -27,6 +27,24 @@ services:
       retries: 12
       start_period: 120s
   
+  api-seed:
+    # Loads the users from data/users_export.csv, then exits. It skips
+    # users that already exist, so it runs on every `up`.
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: api-seed
+    command: ["python", "-m", "api.seed"]
+    restart: "no"
+    environment:
+      API_DATABASE_URL: ${API_DATABASE_URL}
+      API_JWT_SECRET: ${API_JWT_SECRET}
+    volumes:
+      - ./data/users_export.csv:/app/data/users_export.csv:ro
+    depends_on:
+      postgres-operational-db:
+        condition: service_healthy
+
   fastapi-operational-api:
     build:
       context: .
@@ -42,6 +60,8 @@ services:
     depends_on:
       postgres-operational-db:
         condition: service_healthy
+      api-seed:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
       interval: 10s
