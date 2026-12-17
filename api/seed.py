@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from api.db import get_engine
 from api.models import Farm, Role, User, UserPermission
 from api.services.clock import now_epoch
+from api.services.passwords import password_hash
 
 CSV_PATH = Path("data/users_export.csv")
 ADMIN = "admin"
@@ -138,7 +139,7 @@ def main() -> int:
             created, skipped = seed_users(
                 session,
                 users,
-                password_hash=PasswordHash.recommended(),
+                password_hash=password_hash,
                 now=now_epoch(),
             )
     except SeedError as error:
