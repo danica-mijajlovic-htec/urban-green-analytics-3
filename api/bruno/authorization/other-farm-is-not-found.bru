@@ -1,0 +1,19 @@
+meta {
+  name: Other farm is not found
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/farms/2
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 404
+}

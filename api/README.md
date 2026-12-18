@@ -107,6 +107,36 @@ Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
 
+## Access rules
+
+Logging in says who the caller is. Every request is then checked against what their roles allow:
+
+| Role | Farms | Sensors | Crops | Harvests |
+|---|---|---|---|---|
+| Admin | full | full | full | full |
+| Manager | read, their farms | read, their farms | read | read, their farms |
+| Operator | read, their farm | none | read | full, their farm |
+
+A user can hold different roles on different farms, for example manager on one farm and operator on another. What they may do is worked out per farm from all their rows in `user_permissions`, and an admin row (no farm) means every farm.
+
+The rules live in one place, `api/authorization.py`. Three checks use them:
+
+- **Role.** Every router is included in `main.py` with `allow(resource)`, which lets a `GET` through only if one of the caller's roles may read the resource, and any other method only if one may write it. Otherwise the answer is `403`. A resource missing from the matrix is refused, so a new router can't skip the check.
+- **Farm.** The farm, sensor and harvest repositories are built with the farms the caller may read, and add `farm_id IN (...)` to every list, count and single lookup. Scoping happens in SQL, so `total` and paging never count other farms' rows.
+- **Writing harvests.** The harvest service also knows the farms the caller may write, so someone who can read a farm but not write to it can't create, change or delete its harvests.
+
+What a caller gets when something is outside their reach:
+
+| Case | Answer | Why |
+|---|---|---|
+| Their roles never allow the action, such as an operator on `/v1/sensors` | `403` | Everyone knows these endpoints exist, so refusing reveals nothing. |
+| A row they can read but not change, such as a manager editing a harvest | `403` | They can already see it. |
+| A row on a farm they can't see | `404` | It looks exactly like a row that doesn't exist, so ids can't be probed. |
+| A `farm_id` they can't see in a body | `422` | The same answer as a farm that doesn't exist. |
+| A `farm_id` they can't see in a filter | `200`, empty list | The same answer as a farm that doesn't exist. |
+
+Crops belong to no farm, so everyone reads all of them and only admins change them. Reference lists, sensor types included, are readable by every signed-in user: they hold no farm data, and which value a farm or sensor uses is visible only through that farm or sensor.
+
 ## Resources
 
 | Resource | Endpoints |
@@ -123,7 +153,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 not allowed for the caller's roles, 404 missing or on a farm they can't see, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -153,7 +183,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `test_authorization_matrix.py` checks every cell of the access matrix through HTTP and the real repositories, with an admin, a manager of two farms, an operator and a user with different roles on different farms.
 
 ## Coverage
 
