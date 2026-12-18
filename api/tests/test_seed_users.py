@@ -161,3 +161,9 @@ def test_the_users_file_is_read_with_its_column_names(tmp_path):
             "initial_password": "secret",
         }
     ]
+
+
+def test_emails_are_stored_trimmed_and_lowercase(store, clock):
+    seed(store, [{**ADMIN, "email": " Admin@UrbanGreen.de "}], clock)
+
+    assert list(store.users) == ["admin@urbangreen.de"]

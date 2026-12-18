@@ -97,6 +97,7 @@ In the docs at `/docs`, click **Authorize**, enter the email as `username` and t
 - Each user gets a permission row for their role. An admin has one row with no farm, an operator one row, and a manager one row per farm.
 - `created_at` and `updated_at` are the time of the seed, and `is_deleted` is false, like the rows the init scripts load.
 - A role or farm name that doesn't exist stops the seed with a clear message and nothing is written. So does a manager or operator without a farm, because a permission with no farm means every farm.
+- Emails are trimmed and lowercased when users are seeded and when they log in, so capitals or a trailing space don't cause a 401.
 
 To run it outside Docker, from the repository root: `uv run python -m api.seed`.
 

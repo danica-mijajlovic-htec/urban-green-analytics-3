@@ -7,6 +7,7 @@ from api.services.clock import now_epoch
 from api.services.security import (
     DUMMY_HASH,
     create_access_token,
+    normalize_email,
     verify_password,
 )
 
@@ -30,7 +31,7 @@ class AuthService:
         self.clock = clock
 
     def login(self, email: str, password: str) -> Token:
-        user = self.store.find_user_by_email(email)
+        user = self.store.find_user_by_email(normalize_email(email))
         if user is None:
             verify_password(password, DUMMY_HASH)
             raise _invalid_credentials()

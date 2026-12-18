@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from api.services.clock import now_epoch
-from api.services.security import hash_password
+from api.services.security import hash_password, normalize_email
 
 
 class SeedError(Exception):
@@ -40,16 +40,16 @@ def seed_users(
     now = clock()
     new_users = []
     for row in rows:
-        if row["email"] in existing:
+        email = normalize_email(row["email"])
+        if email in existing:
             continue
-        new_users.append(_build_user(row, roles, farms, now, hasher))
+        new_users.append(_build_user(row, email, roles, farms, now, hasher))
     if new_users:
         store.add_users(new_users)
     return len(new_users), len(rows) - len(new_users)
 
 
-def _build_user(row, roles, farms, now, hasher) -> dict[str, Any]:
-    email = row["email"]
+def _build_user(row, email, roles, farms, now, hasher) -> dict[str, Any]:
     if row["role"] not in roles:
         raise SeedError(f"Unknown role '{row['role']}' for {email}.")
     farm_names = [name.strip() for name in row["assigned_farms"].split(";")]

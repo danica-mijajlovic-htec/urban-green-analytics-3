@@ -23,6 +23,10 @@ def create_access_token(user_id: int, *, secret: str, expires_in: int, now: int)
     return jwt.encode(claims, secret, algorithm=ALGORITHM)
 
 
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
 def read_user_id(token: str, secret: str) -> int | None:
     # The user id in a valid token or None for any token we don't accept
     try:

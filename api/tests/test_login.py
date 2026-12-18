@@ -95,3 +95,11 @@ def test_login_needs_an_email_and_a_password(anonymous_client, user_store, data)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
     assert PASSWORD not in response.text
+
+
+def test_login_ignores_capitals_and_surrounding_spaces_in_the_email(
+    anonymous_client, user_store
+):
+    response = login(anonymous_client, email="  Erika.Beckmann@UrbanGreen.de ")
+
+    assert response.status_code == 200
