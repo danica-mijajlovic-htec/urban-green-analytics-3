@@ -35,8 +35,10 @@ All settings come from environment variables that start with `API_`. They are do
 |---|---|
 | `API_DATABASE_URL` | SQLAlchemy URL of the operational database, e.g. `postgresql+psycopg://user:password@postgres-operational-db:5432/urban_green` |
 | `API_PORT` | Port on which Docker Compose exposes the API on the host. The default is 8000. |
+| `API_JWT_SECRET` | Secret that signs and checks login tokens, at least 32 characters, with no default. Generate one with `uv run python -c "import secrets; print(secrets.token_urlsafe(48))"`. |
+| `API_ACCESS_TOKEN_MINUTES` | Minutes a login token stays valid. The default is 15. |
 
-Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting.
+Settings are checked when the app starts. Without `API_DATABASE_URL` the API stops right away with a validation error naming the missing setting. The same goes for a missing `API_JWT_SECRET` or one shorter than 32 characters.
 
 ## Run
 
@@ -79,10 +81,37 @@ API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_POR
 
 A connection attempt gives up after 3 seconds, so `/health` answers `503` quickly even when the database host doesn't respond. When the check fails, the reason (wrong password, wrong host, database down) is logged.
 
+## Users and login
+
+### Seeding the users
+
+The users come from `data/users_export.csv`. The `api-seed` service in Docker Compose loads them: it runs `python -m api.seed` from the API image once the database is healthy, then exits, and the API starts only after it finished successfully. So a fresh database gets every user with no manual step, and a broken seed stops the API from starting instead of hiding the problem.
+
+The seed step:
+
+- hashes every password with Argon2id (`services/passwords.py`, shared with login), so the database never holds a plain-text password
+- writes every user and their farm permissions in one transaction, with one `created_at` and `updated_at` for the whole run, like the init scripts
+- stores emails in lower case
+- skips users whose email already exists, deleted ones included, so running it again changes nothing
+- checks every role and farm name before it writes anything, and stops with the list of problems if one is unknown or deleted
+
+`api-seed` gets only `API_DATABASE_URL`: it reads `DatabaseSettings`, so it never holds the token-signing secret. The CSV is mounted read-only into `api-seed` only, so the API container never holds the file with the plain-text passwords. Every seeded user has the development password `urbangreen`. Seed data like this belongs on developer machines only.
+
+### Logging in
+
+`POST /v1/auth/login` takes a form with `username` (the email, in any case) and `password`, as OAuth2 requires, and returns `{"access_token", "token_type": "bearer", "expires_in"}`. A wrong email and a wrong password get the same `401`, and both take as long, since an unknown email is still checked against a dummy hash.
+
+The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (the user id), `iat` and `exp`. Anyone who has it can read it, so it carries nothing private. A token can't be taken back once it is issued, so it lives 15 minutes by default.
+
+Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deleted, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
+
+In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
+
 ## Resources
 
 | Resource | Endpoints |
 |---|---|
+| Login | `POST /auth/login`, the only one that needs no token |
 | Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
@@ -94,7 +123,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -114,7 +143,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 
 ## Bruno
 
-`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes.
+`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
 
 ## Tests
 
@@ -124,7 +153,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite.
 
 ## Coverage
 

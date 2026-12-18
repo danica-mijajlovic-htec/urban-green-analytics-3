@@ -1,0 +1,25 @@
+meta {
+  name: Log in
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/login
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{loginEmail}}
+  password: {{loginPassword}}
+}
+
+vars:post-response {
+  token: res.body.access_token
+}
+
+assert {
+  res.status: eq 200
+  res.body.token_type: eq bearer
+}
