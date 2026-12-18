@@ -1,9 +1,13 @@
 import pytest
 from fastapi.routing import APIRoute
 
+from api.data_access.crops import get_crop_repository
+from api.data_access.reference import get_reference_repository
 from api.main import app
 from api.routers.auth import get_current_user
 from api.services.access import CurrentUser, Role
+from api.tests.fake_crop_store import FakeCropStore
+from api.tests.test_reference_endpoints import ROWS, FakeReferenceStore
 
 MANAGER = CurrentUser(
     id=2,
@@ -18,6 +22,18 @@ NOBODY = CurrentUser(id=4, email="nobody@example.com")
 
 def act_as(user):
     app.dependency_overrides[get_current_user] = lambda: user
+
+
+@pytest.fixture
+def crop_store(client):
+    fake = FakeCropStore()
+    app.dependency_overrides[get_crop_repository] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def reference_store(client):
+    app.dependency_overrides[get_reference_repository] = FakeReferenceStore
 
 
 def test_every_v1_route_checks_the_permission_matrix():
@@ -74,3 +90,29 @@ def test_a_role_without_the_right_gets_403(client, user, method, path):
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "forbidden"
+
+
+SCOPED_USERS = pytest.mark.parametrize(
+    "user", [MANAGER, OPERATOR], ids=["manager", "operator"]
+)
+
+
+@SCOPED_USERS
+def test_every_role_reads_crops(client, crop_store, user):
+    act_as(user)
+
+    assert client.get("/v1/crops").status_code == 200
+    # 404, not 403: the role check let the request through to the
+    # service, which then found no crop 999.
+    assert client.get("/v1/crops/999").status_code == 404
+
+
+# Reference values aren't in the matrix. Every signed-in user may read
+# them, operators included for sensor types: a type is a lookup value,
+# not data from a sensor.
+@SCOPED_USERS
+@pytest.mark.parametrize("kind", list(ROWS))
+def test_every_role_reads_reference_values(client, reference_store, user, kind):
+    act_as(user)
+
+    assert client.get(f"/v1/{kind}").status_code == 200
