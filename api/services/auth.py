@@ -6,6 +6,7 @@ from pwdlib import PasswordHash
 
 from api.exceptions import UnauthorizedError
 from api.schemas.auth import Token
+from api.services.access import CurrentUser, build_current_user
 from api.services.clock import now_epoch
 from api.services.passwords import password_hash
 
@@ -22,6 +23,8 @@ class UserStore(Protocol):
     def find_user_by_email(self, email: str) -> Any | None: ...
 
     def get_user(self, user_id: int) -> Any | None: ...
+
+    def get_permissions(self, user_id: int) -> list[tuple[int | None, str]]: ...
 
 
 class AuthService:
@@ -53,7 +56,7 @@ class AuthService:
         token = jwt.encode(claims, self.secret, algorithm=ALGORITHM)
         return Token(access_token=token, expires_in=expires_in)
 
-    def current_user(self, token: str | None) -> Any:
+    def current_user(self, token: str | None) -> CurrentUser:
         if not token:
             raise UnauthorizedError(BAD_TOKEN)
         try:
@@ -69,4 +72,4 @@ class AuthService:
         user = self.store.get_user(user_id)
         if user is None:
             raise UnauthorizedError(BAD_TOKEN)
-        return user
+        return build_current_user(user, self.store.get_permissions(user.id))

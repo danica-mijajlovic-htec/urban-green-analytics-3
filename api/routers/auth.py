@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -7,6 +7,7 @@ from api.config import get_settings
 from api.data_access.users import UserRepository, get_user_repository
 from api.schemas.auth import Token
 from api.schemas.errors import error_responses
+from api.services.access import CurrentUser
 from api.services.auth import AuthService
 
 LOGIN_PATH = "/v1/auth/login"
@@ -34,7 +35,7 @@ ServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 def get_current_user(
     token: Annotated[str | None, Depends(oauth2_scheme)], service: ServiceDep
-) -> Any:
+) -> CurrentUser:
     return service.current_user(token)
 
 

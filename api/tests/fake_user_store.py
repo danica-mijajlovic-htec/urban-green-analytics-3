@@ -24,6 +24,11 @@ class FakeUserStore:
                 is_deleted=False,
             ),
         }
+        # (farm id, role name) pairs per user, like user_permissions.
+        self.permissions = {
+            1: [(None, "admin")],
+            2: [(1, "manager"), (2, "manager")],
+        }
 
     def find_user_by_email(self, email):
         return next(
@@ -38,3 +43,6 @@ class FakeUserStore:
     def get_user(self, user_id):
         user = self.users.get(user_id)
         return user if user and not user.is_deleted else None
+
+    def get_permissions(self, user_id):
+        return list(self.permissions.get(user_id, []))
