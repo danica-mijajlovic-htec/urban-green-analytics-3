@@ -7,6 +7,8 @@ from api.config import get_settings
 from api.error_handlers import register_error_handlers
 from api.routers import auth, crops, farms, harvests, health, reference, sensors
 from api.routers.auth import get_current_user
+from api.routers.permissions import allow
+from api.schemas.errors import error_responses
 
 
 @asynccontextmanager
@@ -26,11 +28,21 @@ public_v1.include_router(auth.router)
 # Every route below needs a valid token.
 v1 = APIRouter(prefix="/v1", dependencies=[Depends(get_current_user)])
 
-v1.include_router(reference.router)
-v1.include_router(crops.router)
-v1.include_router(farms.router)
-v1.include_router(sensors.router)
-v1.include_router(harvests.router)
+# Each router checks the caller's roles against the matrix in
+# api/authorization.py before any of its routes run.
+RESOURCES = [
+    (reference.router, "reference"),
+    (crops.router, "crops"),
+    (farms.router, "farms"),
+    (sensors.router, "sensors"),
+    (harvests.router, "harvests"),
+]
+for router, resource in RESOURCES:
+    v1.include_router(
+        router,
+        dependencies=[Depends(allow(resource))],
+        responses=error_responses(403),
+    )
 
 
 app.include_router(public_v1)
