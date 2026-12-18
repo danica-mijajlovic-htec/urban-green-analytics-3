@@ -177,9 +177,11 @@ def test_a_deleted_user_is_not_brought_back(session):
     [
         ({"assigned_farms": "Farm 1;Farm 99"}, "Unknown farm 'Farm 99'"),
         ({"role": "gardener"}, "Unknown role 'gardener'"),
+        ({"assigned_farms": ""}, "has no assigned farms"),
+        ({"role": "admin"}, "can't have assigned farms"),
     ],
 )
-def test_an_unknown_farm_or_role_stops_the_seed(session, change, message):
+def test_a_bad_row_stops_the_seed(session, change, message):
     rows = [*ROWS, {**ROWS[1], "email": "new@example.com", **change}]
 
     with pytest.raises(SeedError, match=message):

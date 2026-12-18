@@ -90,7 +90,7 @@ The accounts come from `data/users_export.csv`, with each user's role and assign
 
 The users are loaded by the API code rather than by the Postgres init scripts because every password is hashed with Argon2 on the way in, with the same code the login uses to check it. The plain-text passwords from the CSV are never stored.
 
-Running the seed again changes nothing. A user that already exists, matched by email, is left as it is and is not hashed again, and a permission is added only if the user doesn't have it yet. Deleted users and permissions count as existing, so the seed doesn't bring them back. All rows are committed together, so a row with an unknown role or farm stops the seed and leaves the tables unchanged.
+Running the seed again changes nothing. A user that already exists, matched by email, is left as it is and is not hashed again, and a permission is added only if the user doesn't have it yet. Deleted users and permissions count as existing, so the seed doesn't bring them back. All rows are committed together, so a row with an unknown role or farm stops the seed and leaves the tables unchanged. Only admins get a permission with no farm, which means every farm, so an admin with assigned farms or any other user without them also stops the seed.
 
 Seeded rows get `created_at` and `updated_at` set to the time of the seed and `is_deleted` set to false, like the rows the init scripts load. The seed only needs the database URL, so its container doesn't get the token signing secret.
 

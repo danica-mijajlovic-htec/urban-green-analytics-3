@@ -15,10 +15,13 @@ from api.services.passwords import hash_password
 logger = logging.getLogger(__name__)
 
 FARM_SEPARATOR = ";"
+# The only role whose permission has no farm, which means every farm.
+ADMIN_ROLE = "admin"
 
 
 class SeedError(Exception):
-    """The CSV refers to a role or a farm that doesn't exist."""
+    """A CSV row can't be loaded: an unknown role or farm, or farms
+    that don't fit the role."""
 
 
 def seed_users(
@@ -38,12 +41,23 @@ def seed_users(
 
     for row in rows:
         email = row["email"].strip().lower()
-        role_id = _lookup(roles, row["role"].strip(), "role", email)
-        farm_ids = [
-            _lookup(farms, name.strip(), "farm", email)
+        role = row["role"].strip()
+        role_id = _lookup(roles, role, "role", email)
+        farm_names = [
+            name.strip()
             for name in row["assigned_farms"].split(FARM_SEPARATOR)
             if name.strip()
-        ] or [None]
+        ]
+        if role == ADMIN_ROLE:
+            if farm_names:
+                raise SeedError(f"Admin {email} can't have assigned farms.")
+            farm_ids = [None]  # no farm: every farm
+        else:
+            if not farm_names:
+                raise SeedError(
+                    f"User {email} with role {role!r} has no assigned farms."
+                )
+            farm_ids = [_lookup(farms, name, "farm", email) for name in farm_names]
         user = session.scalar(
             select(User)
             .where(User.email == email)
