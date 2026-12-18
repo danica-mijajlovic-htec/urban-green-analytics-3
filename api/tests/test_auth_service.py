@@ -146,3 +146,10 @@ def test_the_token_of_a_deleted_user_stops_working(service, store):
 
     with pytest.raises(UnauthorizedError):
         service.current_user(token)
+
+
+def test_principal_of_reads_the_roles_per_farm(service):
+    operator = service.principal_of(service.store.get_user(2))
+
+    assert operator.is_admin is False
+    assert operator.roles_by_farm == {35: frozenset({"operator"})}

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from api import seed
+from api.data_access.users import UserRepository
 from api.models import Base, Farm, Role, User, UserPermission
 from api.seed import SeedError, SeedUser, read_users, seed_users
 
@@ -229,3 +230,13 @@ def test_main_fails_and_writes_nothing_on_a_bad_row(engine, tmp_path, monkeypatc
     assert seed.main() == 1
     with Session(engine) as session:
         assert count(session, User) == 0
+
+
+def test_seeded_roles_are_read_back_per_farm(session):
+    run(session)
+    users = UserRepository(session)
+    erika = users.find_user_by_email("erika@example.com")
+    max_ = users.find_user_by_email("max@example.com")
+
+    assert users.get_permissions(erika.id) == [(None, "admin")]
+    assert sorted(users.get_permissions(max_.id)) == [(1, "manager"), (2, "manager")]

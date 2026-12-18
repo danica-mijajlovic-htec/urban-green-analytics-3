@@ -1,11 +1,11 @@
 from collections.abc import Iterator
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import BigInteger
 from sqlalchemy.ext.compiler import compiles
 
+from api.authorization import Principal
 from api.config import get_database_settings, get_settings
 from api.data_access.farms import get_farm_repository
 from api.data_access.sensors import get_sensor_repository
@@ -14,6 +14,7 @@ from api.routers.auth import get_current_user
 from api.tests.fake_farm_store import FakeFarmSensorStore
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256"
+SIGNED_IN_ADMIN = Principal.from_permissions(1, [(None, "admin")])
 
 
 @compiles(BigInteger, "sqlite")
@@ -33,9 +34,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     get_database_settings.cache_clear()
     # Most tests are about a resource, not about login, so they run as
     # a signed-in user. test_auth_endpoints.py removes this override.
-    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
-        id=1, email="tester@example.com"
-    )
+    app.dependency_overrides[get_current_user] = lambda: SIGNED_IN_ADMIN
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
