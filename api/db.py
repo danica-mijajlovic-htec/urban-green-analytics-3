@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 import api.data_access.soft_delete  # noqa: F401
 from api.config import get_database_settings
+from api.data_access.farm_scope import limit_to_farms
 
 
 @lru_cache
@@ -18,4 +19,5 @@ def get_engine():
 
 def get_session():
     with Session(get_engine()) as session:
+        limit_to_farms(session)
         yield session
