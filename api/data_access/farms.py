@@ -4,8 +4,11 @@ from fastapi import Depends
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization import Access, FarmScope
+from api.data_access.scope import in_scope
 from api.db import get_session
 from api.models import City, Farm, GrowingSystemType, InfrastructureType, Sensor
+from api.routers.permissions import CurrentPrincipal
 
 REFERENCE_MODELS: dict[str, Any] = {
     "city": City,
@@ -15,8 +18,10 @@ REFERENCE_MODELS: dict[str, Any] = {
 
 
 class FarmRepository:
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, *, scope: FarmScope):
         self.session = session
+        # The farms the caller may read; every query stays inside them.
+        self.scope = scope
 
     def list_farms(
         self,
@@ -28,7 +33,7 @@ class FarmRepository:
         growing_system_type_id: int | None,
         name: str | None,
     ) -> tuple[list[Farm], int]:
-        conditions = [Farm.is_deleted.is_(False)]
+        conditions = [Farm.is_deleted.is_(False), *in_scope(Farm.id, self.scope)]
         if city_id is not None:
             conditions.append(Farm.city_id == city_id)
         if infrastructure_type_id is not None:
@@ -52,6 +57,7 @@ class FarmRepository:
             self._select_farms().where(
                 Farm.id == farm_id,
                 Farm.is_deleted.is_(False),
+                *in_scope(Farm.id, self.scope),
             )
         )
 
@@ -109,5 +115,6 @@ class FarmRepository:
 
 def get_farm_repository(
     session: Annotated[Session, Depends(get_session)],
+    principal: CurrentPrincipal,
 ) -> FarmRepository:
-    return FarmRepository(session)
+    return FarmRepository(session, scope=principal.farms_for("farms", Access.READ))

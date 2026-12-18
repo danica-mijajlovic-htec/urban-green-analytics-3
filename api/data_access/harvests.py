@@ -4,8 +4,11 @@ from fastapi import Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization import Access, FarmScope
+from api.data_access.scope import in_scope
 from api.db import get_session
 from api.models import Crop, Farm, Harvest, QualityGrade
+from api.routers.permissions import CurrentPrincipal
 
 REFERENCE_MODELS: dict[str, Any] = {
     "farm": Farm,
@@ -21,8 +24,10 @@ SORT_COLUMNS = {
 
 
 class HarvestRepository:
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, *, scope: FarmScope):
         self.session = session
+        # The farms the caller may read; every query stays inside them.
+        self.scope = scope
 
     def list_harvests(
         self,
@@ -36,7 +41,10 @@ class HarvestRepository:
         harvested_to: int | None,
         sort: str,
     ) -> tuple[list[Harvest], int]:
-        conditions = [Harvest.is_deleted.is_(False)]
+        conditions = [
+            Harvest.is_deleted.is_(False),
+            *in_scope(Harvest.farm_id, self.scope),
+        ]
         if farm_id is not None:
             conditions.append(Harvest.farm_id == farm_id)
         if crop_id is not None:
@@ -61,15 +69,20 @@ class HarvestRepository:
     def get_harvest(self, harvest_id: int) -> Harvest | None:
         return self.session.scalar(
             self._select_harvests().where(
-                Harvest.id == harvest_id, Harvest.is_deleted.is_(False)
+                Harvest.id == harvest_id,
+                Harvest.is_deleted.is_(False),
+                *in_scope(Harvest.farm_id, self.scope),
             )
         )
 
     def reference_exists(self, kind: str, ref_id: int) -> bool:
         model = REFERENCE_MODELS[kind]
-        return (
-            self.session.scalar(select(model.id).where(model.id == ref_id)) is not None
-        )
+        conditions = [model.id == ref_id]
+        if kind == "farm":
+            # A farm the caller can't see doesn't exist for them.
+            conditions += in_scope(Farm.id, self.scope)
+        found = self.session.scalar(select(model.id).where(*conditions))
+        return found is not None
 
     def add_harvest(self, values: dict[str, Any]) -> Harvest | None:
         harvest = Harvest(**values)
@@ -117,5 +130,8 @@ def _order_by(sort: str) -> tuple:
 
 def get_harvest_repository(
     session: Annotated[Session, Depends(get_session)],
+    principal: CurrentPrincipal,
 ) -> HarvestRepository:
-    return HarvestRepository(session)
+    return HarvestRepository(
+        session, scope=principal.farms_for("harvests", Access.READ)
+    )

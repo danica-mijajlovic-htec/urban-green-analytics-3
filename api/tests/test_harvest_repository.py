@@ -5,7 +5,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import api.data_access.soft_delete  # noqa: F401
+from api.authorization import EVERY_FARM, FarmScope
 from api.data_access.harvests import HarvestRepository
+from api.exceptions import NotFoundError
 from api.models import Base, Crop, Farm, Harvest, QualityGrade
 from api.schemas.harvests import HarvestFilters
 from api.services.harvests import HarvestService
@@ -77,7 +79,9 @@ def service():
                 ]
             )
             session.commit()
-            yield HarvestService(HarvestRepository(session), clock=lambda: 2000)
+            yield HarvestService(
+                HarvestRepository(session, scope=EVERY_FARM), clock=lambda: 2000
+            )
     finally:
         engine.dispose()
 
@@ -111,3 +115,48 @@ def test_harvest_of_deleted_farm_loads_with_deleted_flag(service):
     assert harvest_read.farm.name == "Farm 2"
     assert harvest_read.farm.deleted is True
     assert harvest_read.crop.deleted is False
+
+
+def scoped(service: HarvestService, *farm_ids: int) -> HarvestService:
+    """The same data, seen by a caller who may read only `farm_ids`."""
+    repository = HarvestRepository(
+        service.store.session, scope=FarmScope(frozenset(farm_ids))
+    )
+    return HarvestService(repository, clock=lambda: 2000)
+
+
+def test_the_list_and_its_total_stay_inside_the_scope(service):
+    page = scoped(service, 1).list_harvests(HarvestFilters())
+
+    assert sorted(ids(page)) == [1, 2, 3, 4]
+    assert page.total == 4
+
+
+def test_a_farm_filter_outside_the_scope_looks_like_an_unknown_farm(service):
+    other_farm = scoped(service, 1).list_harvests(HarvestFilters(farm_id=2))
+    unknown_farm = scoped(service, 1).list_harvests(HarvestFilters(farm_id=999))
+
+    assert (ids(other_farm), other_farm.total) == ([], 0)
+    assert (ids(unknown_farm), unknown_farm.total) == ([], 0)
+
+
+def test_a_harvest_outside_the_scope_is_not_found(service):
+    with pytest.raises(NotFoundError):
+        scoped(service, 1).get_harvest(5)
+
+    assert scoped(service, 2).get_harvest(5).id == 5
+
+
+def test_a_farm_outside_the_scope_does_not_exist_but_crops_still_do(service):
+    inside = scoped(service, 1).store
+    outside = scoped(service, 2).store
+
+    assert inside.reference_exists("farm", 1) is True
+    assert outside.reference_exists("farm", 1) is False
+    assert outside.reference_exists("crop", 1) is True
+
+
+def test_an_empty_scope_sees_nothing(service):
+    page = scoped(service).list_harvests(HarvestFilters())
+
+    assert (ids(page), page.total) == ([], 0)
