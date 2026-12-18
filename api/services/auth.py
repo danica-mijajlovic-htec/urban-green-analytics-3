@@ -1,5 +1,6 @@
 from typing import Protocol
 
+from api.identity import normalize_email
 from api.models import User
 from api.security import DUMMY_HASH, verify_password
 
@@ -13,7 +14,7 @@ def authenticate_user(
     email: str,
     password: str,
 ) -> User | None:
-    user = repository.get_by_email(email)
+    user = repository.get_by_email(normalize_email(email))
 
     password_hash = user.password_hash if user is not None else DUMMY_HASH
 

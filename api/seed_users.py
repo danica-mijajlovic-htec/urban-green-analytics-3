@@ -3,11 +3,13 @@ import sys
 from pathlib import Path
 
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.data_access.user_seed import UserSeedRepository
 from api.db import get_engine
 from api.services.user_seed import (
+    SeedDataError,
     SeedResult,
     read_seed_users,
     seed_users,
@@ -40,6 +42,15 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = run_seed(args.csv, get_engine())
+    except SeedDataError as exc:
+        print(f"User seeding failed: {exc}", file=sys.stderr)
+        return 1
+    except SQLAlchemyError as exc:
+        print(
+            f"User seeding failed: database operation failed ({type(exc).__name__}).",
+            file=sys.stderr,
+        )
+        return 1
     except Exception as exc:
         print(
             f"User seeding failed ({type(exc).__name__}).",

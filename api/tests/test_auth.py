@@ -367,3 +367,19 @@ def test_dependency_rejects_unauthenticated_user(auth_repository):
         get_current_user(request, None, auth_repository)
 
     assert exc.value.status_code == 401
+
+
+def test_login_normalizes_email(client, auth_repository):
+    remove_auth_header(client)
+
+    auth_repository.user.password_hash = hash_password(TEST_PASSWORD)
+
+    response = client.post(
+        "/v1/login",
+        data={
+            "username": f" {auth_repository.user.email.upper()} ",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200

@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from api.data_access.user_seed import UserSeedRepository
+from api.identity import normalize_email
 from api.security import hash_password
 from api.services.clock import now_epoch
 
@@ -47,7 +48,7 @@ def read_seed_users(path: Path) -> list[SeedUser]:
             if None in row or any(value is None for value in row.values()):
                 raise SeedDataError(f"Invalid CSV structure at line {line}.")
 
-            email = row["email"].strip()
+            email = normalize_email(row["email"])
             full_name = row["full_name"].strip()
             role = row["role"].strip()
             password = row["initial_password"]

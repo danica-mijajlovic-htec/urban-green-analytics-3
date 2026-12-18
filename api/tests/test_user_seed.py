@@ -430,3 +430,29 @@ def test_seed_users_rejects_ambiguous_farm_name(seed_repository, seed_records):
 
     seed_repository.create_user.assert_not_called()
     seed_repository.create_permission.assert_not_called()
+
+
+def test_seed_email_case_and_whitespace_are_normalized(tmp_path):
+    path = tmp_path / "users.csv"
+    path.write_text(
+        "email,full_name,role,assigned_farms,initial_password\n"
+        " Admin@Example.COM ,Test Admin,admin,,test-password\n",
+        encoding="utf-8",
+    )
+
+    users = read_seed_users(path)
+
+    assert users[0].email == "admin@example.com"
+
+
+def test_seed_rejects_duplicates_after_email_normalization(tmp_path):
+    path = tmp_path / "users.csv"
+    path.write_text(
+        "email,full_name,role,assigned_farms,initial_password\n"
+        "admin@example.com,First Admin,admin,,test-password\n"
+        " Admin@Example.COM ,Second Admin,admin,,test-password\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SeedDataError, match="Duplicate email at line 3"):
+        read_seed_users(path)
