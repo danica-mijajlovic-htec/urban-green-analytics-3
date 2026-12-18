@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import create_engine
 
 from api import seed
-from api.config import Settings
+from api.config import SeedSettings
 from api.data_access.users import UserSeedRepository
 from api.security import verify_password
 from api.services.seed import (
@@ -295,7 +295,7 @@ def test_run_fails_when_the_file_is_missing(tmp_path):
 def test_main_skips_everything_when_seeding_is_disabled(monkeypatch, caplog):
     monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
     monkeypatch.delenv("API_SEED_USERS", raising=False)
-    monkeypatch.setattr(seed, "get_settings", lambda: Settings())
+    monkeypatch.setattr(seed, "get_seed_settings", lambda: SeedSettings())
     monkeypatch.setattr(
         seed, "get_engine", lambda: pytest.fail("must not touch the database")
     )
@@ -306,11 +306,15 @@ def test_main_skips_everything_when_seeding_is_disabled(monkeypatch, caplog):
     assert "disabled" in caplog.text
 
 
-def test_main_seeds_through_the_repository(monkeypatch):
+def test_main_seeds_through_the_repository_without_token_settings(
+    monkeypatch,
+):
     monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
     monkeypatch.setenv("API_SEED_USERS", "true")
     monkeypatch.setenv("API_USERS_CSV_PATH", "/somewhere/users.csv")
-    monkeypatch.setattr(seed, "get_settings", lambda: Settings())
+    monkeypatch.delenv("API_JWT_SECRET")
+    monkeypatch.delenv("API_JWT_EXPIRE_MINUTES")
+    monkeypatch.setattr(seed, "get_seed_settings", lambda: SeedSettings())
     monkeypatch.setattr(seed, "get_engine", lambda: create_engine("sqlite://"))
     calls = []
 

@@ -4,7 +4,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from api.config import Settings, get_settings
+from api.config import (
+    DatabaseSettings,
+    SeedSettings,
+    Settings,
+    get_database_settings,
+    get_seed_settings,
+    get_settings,
+)
 from api.main import app
 from api.tests.conftest import TEST_JWT_EXPIRE_MINUTES, TEST_JWT_SECRET
 
@@ -121,7 +128,7 @@ def test_seeding_is_off_by_default(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("API_SEED_USERS", raising=False)
     monkeypatch.delenv("API_USERS_CSV_PATH", raising=False)
 
-    settings = Settings()
+    settings = SeedSettings()
 
     assert settings.seed_users is False
     assert settings.users_csv_path == Path("/data/users_export.csv")
@@ -134,7 +141,36 @@ def test_seed_settings_are_read_from_the_environment(
     monkeypatch.setenv("API_SEED_USERS", "true")
     monkeypatch.setenv("API_USERS_CSV_PATH", "/tmp/users.csv")
 
-    settings = Settings()
+    settings = SeedSettings()
 
     assert settings.seed_users is True
     assert settings.users_csv_path == Path("/tmp/users.csv")
+
+
+def test_the_seed_step_needs_no_token_settings(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.delenv("API_JWT_SECRET")
+    monkeypatch.delenv("API_JWT_EXPIRE_MINUTES")
+    get_seed_settings.cache_clear()
+
+    assert get_seed_settings().database_url == DATABASE_URL
+    get_seed_settings.cache_clear()
+
+
+def test_the_database_connection_needs_no_token_settings(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("API_DATABASE_URL", DATABASE_URL)
+    monkeypatch.delenv("API_JWT_SECRET")
+    monkeypatch.delenv("API_JWT_EXPIRE_MINUTES")
+    get_database_settings.cache_clear()
+
+    assert get_database_settings().database_url == DATABASE_URL
+    get_database_settings.cache_clear()
+
+
+def test_the_api_has_no_seed_settings():
+    assert not set(Settings.model_fields) & {"seed_users", "users_csv_path"}
+    assert set(DatabaseSettings.model_fields) == {"database_url"}

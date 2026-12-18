@@ -4,7 +4,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from api.config import get_settings
+from api.config import get_seed_settings
 from api.data_access.users import UserSeedRepository
 from api.db import get_engine
 from api.services.seed import (
@@ -36,7 +36,7 @@ def main() -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
-    settings = get_settings()
+    settings = get_seed_settings()
     if not settings.seed_users:
         logger.info("User seeding is disabled (API_SEED_USERS is not true).")
         return 0

@@ -32,6 +32,10 @@ The schema belongs to the init scripts in `services/postgres/`. The API never cr
 ## Settings
 
 All settings come from environment variables that start with `API_`. They are documented in `.env.example`.
+Each part reads only what it needs. The API needs `API_DATABASE_URL`,
+`API_JWT_SECRET` and `API_JWT_EXPIRE_MINUTES`. The seed step needs
+`API_DATABASE_URL`, `API_SEED_USERS` and `API_USERS_CSV_PATH`, and no
+token settings, so its container never holds the signing secret.
 
 | Variable | Meaning |
 |---|---|
@@ -159,6 +163,7 @@ and the API starts only after it has finished successfully. Only that
 service mounts `data/`, so the API container never sees the plain-text
 passwords. It does nothing unless `API_SEED_USERS=true`, which is meant
 for development machines: every seeded user shares one known password.
+It also gets no token settings, because it never signs a token.
 
 It is safe to run again. A user whose email already exists (deleted
 ones included) is skipped together with their permissions, so changes

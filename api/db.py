@@ -4,13 +4,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import api.data_access.soft_delete  # noqa: F401
-from api.config import get_settings
+from api.config import get_database_settings
 
 
 @lru_cache
 def get_engine():
     return create_engine(
-        get_settings().database_url,
+        get_database_settings().database_url,
         pool_pre_ping=True,
         connect_args={"connect_timeout": 3},
     )
