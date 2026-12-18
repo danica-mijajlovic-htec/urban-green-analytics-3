@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from api.authorization import EVERY_FARM
 from api.exceptions import NotFoundError, UnprocessableError
 from api.schemas.harvests import HarvestCreate, HarvestUpdate
 from api.services.harvests import HarvestService
@@ -11,7 +12,9 @@ NOW = 1_800_000_000
 
 
 def make_service(store: FakeHarvestStore | None = None) -> HarvestService:
-    return HarvestService(store or FakeHarvestStore(), clock=lambda: NOW)
+    return HarvestService(
+        store or FakeHarvestStore(), clock=lambda: NOW, writable=EVERY_FARM
+    )
 
 
 def new_harvest(**changes) -> HarvestCreate:

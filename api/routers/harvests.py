@@ -2,8 +2,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
+from api.authorization import Access
 from api.data_access.harvests import HarvestRepository, get_harvest_repository
 from api.routers.params import ResourceId
+from api.routers.permissions import CurrentPrincipal
 from api.schemas.errors import error_responses
 from api.schemas.harvests import (
     HarvestCreate,
@@ -19,8 +21,11 @@ router = APIRouter(prefix="/harvests", tags=["harvests"])
 
 def get_harvest_service(
     repository: Annotated[HarvestRepository, Depends(get_harvest_repository)],
+    principal: CurrentPrincipal,
 ) -> HarvestService:
-    return HarvestService(repository)
+    return HarvestService(
+        repository, writable=principal.farms_for("harvests", Access.WRITE)
+    )
 
 
 ServiceDep = Annotated[HarvestService, Depends(get_harvest_service)]

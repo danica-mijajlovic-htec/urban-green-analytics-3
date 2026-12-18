@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from api.exceptions import NotFoundError, UnprocessableError
+from api.authorization import FarmScope
+from api.exceptions import ForbiddenError, NotFoundError, UnprocessableError
 from api.schemas.harvests import (
     HarvestCreate,
     HarvestFilters,
@@ -55,10 +56,16 @@ def harvest_to_read(harvest: Any) -> HarvestRead:
 
 class HarvestService:
     def __init__(
-        self, store: HarvestStore, clock: Callable[[], int] = now_epoch
+        self,
+        store: HarvestStore,
+        clock: Callable[[], int] = now_epoch,
+        *,
+        writable: FarmScope,
     ) -> None:
         self.store = store
         self.clock = clock
+        # The farms where the caller may create, change or delete.
+        self.writable = writable
 
     def list_harvests(self, filters: HarvestFilters) -> Page[HarvestRead]:
         harvests, total = self.store.list_harvests(
@@ -89,6 +96,7 @@ class HarvestService:
         now = self.clock()
         _ensure_harvested_before(values["harvested_at"], now)
         self._ensure_references_exist(values)
+        self._ensure_writable(values["farm_id"])
         harvest = self.store.add_harvest(
             {**values, "created_at": now, "updated_at": now}
         )
@@ -98,6 +106,7 @@ class HarvestService:
         current = self.store.get_harvest(harvest_id)
         if current is None:
             raise _not_found(harvest_id)
+        self._ensure_writable(current.farm_id)
         values = data.model_dump(exclude_unset=True)
         if "harvested_at" in values:
             _ensure_harvested_before(values["harvested_at"], current.created_at)
@@ -109,9 +118,19 @@ class HarvestService:
         return harvest_to_read(harvest)
 
     def delete_harvest(self, harvest_id: int) -> None:
-        if self.store.get_harvest(harvest_id) is None:
+        current = self.store.get_harvest(harvest_id)
+        if current is None:
             raise _not_found(harvest_id)
+        self._ensure_writable(current.farm_id)
         self.store.soft_delete_harvest(harvest_id, self.clock())
+
+    def _ensure_writable(self, farm_id: int) -> None:
+        # Only reached for a farm the caller can see, so a 403 here
+        # reveals nothing they don't already know.
+        if not self.writable.includes(farm_id):
+            raise ForbiddenError(
+                "Your roles don't allow changing harvests on this farm."
+            )
 
     def _ensure_references_exist(self, values: dict[str, Any]) -> None:
         problems = [

@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 import api.data_access.soft_delete  # noqa: F401
 from api.authorization import EVERY_FARM, FarmScope
 from api.data_access.harvests import HarvestRepository
-from api.exceptions import NotFoundError
+from api.exceptions import ForbiddenError, NotFoundError, UnprocessableError
 from api.models import Base, Crop, Farm, Harvest, QualityGrade
-from api.schemas.harvests import HarvestFilters
+from api.schemas.harvests import HarvestCreate, HarvestFilters, HarvestUpdate
 from api.services.harvests import HarvestService
 
 TIMES = {"created_at": 1000, "updated_at": 1000}
@@ -80,7 +80,9 @@ def service():
             )
             session.commit()
             yield HarvestService(
-                HarvestRepository(session, scope=EVERY_FARM), clock=lambda: 2000
+                HarvestRepository(session, scope=EVERY_FARM),
+                clock=lambda: 2000,
+                writable=EVERY_FARM,
             )
     finally:
         engine.dispose()
@@ -117,12 +119,14 @@ def test_harvest_of_deleted_farm_loads_with_deleted_flag(service):
     assert harvest_read.crop.deleted is False
 
 
-def scoped(service: HarvestService, *farm_ids: int) -> HarvestService:
-    """The same data, seen by a caller who may read only `farm_ids`."""
-    repository = HarvestRepository(
-        service.store.session, scope=FarmScope(frozenset(farm_ids))
-    )
-    return HarvestService(repository, clock=lambda: 2000)
+def scoped(
+    service: HarvestService, *farm_ids: int, writable: FarmScope | None = None
+) -> HarvestService:
+    """The same data, seen by a caller who reads only `farm_ids` and
+    writes `writable` (by default the same farms)."""
+    scope = FarmScope(frozenset(farm_ids))
+    repository = HarvestRepository(service.store.session, scope=scope)
+    return HarvestService(repository, clock=lambda: 2000, writable=writable or scope)
 
 
 def test_the_list_and_its_total_stay_inside_the_scope(service):
@@ -160,3 +164,39 @@ def test_an_empty_scope_sees_nothing(service):
     page = scoped(service).list_harvests(HarvestFilters())
 
     assert (ids(page), page.total) == ([], 0)
+
+
+NEW = {
+    "farm_id": 1,
+    "crop_id": 1,
+    "quality_grade_id": 1,
+    "weight_kg": 10,
+    "harvested_at": 100,
+}
+READS_ONLY = FarmScope(frozenset())
+
+
+def test_a_caller_who_only_reads_a_farm_may_not_change_its_harvests(service):
+    reader = scoped(service, 1, writable=READS_ONLY)
+
+    with pytest.raises(ForbiddenError):
+        reader.update_harvest(1, HarvestUpdate(weight_kg=11))
+    with pytest.raises(ForbiddenError):
+        reader.delete_harvest(1)
+    with pytest.raises(ForbiddenError):
+        reader.create_harvest(HarvestCreate(**NEW))
+    assert reader.get_harvest(1).id == 1
+
+
+def test_a_caller_who_writes_a_farm_may_change_its_harvests(service):
+    writer = scoped(service, 1)
+
+    assert float(writer.update_harvest(1, HarvestUpdate(weight_kg=11)).weight_kg) == 11
+    assert writer.create_harvest(HarvestCreate(**NEW)).farm.id == 1
+
+
+def test_an_unknown_farm_is_422_before_any_403(service):
+    with pytest.raises(UnprocessableError):
+        scoped(service, 1, writable=READS_ONLY).create_harvest(
+            HarvestCreate(**{**NEW, "farm_id": 999})
+        )
