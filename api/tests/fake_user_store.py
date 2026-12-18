@@ -24,6 +24,7 @@ class FakeUserStore:
                 is_deleted=False,
             ),
         }
+        self.permissions = {1: [("admin", None)], 2: [("operator", 2)]}
 
     def find_user_by_email(self, email):
         return next(
@@ -38,3 +39,6 @@ class FakeUserStore:
     def get_user(self, user_id):
         user = self.users.get(user_id)
         return user if user and not user.is_deleted else None
+
+    def get_permissions(self, user_id):
+        return self.permissions.get(user_id, [])

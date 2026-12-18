@@ -86,10 +86,13 @@ def test_a_deleted_user_cannot_log_in(service, store):
         service.login("erika@example.com", PASSWORD)
 
 
-def test_a_valid_token_gives_its_user(service):
-    token = service.login("erika@example.com", PASSWORD).access_token
+def test_a_valid_token_gives_its_role_and_farms(service):
+    token = service.login("max@example.com", PASSWORD).access_token
 
-    assert service.current_user(token).email == "erika@example.com"
+    principal = service.current_user(token)
+
+    assert principal.user_id == 2
+    assert principal.grants == {("operator", 2)}
 
 
 def tampered(token: str) -> str:
