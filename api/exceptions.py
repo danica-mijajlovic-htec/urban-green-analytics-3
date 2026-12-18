@@ -35,3 +35,10 @@ class UnauthorizedError(AppError):
     status_code = 401
     code = "unauthorized"
     headers = {"WWW-Authenticate": "Bearer"}
+
+
+class ForbiddenError(AppError):
+    """None of the user's roles allows this kind of request."""
+
+    status_code = 403
+    code = "forbidden"
