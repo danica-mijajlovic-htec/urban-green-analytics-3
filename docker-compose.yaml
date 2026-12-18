@@ -27,6 +27,25 @@ services:
       retries: 12
       start_period: 120s
   
+  seed-operational-users:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: "no"
+    environment:
+      API_DATABASE_URL: ${API_DATABASE_URL}
+    volumes:
+      - ./data/users_export.csv:/data/users_export.csv:ro
+    command:
+      - python
+      - -m
+      - api.seed_users
+      - --csv
+      - /data/users_export.csv
+    depends_on:
+      postgres-operational-db:
+        condition: service_healthy
+
   fastapi-operational-api:
     build:
       context: .
@@ -35,13 +54,15 @@ services:
     restart: unless-stopped
     environment:
       API_DATABASE_URL: ${API_DATABASE_URL}
-      API_JWT_SECRET_KEY: ${API_JWT_SECRET_KEY:?JWT secret is required}
+      API_JWT_SECRET_KEY: ${API_JWT_SECRET_KEY:-}
       API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       postgres-operational-db:
         condition: service_healthy
+      seed-operational-users:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
       interval: 10s

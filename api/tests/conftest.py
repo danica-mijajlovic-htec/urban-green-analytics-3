@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from api.config import get_settings
+from api.config import get_database_settings, get_settings
 from api.data_access.farms import get_farm_repository
 from api.data_access.sensors import get_sensor_repository
 from api.main import app
@@ -19,10 +19,12 @@ def jwt_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("API_JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30")
 
     get_settings.cache_clear()
+    get_database_settings.cache_clear()
 
     yield
 
     get_settings.cache_clear()
+    get_database_settings.cache_clear()
 
 
 @pytest.fixture

@@ -135,3 +135,42 @@ The tests never need a running database. In a test, FastAPI's `dependency_overri
 ## CI
 
 Every pull request to `main` runs the `test` job in `.github/workflows/lint.yaml`. It fails when a test fails or coverage drops below 90%.
+
+## User seeding
+
+Development user accounts are imported from `data/users_export.csv`
+by the `seed-operational-users` Docker Compose service.
+
+The seed service runs after PostgreSQL becomes healthy and before
+the operational API starts.
+
+A separate one-shot service is used instead of API startup logic
+to keep database initialization separate from request handling
+and avoid running the seed in every API worker.
+
+The seed process:
+
+- Validates the CSV structure, roles and farm assignments.
+- Hashes passwords using Argon2id before storing them.
+- Creates users and their permissions in a single transaction.
+- Uses a PostgreSQL transaction-level advisory lock to prevent
+  concurrent seed execution.
+- Skips existing users, including soft-deleted accounts,
+  without changing their passwords or permissions.
+
+The seed service receives only the database connection settings.
+It does not need access to the JWT signing secret.
+
+### Running the seed again
+
+To run the seed manually:
+
+```bash
+docker compose run --rm seed-operational-users
+```
+
+Running the seed repeatedly does not modify existing accounts
+or create duplicate permissions.
+
+The CSV contains development-only credentials and must not be
+used to initialize production user accounts.

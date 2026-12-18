@@ -2,7 +2,13 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from api.config import Settings, get_settings
+from api.config import (
+    DatabaseSettings,
+    Settings,
+    get_database_settings,
+    get_settings,
+)
+from api.db import get_engine
 from api.main import app
 
 
@@ -136,3 +142,63 @@ def test_app_does_not_start_without_jwt_secret_key(monkeypatch):
         error["loc"] == ("jwt_secret_key",)
         for error in exc_info.value.errors(include_input=False)
     )
+
+
+def test_database_settings_do_not_require_jwt_secret(monkeypatch):
+    monkeypatch.setenv(
+        "API_DATABASE_URL",
+        "postgresql+psycopg://test:test@localhost/test",
+    )
+    monkeypatch.delenv("API_JWT_SECRET_KEY", raising=False)
+
+    settings = DatabaseSettings()
+
+    assert settings.database_url == ("postgresql+psycopg://test:test@localhost/test")
+    assert not hasattr(settings, "jwt_secret_key")
+    assert not hasattr(settings, "jwt_access_token_expire_minutes")
+
+
+def test_database_settings_require_database_url(monkeypatch):
+    monkeypatch.delenv("API_DATABASE_URL", raising=False)
+
+    with pytest.raises(ValidationError) as exc_info:
+        DatabaseSettings()
+
+    assert any(
+        error["loc"] == ("database_url",)
+        for error in exc_info.value.errors(include_input=False)
+    )
+
+
+def test_get_database_settings_without_jwt_secret(monkeypatch):
+    monkeypatch.setenv(
+        "API_DATABASE_URL",
+        "postgresql+psycopg://test:test@localhost/test",
+    )
+    monkeypatch.delenv("API_JWT_SECRET_KEY", raising=False)
+
+    settings = get_database_settings()
+
+    assert isinstance(settings, DatabaseSettings)
+    assert settings is get_database_settings()
+
+
+def test_create_database_engine_without_jwt_secret(monkeypatch):
+    monkeypatch.setenv(
+        "API_DATABASE_URL",
+        "postgresql+psycopg://test:test@localhost/test",
+    )
+    monkeypatch.delenv("API_JWT_SECRET_KEY", raising=False)
+
+    get_engine.cache_clear()
+    get_database_settings.cache_clear()
+
+    engine = get_engine()
+
+    try:
+        assert engine.url.database == "test"
+        assert engine.url.drivername == "postgresql+psycopg"
+    finally:
+        engine.dispose()
+        get_engine.cache_clear()
+        get_database_settings.cache_clear()
