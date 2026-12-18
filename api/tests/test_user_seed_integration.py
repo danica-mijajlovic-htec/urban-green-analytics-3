@@ -9,6 +9,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from api.data_access.auth import AuthRepository
 from api.models import Farm, Role, User, UserPermission
 from api.security import verify_password
 from api.seed_users import run_seed
@@ -318,3 +319,30 @@ def test_seed_rejects_deleted_references(postgres_engine, seed_csv, delete_state
         run_seed(seed_csv, postgres_engine)
 
     assert database_snapshot(postgres_engine) == ([], [])
+
+
+def test_auth_repository_finds_only_active_users(postgres_engine, seed_csv):
+    run_seed(seed_csv, postgres_engine)
+
+    with Session(postgres_engine) as session:
+        repository = AuthRepository(session)
+
+        user = repository.get_by_email("operator@example.com")
+
+        assert user is not None
+
+        user_id = user.id
+
+        assert repository.get_by_id(user_id) is not None
+        assert repository.get_by_email("missing@example.com") is None
+        assert repository.get_by_id(999999) is None
+
+        user.is_deleted = True
+
+        session.commit()
+
+    with Session(postgres_engine) as session:
+        repository = AuthRepository(session)
+
+        assert repository.get_by_email("operator@example.com") is None
+        assert repository.get_by_id(user_id) is None

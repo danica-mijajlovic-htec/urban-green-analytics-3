@@ -1,0 +1,31 @@
+meta {
+  name: Login
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/login
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{loginEmail}}
+  password: {{loginPassword}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.token_type: eq bearer
+}
+
+script:pre-request {
+  bru.setVar("accessToken", "");
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("accessToken", res.getBody().access_token);
+  }
+}

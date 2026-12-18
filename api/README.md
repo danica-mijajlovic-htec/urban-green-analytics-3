@@ -174,3 +174,44 @@ or create duplicate permissions.
 
 The CSV contains development-only credentials and must not be
 used to initialize production user accounts.
+
+## Authentication
+
+All operational API endpoints require a valid JWT access token.
+Health, login and interactive API documentation remain public.
+
+The login endpoint is `POST /v1/login` and accepts an
+`application/x-www-form-urlencoded` body with `username` (the user's
+email address) and `password`.
+
+Passwords are verified using Argon2id. Unknown users are checked
+against a dummy hash to reduce credential enumeration through
+timing differences.
+
+JWTs are signed with HS256 and have a configurable expiration.
+The signing key and token lifetime are configured through
+environment variables documented in `.env.example`.
+
+The authentication middleware validates the token before request
+processing. A FastAPI dependency loads the active user and exposes
+the OAuth2 security scheme in the OpenAPI documentation.
+
+The API does not maintain server-side login sessions. Expired
+tokens must be replaced by logging in again.
+
+### Swagger
+
+Open `/docs`, click Authorize, and enter the email and password
+of a seeded development user.
+
+### Bruno
+
+Select the local environment and configure `loginPassword` as
+a secret using the development password from the seed data.
+
+Run the Login request before the remaining requests. The access
+token is stored in a runtime variable, and requests inherit
+Bearer authentication from the collection.
+
+Run Login again when the token expires. Do not commit or log
+passwords, access tokens or JWT signing secrets.

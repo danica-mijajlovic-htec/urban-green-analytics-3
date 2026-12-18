@@ -4,7 +4,9 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
+from starlette.authentication import AuthenticationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.requests import HTTPConnection
 
 from api.exceptions import AppError
 from api.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
@@ -19,6 +21,7 @@ CHECK_VIOLATION = "23514"
 HTTP_ERROR_CODES = {
     status.HTTP_404_NOT_FOUND: "not_found",
     status.HTTP_405_METHOD_NOT_ALLOWED: "method_not_allowed",
+    status.HTTP_401_UNAUTHORIZED: "unauthorized",
 }
 
 
@@ -36,6 +39,18 @@ def _error_response(
         status_code=status_code,
         content=body.model_dump(mode="json"),
         headers=headers,
+    )
+
+
+def authentication_error_handler(
+    conn: HTTPConnection,
+    exc: AuthenticationError,
+) -> JSONResponse:
+    return _error_response(
+        status.HTTP_401_UNAUTHORIZED,
+        "unauthorized",
+        "Invalid authentication credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
 
