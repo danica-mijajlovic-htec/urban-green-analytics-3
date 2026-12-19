@@ -34,6 +34,7 @@ class FakeFarmSensorStore:
     def list_farms(
         self,
         *,
+        farm_scope=None,
         limit,
         offset,
         city_id,
@@ -41,7 +42,11 @@ class FakeFarmSensorStore:
         growing_system_type_id,
         name,
     ):
-        rows = [f for f in self.farms.values() if not f.is_deleted]
+        rows = [
+            f
+            for f in self.farms.values()
+            if not f.is_deleted and (farm_scope is None or f.id in farm_scope)
+        ]
         if city_id is not None:
             rows = [f for f in rows if f.city_id == city_id]
         if infrastructure_type_id is not None:
@@ -56,9 +61,17 @@ class FakeFarmSensorStore:
             rows = [f for f in rows if name.lower() in f.name.lower()]
         return rows[offset : offset + limit], len(rows)
 
-    def get_farm(self, farm_id):
+    def get_farm(self, farm_id, *, farm_scope=None):
         farm = self.farms.get(farm_id)
-        return farm if farm and not farm.is_deleted else None
+        return (
+            farm
+            if (
+                farm
+                and not farm.is_deleted
+                and (farm_scope is None or farm.id in farm_scope)
+            )
+            else None
+        )
 
     def find_farm_by_name(self, name):
         return next((f for f in self.farms.values() if f.name == name), None)
@@ -78,8 +91,8 @@ class FakeFarmSensorStore:
         self.farms[farm.id] = farm
         return farm
 
-    def update_farm(self, farm_id, values: dict[str, Any]):
-        farm = self.get_farm(farm_id)
+    def update_farm(self, farm_id, values: dict[str, Any], *, farm_scope=None):
+        farm = self.get_farm(farm_id, farm_scope=farm_scope)
         if farm is None:
             return None
         for field, value in values.items():
@@ -87,8 +100,10 @@ class FakeFarmSensorStore:
         self._attach_farm(farm)
         return farm
 
-    def soft_delete_farm(self, farm_id, now):
-        farm = self.farms[farm_id]
+    def soft_delete_farm(self, farm_id, now, *, farm_scope=None):
+        farm = self.get_farm(farm_id, farm_scope=farm_scope)
+        if farm is None:
+            return
         farm.is_deleted = True
         farm.updated_at = now
         for sensor in self.sensors.values():
@@ -107,17 +122,29 @@ class FakeFarmSensorStore:
 
     # ----- sensors -----
 
-    def list_sensors(self, *, limit, offset, farm_id, sensor_type_id):
-        rows = [s for s in self.sensors.values() if not s.is_deleted]
+    def list_sensors(self, *, farm_scope=None, limit, offset, farm_id, sensor_type_id):
+        rows = [
+            s
+            for s in self.sensors.values()
+            if not s.is_deleted and (farm_scope is None or s.farm_id in farm_scope)
+        ]
         if farm_id is not None:
             rows = [s for s in rows if s.farm_id == farm_id]
         if sensor_type_id is not None:
             rows = [s for s in rows if s.sensor_type_id == sensor_type_id]
         return rows[offset : offset + limit], len(rows)
 
-    def get_sensor(self, sensor_id):
+    def get_sensor(self, sensor_id, *, farm_scope=None):
         sensor = self.sensors.get(sensor_id)
-        return sensor if sensor and not sensor.is_deleted else None
+        return (
+            sensor
+            if (
+                sensor
+                and not sensor.is_deleted
+                and (farm_scope is None or sensor.farm_id in farm_scope)
+            )
+            else None
+        )
 
     def find_sensor_by_serial(self, serial_number):
         return next(
@@ -138,8 +165,8 @@ class FakeFarmSensorStore:
         self.sensors[sensor.id] = sensor
         return sensor
 
-    def update_sensor(self, sensor_id, values: dict[str, Any]):
-        sensor = self.get_sensor(sensor_id)
+    def update_sensor(self, sensor_id, values: dict[str, Any], *, farm_scope=None):
+        sensor = self.get_sensor(sensor_id, farm_scope=farm_scope)
         if sensor is None:
             return None
         for field, value in values.items():
@@ -147,7 +174,9 @@ class FakeFarmSensorStore:
         sensor.sensor_type = self.sensor_types[sensor.sensor_type_id]
         return sensor
 
-    def soft_delete_sensor(self, sensor_id, now):
-        sensor = self.sensors[sensor_id]
+    def soft_delete_sensor(self, sensor_id, now, *, farm_scope=None):
+        sensor = self.get_sensor(sensor_id, farm_scope=farm_scope)
+        if sensor is None:
+            return
         sensor.is_deleted = True
         sensor.updated_at = now

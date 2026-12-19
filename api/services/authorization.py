@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from api.authorization_types import FarmScope, PermissionGrant
 from api.exceptions import ForbiddenError
 
 
@@ -53,14 +54,6 @@ SCOPED_RESOURCES = frozenset(
         Resource.HARVESTS,
     }
 )
-
-type FarmScope = frozenset[int] | None
-
-
-@dataclass(frozen=True, slots=True)
-class PermissionGrant:
-    role: str
-    farm_id: int | None
 
 
 @dataclass(frozen=True, slots=True)

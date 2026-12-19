@@ -35,12 +35,12 @@ def clock():
 
 @pytest.fixture
 def farms(store, clock) -> FarmService:
-    return FarmService(store, clock)
+    return FarmService(store, clock, farm_scope=None)
 
 
 @pytest.fixture
 def sensors(store, clock) -> SensorService:
-    return SensorService(store, clock)
+    return SensorService(store, clock, farm_scope=None)
 
 
 def new_sensor(farm_id: int, serial: str) -> SensorCreate:
@@ -111,7 +111,9 @@ def test_deleting_a_farm_deletes_its_sensors_in_the_same_step(farms, sensors, st
 
 def test_update_is_404_if_the_farm_vanishes_meanwhile(farms, store, monkeypatch):
     farm = farms.create_farm(NEW_FARM)
-    monkeypatch.setattr(store, "update_farm", lambda farm_id, values: None)
+    monkeypatch.setattr(
+        store, "update_farm", lambda farm_id, values, *, farm_scope: None
+    )
 
     with pytest.raises(NotFoundError):
         farms.update_farm(farm.id, FarmUpdate(growing_beds=5))

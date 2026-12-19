@@ -4,9 +4,9 @@ from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from api.authorization_types import PermissionGrant
 from api.db import get_session
 from api.models import Role, User, UserPermission
-from api.services.authorization import PermissionGrant
 
 
 class UserRepository:

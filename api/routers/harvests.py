@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.harvests import HarvestRepository, get_harvest_repository
+from api.routers.authorization import ScopeDep, requires
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.harvests import (
@@ -12,15 +13,20 @@ from api.schemas.harvests import (
     HarvestUpdate,
 )
 from api.schemas.pagination import Page
+from api.services.authorization import Action, Resource
 from api.services.harvests import HarvestService
 
 router = APIRouter(prefix="/harvests", tags=["harvests"])
 
 
 def get_harvest_service(
-    repository: Annotated[HarvestRepository, Depends(get_harvest_repository)],
+    scope: ScopeDep,
+    repository: Annotated[
+        HarvestRepository,
+        Depends(get_harvest_repository),
+    ],
 ) -> HarvestService:
-    return HarvestService(repository)
+    return HarvestService(repository, farm_scope=scope)
 
 
 ServiceDep = Annotated[HarvestService, Depends(get_harvest_service)]
@@ -32,6 +38,7 @@ ServiceDep = Annotated[HarvestService, Depends(get_harvest_service)]
     summary="List harvests",
     responses=error_responses(422),
 )
+@requires(Resource.HARVESTS, Action.READ)
 def list_harvests(filters: Annotated[HarvestFilters, Query()], service: ServiceDep):
     """List harvests, newest harvest first by default.
 
@@ -48,8 +55,9 @@ def list_harvests(filters: Annotated[HarvestFilters, Query()], service: ServiceD
     status_code=status.HTTP_201_CREATED,
     response_model=HarvestRead,
     summary="Log a harvest",
-    responses=error_responses(422),
+    responses=error_responses(404, 422),
 )
+@requires(Resource.HARVESTS, Action.WRITE)
 def create_harvest(
     data: HarvestCreate,
     request: Request,
@@ -74,6 +82,7 @@ def create_harvest(
     summary="Get a harvest",
     responses=error_responses(404, 422),
 )
+@requires(Resource.HARVESTS, Action.READ)
 def get_harvest(harvest_id: ResourceId, service: ServiceDep):
     return service.get_harvest(harvest_id)
 
@@ -84,6 +93,7 @@ def get_harvest(harvest_id: ResourceId, service: ServiceDep):
     summary="Update a harvest",
     responses=error_responses(404, 422),
 )
+@requires(Resource.HARVESTS, Action.WRITE)
 def update_harvest(harvest_id: ResourceId, data: HarvestUpdate, service: ServiceDep):
     """Change only the fields that are sent.
 
@@ -99,6 +109,7 @@ def update_harvest(harvest_id: ResourceId, data: HarvestUpdate, service: Service
     summary="Delete a harvest",
     responses=error_responses(404, 422),
 )
+@requires(Resource.HARVESTS, Action.WRITE)
 def delete_harvest(harvest_id: ResourceId, service: ServiceDep):
     """Mark the harvest as deleted. It no longer appears anywhere."""
     service.delete_harvest(harvest_id)

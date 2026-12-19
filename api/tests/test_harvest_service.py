@@ -11,7 +11,9 @@ NOW = 1_800_000_000
 
 
 def make_service(store: FakeHarvestStore | None = None) -> HarvestService:
-    return HarvestService(store or FakeHarvestStore(), clock=lambda: NOW)
+    return HarvestService(
+        store or FakeHarvestStore(), clock=lambda: NOW, farm_scope=None
+    )
 
 
 def new_harvest(**changes) -> HarvestCreate:
@@ -101,7 +103,7 @@ def test_update_and_delete_of_a_missing_harvest_raise_not_found():
 class HarvestDeletedMeanwhileStore(FakeHarvestStore):
     """The harvest is there when checked, but gone when updated."""
 
-    def update_harvest(self, harvest_id, values):
+    def update_harvest(self, harvest_id, values, *, farm_scope):
         return None
 
 

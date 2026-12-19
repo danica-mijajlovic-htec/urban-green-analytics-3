@@ -19,7 +19,9 @@ def store() -> FakeFarmSensorStore:
 def services(store):
     ticks = itertools.count(100, 100)
     clock = lambda: next(ticks)  # noqa: E731
-    return FarmService(store, clock), SensorService(store, clock)
+    return FarmService(store, clock, farm_scope=None), SensorService(
+        store, clock, farm_scope=None
+    )
 
 
 def test_timestamps_follow_create_update_delete(services, store):
@@ -72,7 +74,9 @@ def test_update_is_404_if_the_sensor_vanishes_meanwhile(services, store, monkeyp
     sensor = sensors.create_sensor(
         SensorCreate(farm_id=farm.id, sensor_type_id=1, serial_number="S-1")
     )
-    monkeypatch.setattr(store, "update_sensor", lambda sensor_id, values: None)
+    monkeypatch.setattr(
+        store, "update_sensor", lambda sensor_id, values, *, farm_scope: None
+    )
 
     with pytest.raises(NotFoundError):
         sensors.update_sensor(sensor.id, SensorUpdate(sensor_type_id=2))

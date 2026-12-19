@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from api.authorization_types import PermissionGrant
 from api.services.passwords import password_hash
 
 PASSWORD = "urbangreen"
@@ -38,3 +39,8 @@ class FakeUserStore:
     def get_user(self, user_id):
         user = self.users.get(user_id)
         return user if user and not user.is_deleted else None
+
+    def list_permission_grants(self, user_id):
+        if user_id == 1 and self.get_user(user_id) is not None:
+            return (PermissionGrant("admin", None),)
+        return ()
