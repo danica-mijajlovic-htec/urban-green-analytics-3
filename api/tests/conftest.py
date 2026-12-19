@@ -9,9 +9,11 @@ from sqlalchemy.ext.compiler import compiles
 from api.config import get_database_settings, get_settings
 from api.data_access.farms import get_farm_repository
 from api.data_access.sensors import get_sensor_repository
+from api.data_access.users import get_user_repository
 from api.main import app
 from api.routers.auth import get_current_user
 from api.tests.fake_farm_store import FakeFarmSensorStore
+from api.tests.fake_user_store import FakeUserStore
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256"
 
@@ -36,6 +38,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
         id=1, email="tester@example.com"
     )
+    users = FakeUserStore()
+    app.dependency_overrides[get_user_repository] = lambda: users
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

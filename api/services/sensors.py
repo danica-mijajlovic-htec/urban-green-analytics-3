@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from api.authorization_types import FarmScope
 from api.exceptions import ConflictError, NotFoundError, UnprocessableError
 from api.schemas.pagination import Page
 from api.schemas.sensors import (
@@ -16,13 +17,14 @@ class SensorStore(Protocol):
     def list_sensors(
         self,
         *,
+        farm_scope: FarmScope,
         limit: int,
         offset: int,
         farm_id: int | None,
         sensor_type_id: int | None,
     ) -> tuple[list[Any], int]: ...
 
-    def get_sensor(self, sensor_id: int) -> Any | None: ...
+    def get_sensor(self, sensor_id: int, *, farm_scope: FarmScope) -> Any | None: ...
 
     def find_sensor_by_serial(self, serial_number: str) -> Any | None: ...
 
@@ -32,20 +34,30 @@ class SensorStore(Protocol):
 
     def add_sensor(self, values: dict[str, Any]) -> Any: ...
 
-    def update_sensor(self, sensor_id: int, values: dict[str, Any]) -> Any | None: ...
+    def update_sensor(
+        self, sensor_id: int, values: dict[str, Any], *, farm_scope: FarmScope
+    ) -> Any | None: ...
 
-    def soft_delete_sensor(self, sensor_id: int, now: int) -> None: ...
+    def soft_delete_sensor(
+        self, sensor_id: int, now: int, *, farm_scope: FarmScope
+    ) -> None: ...
 
 
 class SensorService:
     def __init__(
-        self, store: SensorStore, clock: Callable[[], int] = now_epoch
+        self,
+        store: SensorStore,
+        clock: Callable[[], int] = now_epoch,
+        *,
+        farm_scope: FarmScope,
     ) -> None:
         self.store = store
+        self.farm_scope = farm_scope
         self.clock = clock
 
     def list_sensors(self, filters: SensorFilters) -> Page[SensorRead]:
         sensors, total = self.store.list_sensors(
+            farm_scope=self.farm_scope,
             limit=filters.limit,
             offset=filters.offset,
             farm_id=filters.farm_id,
@@ -59,7 +71,7 @@ class SensorService:
         )
 
     def get_sensor(self, sensor_id: int) -> SensorRead:
-        sensor = self.store.get_sensor(sensor_id)
+        sensor = self.store.get_sensor(sensor_id, farm_scope=self.farm_scope)
         if sensor is None:
             raise _not_found(sensor_id)
         return SensorRead.model_validate(sensor)
@@ -84,7 +96,7 @@ class SensorService:
         return SensorRead.model_validate(sensor)
 
     def update_sensor(self, sensor_id: int, data: SensorUpdate) -> SensorRead:
-        if self.store.get_sensor(sensor_id) is None:
+        if self.store.get_sensor(sensor_id, farm_scope=self.farm_scope) is None:
             raise _not_found(sensor_id)
         values = data.model_dump(exclude_unset=True)
         type_id = values.get("sensor_type_id")
@@ -96,15 +108,17 @@ class SensorService:
         if "serial_number" in values:
             self._ensure_serial_is_free(values["serial_number"], own_id=sensor_id)
         values["updated_at"] = self.clock()
-        sensor = self.store.update_sensor(sensor_id, values)
+        sensor = self.store.update_sensor(sensor_id, values, farm_scope=self.farm_scope)
         if sensor is None:
             raise _not_found(sensor_id)
         return SensorRead.model_validate(sensor)
 
     def delete_sensor(self, sensor_id: int) -> None:
-        if self.store.get_sensor(sensor_id) is None:
+        if self.store.get_sensor(sensor_id, farm_scope=self.farm_scope) is None:
             raise _not_found(sensor_id)
-        self.store.soft_delete_sensor(sensor_id, self.clock())
+        self.store.soft_delete_sensor(
+            sensor_id, self.clock(), farm_scope=self.farm_scope
+        )
 
     def _ensure_serial_is_free(
         self, serial_number: str, own_id: int | None = None

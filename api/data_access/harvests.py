@@ -1,9 +1,11 @@
 from typing import Annotated, Any
 
 from fastapi import Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization_types import FarmScope
+from api.data_access.scope import farm_scope_condition
 from api.db import get_session
 from api.models import Crop, Farm, Harvest, QualityGrade
 
@@ -27,6 +29,7 @@ class HarvestRepository:
     def list_harvests(
         self,
         *,
+        farm_scope: FarmScope,
         limit: int,
         offset: int,
         farm_id: int | None,
@@ -36,7 +39,10 @@ class HarvestRepository:
         harvested_to: int | None,
         sort: str,
     ) -> tuple[list[Harvest], int]:
-        conditions = [Harvest.is_deleted.is_(False)]
+        conditions = [
+            Harvest.is_deleted.is_(False),
+            farm_scope_condition(Harvest.farm_id, farm_scope),
+        ]
         if farm_id is not None:
             conditions.append(Harvest.farm_id == farm_id)
         if crop_id is not None:
@@ -58,10 +64,12 @@ class HarvestRepository:
         ).all()
         return list(harvests), total or 0
 
-    def get_harvest(self, harvest_id: int) -> Harvest | None:
+    def get_harvest(self, harvest_id: int, *, farm_scope: FarmScope) -> Harvest | None:
         return self.session.scalar(
             self._select_harvests().where(
-                Harvest.id == harvest_id, Harvest.is_deleted.is_(False)
+                Harvest.id == harvest_id,
+                Harvest.is_deleted.is_(False),
+                farm_scope_condition(Harvest.farm_id, farm_scope),
             )
         )
 
@@ -71,29 +79,82 @@ class HarvestRepository:
             self.session.scalar(select(model.id).where(model.id == ref_id)) is not None
         )
 
-    def add_harvest(self, values: dict[str, Any]) -> Harvest | None:
+    def add_harvest(
+        self,
+        values: dict[str, Any],
+        *,
+        farm_scope: FarmScope,
+    ) -> Harvest | None:
+        if farm_scope is not None and values["farm_id"] not in farm_scope:
+            return None
+
         harvest = Harvest(**values)
         self.session.add(harvest)
         self.session.commit()
-        return self.get_harvest(harvest.id)
 
-    def update_harvest(self, harvest_id: int, values: dict[str, Any]) -> Harvest | None:
-        harvest = self.get_harvest(harvest_id)
-        if harvest is None:
+        return self.get_harvest(harvest.id, farm_scope=farm_scope)
+
+    def update_harvest(
+        self,
+        harvest_id: int,
+        values: dict[str, Any],
+        *,
+        farm_scope: FarmScope,
+    ) -> Harvest | None:
+        if (
+            "farm_id" in values
+            and farm_scope is not None
+            and values["farm_id"] not in farm_scope
+        ):
             return None
-        for field, value in values.items():
-            setattr(harvest, field, value)
-        self.session.commit()
-        self.session.expire(harvest)
-        return self.get_harvest(harvest_id)
 
-    def soft_delete_harvest(self, harvest_id: int, now: int) -> None:
-        harvest = self.get_harvest(harvest_id)
-        if harvest is None:
-            return
-        harvest.is_deleted = True
-        harvest.updated_at = now
+        statement = (
+            update(Harvest)
+            .where(
+                Harvest.id == harvest_id,
+                Harvest.is_deleted.is_(False),
+                farm_scope_condition(Harvest.farm_id, farm_scope),
+            )
+            .values(**values)
+            .returning(Harvest.id)
+            .execution_options(synchronize_session=False)
+        )
+
+        updated_id = self.session.scalar(statement)
+
+        if updated_id is None:
+            return None
+
         self.session.commit()
+
+        return self.get_harvest(updated_id, farm_scope=farm_scope)
+
+    def soft_delete_harvest(
+        self,
+        harvest_id: int,
+        now: int,
+        *,
+        farm_scope: FarmScope,
+    ) -> bool:
+        statement = (
+            update(Harvest)
+            .where(
+                Harvest.id == harvest_id,
+                Harvest.is_deleted.is_(False),
+                farm_scope_condition(Harvest.farm_id, farm_scope),
+            )
+            .values(is_deleted=True, updated_at=now)
+            .returning(Harvest.id)
+            .execution_options(synchronize_session=False)
+        )
+
+        deleted_id = self.session.scalar(statement)
+
+        if deleted_id is None:
+            return False
+
+        self.session.commit()
+        return True
 
     def _select_harvests(self):
         return (

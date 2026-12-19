@@ -4,6 +4,8 @@ from fastapi import Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization_types import FarmScope
+from api.data_access.scope import farm_scope_condition
 from api.db import get_session
 from api.models import Farm, Sensor, SensorType
 
@@ -15,12 +17,13 @@ class SensorRepository:
     def list_sensors(
         self,
         *,
+        farm_scope: FarmScope,
         limit: int,
         offset: int,
         farm_id: int | None,
         sensor_type_id: int | None,
     ) -> tuple[list[Sensor], int]:
-        conditions = []
+        conditions = [farm_scope_condition(Sensor.farm_id, farm_scope)]
         if farm_id is not None:
             conditions.append(Sensor.farm_id == farm_id)
         if sensor_type_id is not None:
@@ -35,8 +38,13 @@ class SensorRepository:
         ).all()
         return list(sensors), total or 0
 
-    def get_sensor(self, sensor_id: int) -> Sensor | None:
-        return self.session.scalar(self._select_sensors().where(Sensor.id == sensor_id))
+    def get_sensor(self, sensor_id: int, *, farm_scope: FarmScope) -> Sensor | None:
+        return self.session.scalar(
+            self._select_sensors().where(
+                Sensor.id == sensor_id,
+                farm_scope_condition(Sensor.farm_id, farm_scope),
+            )
+        )
 
     def find_sensor_by_serial(self, serial_number: str) -> Sensor | None:
         return self.session.scalar(
@@ -60,19 +68,23 @@ class SensorRepository:
         sensor = Sensor(**values)
         self.session.add(sensor)
         self.session.commit()
-        return self.get_sensor(sensor.id)
+        return self.get_sensor(sensor.id, farm_scope=None)
 
-    def update_sensor(self, sensor_id: int, values: dict[str, Any]) -> Sensor | None:
-        sensor = self.get_sensor(sensor_id)
+    def update_sensor(
+        self, sensor_id: int, values: dict[str, Any], *, farm_scope: FarmScope
+    ) -> Sensor | None:
+        sensor = self.get_sensor(sensor_id, farm_scope=farm_scope)
         if sensor is None:
             return None
         for field, value in values.items():
             setattr(sensor, field, value)
         self.session.commit()
-        return self.get_sensor(sensor_id)
+        return self.get_sensor(sensor_id, farm_scope=farm_scope)
 
-    def soft_delete_sensor(self, sensor_id: int, now: int) -> None:
-        sensor = self.get_sensor(sensor_id)
+    def soft_delete_sensor(
+        self, sensor_id: int, now: int, *, farm_scope: FarmScope
+    ) -> None:
+        sensor = self.get_sensor(sensor_id, farm_scope=farm_scope)
         if sensor is None:
             return
         sensor.is_deleted = True

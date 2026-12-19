@@ -4,8 +4,9 @@ from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from api.authorization_types import PermissionGrant
 from api.db import get_session
-from api.models import User
+from api.models import Role, User, UserPermission
 
 
 class UserRepository:
@@ -17,6 +18,28 @@ class UserRepository:
 
     def get_user(self, user_id: int) -> User | None:
         return self.session.scalar(select(User).where(User.id == user_id))
+
+    def list_permission_grants(
+        self,
+        user_id: int,
+    ) -> tuple[PermissionGrant, ...]:
+        """Load the active role and farm assignments of a user."""
+
+        statement = (
+            select(Role.name, UserPermission.farm_id)
+            .select_from(UserPermission)
+            .join(Role, Role.id == UserPermission.role_id)
+            .where(
+                UserPermission.user_id == user_id,
+                UserPermission.is_deleted.is_(False),
+                Role.is_deleted.is_(False),
+            )
+        )
+
+        return tuple(
+            PermissionGrant(role=role, farm_id=farm_id)
+            for role, farm_id in self.session.execute(statement)
+        )
 
 
 def get_user_repository(
