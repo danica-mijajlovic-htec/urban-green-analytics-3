@@ -1,0 +1,29 @@
+meta {
+  name: Operator cannot log a harvest on another farm
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+body:json {
+  {
+    "farm_id": {{otherFarmId}},
+    "crop_id": 11,
+    "quality_grade_id": 2,
+    "weight_kg": 100,
+    "harvested_at": 1765713600
+  }
+}
+
+assert {
+  res.status: eq 403
+}

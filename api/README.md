@@ -17,6 +17,8 @@ api/
 │   ├── conftest.py      # shared fixtures: test client, clean state after each test
 │   ├── test_config.py   # settings and the startup check
 │   └── test_health.py   # /health with the database reachable and unreachable
+├── authorization.py     # the permission matrix: who may do what, on which farms
+├── routers/authz.py     # makes every route check the matrix, gives endpoints their Access
 ├── Dockerfile
 └── bruno/               # Bruno collection for calling the API by hand
 ```
@@ -107,6 +109,41 @@ Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
 
+## Authorization
+
+The token says who you are. What you may do depends on your role and
+on the farms you are assigned to. Both come from the `user_permissions`
+table and are read on every request, not from the token, so taking a
+farm away works on the next request instead of after the token expires.
+
+| Role | Farms | Sensors | Crops | Harvests |
+|---|---|---|---|---|
+| Admin | all | all | all | all |
+| Manager | read their farms | read their farms | read | read their farms |
+| Operator | read their farm | no access | read | all on their farm |
+
+Decisions the table above doesn't cover:
+
+- Farms: admins do everything. Managers and operators read their own farms and cannot write.
+- Reference values (cities, crop categories, infrastructure types, growing system types, quality grades) can be read by every signed-in user, since forms need them.
+- Sensor types belong to the sensor domain, so operators cannot read them. Managers and admins can.
+- Crops belong to no farm, so scoping doesn't apply to them.
+- A user with several permission rows gets the widest right any row gives for the action, and the union of the farms from the rows that allow it.
+- A deleted farm grants nothing. Managers and operators lose sight of its harvests, and admins still see them.
+
+### Where the rules live
+
+- `authorization.py` holds the matrix (`MATRIX`) and nothing else decides who may do what.
+- `routers/authz.py` makes every route check it. A router is created with `authorized_router(Resource.X)`, and the action comes from the HTTP method. `get_access` is a dependency of all of `/v1`, so the check runs before the endpoint. A route made any other way is refused with a 500, so a forgotten rule shows up at once and never as open access.
+- `data_access/scoping.py` turns the allowed farms into a `WHERE farm_id IN (...)` condition. It is part of the query, so lists, totals, pages and filters only ever see allowed rows.
+
+### 403 or 404
+
+- No right to this action on this kind of resource (an operator asking for sensors, a manager trying to write): **403**.
+- A single object outside your farms (another farm's harvest, even one id away from yours): **404**, the same answer as for an id that doesn't exist, so ids can't be probed.
+- A farm you may not use in a request body (logging or moving a harvest, installing a sensor): **403**, whether that farm exists or not. Admins get 422 for a farm that doesn't exist.
+- A `farm_id` filter for another farm returns an empty page, because the filter adds to the scope and never replaces it.
+
 ## Resources
 
 | Resource | Endpoints |
@@ -123,7 +160,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 not allowed, 404 missing or not yours, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -144,6 +181,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 ## Bruno
 
 `api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
+The `authorization` folder logs in as an operator (`operatorEmail` in the `local` environment) and checks the refusals: 403 for sensors and sensor types, 404 for a harvest of another farm, an empty list when filtering on another farm, and 403 for logging a harvest on another farm. Set `otherFarmId` and `otherFarmHarvestId` to a farm and a harvest that don't belong to that operator.
 
 ## Tests
 
@@ -153,7 +191,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `tests/test_permission_matrix.py` signs in as the three seed users through the real login (the `as_user` fixture) and checks every cell of the matrix over HTTP, allowed and refused, plus scoping in lists, counts and single lookups. Farm 2 is the neighbour of the operator's farm 1, so the tests try the nearest farm as well as an obviously foreign one. `tests/test_scoped_queries.py` runs the real repositories on SQLite.
 
 ## Coverage
 
