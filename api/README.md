@@ -192,7 +192,7 @@ The tests never need a running database. In a test, FastAPI's `dependency_overri
 
 `uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
 
-`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The farm and harvest queries are also tested in `tests/test_farm_repository.py` and `tests/test_harvest_repository.py`, which run the real repositories on an in-memory SQLite database, so the farm filters are checked in SQL and not only in the fakes. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
+`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The farm, sensor and harvest queries are also tested in `tests/test_farm_repository.py`, `tests/test_sensor_repository.py` and `tests/test_harvest_repository.py`, which run the real repositories on an in-memory SQLite database, so the farm filters are checked in SQL and not only in the fakes. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
 
 ## CI
 
