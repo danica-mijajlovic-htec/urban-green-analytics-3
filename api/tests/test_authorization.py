@@ -107,3 +107,10 @@ def test_each_farm_list_follows_the_role_held_on_that_farm():
     assert farm_ids_for(anna, "harvests", write=True) == {2}
     assert farm_ids_for(anna, "farms", write=True) == frozenset()
     assert farm_ids_for(admin, "farms", write=True) is None
+
+
+def test_a_row_without_a_farm_only_counts_for_an_admin():
+    stray = Principal(user_id=1, grants=frozenset({("operator", None)}))
+
+    assert farm_ids_for(stray, "harvests", write=True) == frozenset()
+    assert farm_ids_for(stray, "harvests", write=False) == frozenset()

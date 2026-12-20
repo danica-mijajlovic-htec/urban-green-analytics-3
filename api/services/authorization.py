@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+ADMIN = "admin"
+
 READ = "read"
 FULL = "full"
 
@@ -27,7 +29,7 @@ POLICY = {
 @dataclass(frozen=True)
 class Principal:
     user_id: int
-    grants: frozenset[tuple[str, int | None]]  # (role, farm id); no farm means all
+    grants: frozenset[tuple[str, int | None]]  # (role, farm id); only admins lack farms
 
 
 def role_permits(role: str, resource: str, write: bool) -> bool:
@@ -49,7 +51,8 @@ def farm_ids_for(
     farm_ids = set()
     for role, farm_id in principal.grants:
         if role_permits(role, resource, write):
-            if farm_id is None:
+            if farm_id is not None:
+                farm_ids.add(farm_id)
+            elif role == ADMIN:
                 return None
-            farm_ids.add(farm_id)
     return frozenset(farm_ids)

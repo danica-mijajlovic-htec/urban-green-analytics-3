@@ -149,3 +149,10 @@ def test_the_token_of_a_deleted_user_stops_working(service, store):
 
     with pytest.raises(UnauthorizedError):
         service.current_user(token)
+
+
+def test_an_old_token_gets_the_permissions_the_user_has_now(service):
+    token = service.login("max@example.com", PASSWORD).access_token
+    service.store.permissions[2] = []
+
+    assert service.current_user(token).grants == frozenset()

@@ -5,6 +5,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from api import db
+from api.data_access.users import UserRepository
 from api.main import app
 from api.models import (
     Base,
@@ -16,8 +18,10 @@ from api.models import (
     Harvest,
     InfrastructureType,
     QualityGrade,
+    Role,
     Sensor,
     SensorType,
+    UserPermission,
 )
 from api.routers.auth import get_current_user
 from api.services.authorization import Principal
@@ -269,3 +273,19 @@ def test_managers_and_operators_can_read_crops(client, who, url):
     sign_in(who)
 
     assert client.get(url).status_code == 200
+
+
+@pytest.mark.parametrize("deleted", ["permission", "role"])
+def test_a_deleted_permission_or_role_gives_no_access(deleted):
+    role = Role(id=3, name="operator", description="Operator role", **TIMES)
+    permission = UserPermission(id=1, user_id=7, farm_id=2, role_id=3, **TIMES)
+    with Session(db.get_engine()) as session:
+        session.add_all([role, permission])
+        session.commit()
+        users = UserRepository(session)
+        assert users.get_permissions(7) == [("operator", 2)]
+
+        {"role": role, "permission": permission}[deleted].is_deleted = True
+        session.commit()
+
+        assert users.get_permissions(7) == []
