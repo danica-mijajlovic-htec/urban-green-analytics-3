@@ -2,10 +2,12 @@ import pytest
 from fastapi.routing import APIRoute
 
 from api.data_access.crops import get_crop_repository
+from api.data_access.harvests import get_harvest_repository
 from api.data_access.reference import get_reference_repository
 from api.main import app
 from api.routers.auth import get_current_user
 from api.tests.fake_crop_store import FakeCropStore
+from api.tests.fake_harvest_store import FakeHarvestStore, _ref
 from api.tests.test_reference_endpoints import ROWS, FakeReferenceStore
 from api.tests.users import ADMIN, MANAGER, MIXED, NOBODY, OPERATOR
 
@@ -274,3 +276,153 @@ def test_a_sensor_outside_the_users_farms_looks_missing(
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
+
+
+@pytest.fixture
+def harvests(client):
+    """Farms 1..4, each with one harvest whose id is the farm's id."""
+    store = FakeHarvestStore()
+    store.farms = {n: _ref(n, f"Farm {n}") for n in range(1, 5)}
+    for n in range(1, 5):
+        store.put(farm_id=n)
+    app.dependency_overrides[get_harvest_repository] = lambda: store
+    return store
+
+
+def new_harvest(farm_id):
+    return {
+        "farm_id": farm_id,
+        "crop_id": 1,
+        "quality_grade_id": 1,
+        "weight_kg": 12.5,
+        "harvested_at": 1000,
+    }
+
+
+@pytest.mark.parametrize(
+    ("user", "expected"),
+    [
+        (ADMIN, [1, 2, 3, 4]),
+        (MANAGER, [1, 2]),
+        (OPERATOR, [3]),
+        (MIXED, [2, 4]),
+    ],
+    ids=["admin", "manager", "operator", "mixed"],
+)
+def test_the_harvest_list_holds_only_the_users_farms(client, harvests, user, expected):
+    act_as(user)
+
+    response = client.get("/v1/harvests")
+
+    assert sorted(ids(response)) == expected
+    assert response.json()["total"] == len(expected)
+
+
+@pytest.mark.parametrize(("user", "farm_id"), [(MANAGER, 3), (OPERATOR, 4)])
+def test_filtering_harvests_by_another_farm_finds_none(client, harvests, user, farm_id):
+    act_as(user)
+
+    response = client.get("/v1/harvests", params={"farm_id": farm_id})
+
+    assert ids(response) == []
+    assert response.json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    ("user", "harvest_id"),
+    [(MANAGER, 1), (OPERATOR, 3), (MIXED, 2), (MIXED, 4)],
+)
+def test_a_user_reads_a_harvest_of_their_farm(client, harvests, user, harvest_id):
+    act_as(user)
+
+    assert client.get(f"/v1/harvests/{harvest_id}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("user", "harvest_id"),
+    [(MANAGER, 3), (OPERATOR, 4), (OPERATOR, 2), (MIXED, 1), (MIXED, 3)],
+)
+@pytest.mark.parametrize("method", ["GET", "PATCH", "DELETE"])
+def test_a_harvest_outside_the_users_farms_looks_missing(
+    client, harvests, user, harvest_id, method
+):
+    act_as(user)
+
+    response = client.request(
+        method, f"/v1/harvests/{harvest_id}", json={"weight_kg": 1}
+    )
+
+    if user is MANAGER and method != "GET":
+        # Managers can't write harvests at all,
+        # so the role check refuses first.
+        assert response.status_code == 403
+    else:
+        assert response.status_code == 404
+
+
+def test_an_operator_logs_a_harvest_on_their_farm(client, harvests):
+    act_as(OPERATOR)
+
+    response = client.post("/v1/harvests", json=new_harvest(3))
+
+    assert response.status_code == 201
+    assert response.json()["farm"]["id"] == 3
+
+
+@pytest.mark.parametrize("farm_id", [4, 2])  # the neighbour, then a stranger
+def test_an_operator_cant_log_a_harvest_on_another_farm(client, harvests, farm_id):
+    act_as(OPERATOR)
+
+    response = client.post("/v1/harvests", json=new_harvest(farm_id))
+
+    # Looks the same as a farm that doesn't exist.
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "body.farm_id"
+
+
+def test_a_manager_on_a_farm_cant_log_harvests_there(client, harvests):
+    act_as(MIXED)  # manager on farm 2, operator on farm 4
+
+    response = client.post("/v1/harvests", json=new_harvest(2))
+
+    assert response.status_code == 403
+
+
+def test_an_operator_edits_and_deletes_a_harvest_of_their_farm(client, harvests):
+    act_as(OPERATOR)
+
+    edited = client.patch("/v1/harvests/3", json={"weight_kg": 20})
+    deleted = client.delete("/v1/harvests/3")
+
+    assert edited.status_code == 200
+    assert edited.json()["weight_kg"] == 20
+    assert deleted.status_code == 204
+
+
+@pytest.mark.parametrize("farm_id", [4, 2])
+def test_an_operator_cant_move_a_harvest_to_another_farm(client, harvests, farm_id):
+    act_as(OPERATOR)
+
+    response = client.patch("/v1/harvests/3", json={"farm_id": farm_id})
+
+    assert response.status_code == 422
+    assert harvests.harvests[3].farm_id == 3
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_a_harvest_seen_as_manager_cant_be_changed(client, harvests, method):
+    act_as(MIXED)  # sees harvest 2 as manager of farm 2
+
+    response = client.request(method, "/v1/harvests/2", json={"weight_kg": 1})
+
+    assert response.status_code == 403
+    assert harvests.harvests[2].is_deleted is False
+
+
+def test_a_harvest_cant_be_moved_to_a_farm_seen_only_as_manager(client, harvests):
+    act_as(MIXED)  # operator on farm 4, manager on farm 2
+
+    response = client.patch("/v1/harvests/4", json={"farm_id": 2})
+
+    assert response.status_code == 403
+    assert harvests.harvests[4].farm_id == 4
