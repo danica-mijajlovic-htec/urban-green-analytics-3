@@ -138,7 +138,7 @@ Reference values (cities, grades, sensor types and the other lookup lists) aren'
 
 A `403` for an object on someone else's farm would confirm that it exists, so anyone could find out which ids are in use by trying them one by one. A `404` gives nothing away. Where the user can already see the object or the farm, there's nothing left to hide, and `403` says more honestly what went wrong.
 
-If a user's permissions are unclear (an unknown role, a farm with two different roles, or a permission with no farm for anyone but an admin), that permission grants nothing.
+If a user's permissions are unclear (an unknown role, a farm with two different roles, an admin permission tied to a farm, or a permission with no farm for anyone but an admin), that permission grants nothing.
 
 ## Resources
 

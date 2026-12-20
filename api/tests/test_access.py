@@ -70,3 +70,11 @@ def test_a_user_without_permissions_can_do_nothing():
 
     assert not nobody.can(Resource.REFERENCE, READ)
     assert nobody.farms_for(Resource.FARMS, READ) == set()
+
+
+def test_an_admin_permission_tied_to_a_farm_grants_nothing():
+    user = build((5, "admin"))
+
+    assert not user.is_admin
+    assert user.roles_by_farm == {}
+    assert user.farms_for(Resource.FARMS, WRITE) == set()

@@ -109,8 +109,10 @@ def build_current_user(
             role = Role(role_name)
         except ValueError:
             continue
+        if role is Role.ADMIN:
+            is_admin = is_admin or farm_id is None
+            continue
         if farm_id is None:
-            is_admin = is_admin or role is Role.ADMIN
             continue
         if roles.get(farm_id, role) is not role:
             conflicting.add(farm_id)
