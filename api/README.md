@@ -162,12 +162,17 @@ active assignments to those farms.
 | Missing, invalid or expired authentication | `401 Unauthorized` |
 | The caller's role does not permit the action | `403 Forbidden` |
 | A requested resource is missing or outside the caller's farm scope | `404 Not Found` |
-| A harvest is created or moved outside the caller's farm scope | `404 Not Found` |
+| A harvest request body references a farm outside the caller's scope | `422 Unprocessable Content` |
 | A list filter targets a farm outside the caller's scope | `200 OK` with an empty page |
 
-Returning 404 for out-of-scope resources avoids revealing whether
-resources outside a user's assigned farms exist. A 403 is used when
-the caller is not permitted to perform the requested action at all.
+Returning 404 for out-of-scope target resources avoids revealing
+whether resources outside a user's assigned farms exist. A 403 is
+used when the caller is not permitted to perform the requested
+action at all.
+
+Farm references in request bodies are validated consistently with
+other references. An unavailable or out-of-scope farm reference
+returns 422 with the same validation error as an unknown farm.
 
 ## Resources
 

@@ -100,7 +100,6 @@ class HarvestService:
 
     def create_harvest(self, data: HarvestCreate) -> HarvestRead:
         values = data.model_dump()
-        self._ensure_farm_scope(values)
         now = self.clock()
         _ensure_harvested_before(values["harvested_at"], now)
         self._ensure_references_exist(values)
@@ -109,7 +108,15 @@ class HarvestService:
             farm_scope=self.farm_scope,
         )
         if harvest is None:
-            raise NotFoundError(f"Farm {data.farm_id} does not exist.")
+            raise UnprocessableError(
+                "Some referenced resources do not exist.",
+                [
+                    {
+                        "field": "body.farm_id",
+                        "message": "Farm does not exist.",
+                    }
+                ],
+            )
         return harvest_to_read(harvest)
 
     def update_harvest(self, harvest_id: int, data: HarvestUpdate) -> HarvestRead:
@@ -117,7 +124,6 @@ class HarvestService:
         if current is None:
             raise _not_found(harvest_id)
         values = data.model_dump(exclude_unset=True)
-        self._ensure_farm_scope(values)
         if "harvested_at" in values:
             _ensure_harvested_before(values["harvested_at"], current.created_at)
         self._ensure_references_exist(values)
@@ -139,19 +145,21 @@ class HarvestService:
         if not deleted:
             raise _not_found(harvest_id)
 
-    def _ensure_farm_scope(self, values: dict[str, Any]) -> None:
+    def _reference_exists(self, kind: str, ref_id: int) -> bool:
         if (
-            "farm_id" in values
+            kind == "farm"
             and self.farm_scope is not None
-            and values["farm_id"] not in self.farm_scope
+            and ref_id not in self.farm_scope
         ):
-            raise NotFoundError(f"Farm {values['farm_id']} does not exist.")
+            return False
+
+        return self.store.reference_exists(kind, ref_id)
 
     def _ensure_references_exist(self, values: dict[str, Any]) -> None:
         problems = [
             {"field": f"body.{field}", "message": f"{label} does not exist."}
             for field, (kind, label) in REFERENCE_FIELDS.items()
-            if field in values and not self.store.reference_exists(kind, values[field])
+            if field in values and not self._reference_exists(kind, values[field])
         ]
         if problems:
             raise UnprocessableError(

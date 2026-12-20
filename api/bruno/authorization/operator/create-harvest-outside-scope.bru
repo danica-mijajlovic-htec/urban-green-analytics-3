@@ -21,6 +21,6 @@ body:json {
 }
 
 assert {
-  res.status: eq 404
-  res.body.error.code: eq not_found
+  res.status: eq 422
+  res.body.error.code: eq unprocessable
 }

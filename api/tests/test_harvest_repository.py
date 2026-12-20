@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 import api.data_access.soft_delete  # noqa: F401
 from api.data_access.harvests import HarvestRepository
-from api.exceptions import NotFoundError
+from api.exceptions import NotFoundError, UnprocessableError
 from api.models import Base, Crop, Farm, Harvest, QualityGrade
 from api.schemas.harvests import (
     HarvestCreate,
@@ -234,7 +234,7 @@ def test_operator_cannot_create_harvest_outside_scope(
     operator_service,
     farm_id,
 ):
-    with pytest.raises(NotFoundError):
+    with pytest.raises(UnprocessableError):
         operator_service.create_harvest(
             HarvestCreate(
                 farm_id=farm_id,
@@ -279,7 +279,7 @@ def test_operator_cannot_move_harvest_to_another_farm(
     operator_service,
     scoped_repository,
 ):
-    with pytest.raises(NotFoundError):
+    with pytest.raises(UnprocessableError):
         operator_service.update_harvest(
             7,
             HarvestUpdate(farm_id=4),

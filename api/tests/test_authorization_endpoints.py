@@ -490,39 +490,45 @@ def test_scope_is_applied_before_pagination(
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "body"),
+    ("method", "path", "body", "expected_status"),
     [
         (
             "POST",
             "/v1/harvests",
             {**HARVEST_DATA, "farm_id": 2},
+            422,
         ),
         (
             "POST",
             "/v1/harvests",
             {**HARVEST_DATA, "farm_id": 999999},
+            422,
         ),
         (
             "PATCH",
             "/v1/harvests/21",
             {"farm_id": 2},
+            422,
         ),
         (
             "PATCH",
             "/v1/harvests/21",
             {"farm_id": 999999},
+            422,
         ),
         (
             "PATCH",
             "/v1/harvests/22",
             {"weight_kg": "99.00"},
+            404,
         ),
         (
             "PATCH",
             "/v1/harvests/22",
             {"farm_id": 1},
+            404,
         ),
-        ("DELETE", "/v1/harvests/22", None),
+        ("DELETE", "/v1/harvests/22", None, 404),
     ],
 )
 def test_operator_cannot_mutate_outside_scope(
@@ -531,6 +537,7 @@ def test_operator_cannot_mutate_outside_scope(
     method,
     path,
     body,
+    expected_status,
 ):
     headers = headers_for(client, "operator")
     before = database_snapshot(authorization_db)
@@ -542,8 +549,24 @@ def test_operator_cannot_mutate_outside_scope(
         headers=headers,
     )
 
-    assert response.status_code == 404, response.text
-    assert response.json()["error"]["code"] == "not_found"
+    assert response.status_code == expected_status, response.text
+
+    error = response.json()["error"]
+
+    if expected_status == 422:
+        assert error == {
+            "code": "unprocessable",
+            "message": "Some referenced resources do not exist.",
+            "details": [
+                {
+                    "field": "body.farm_id",
+                    "message": "Farm does not exist.",
+                }
+            ],
+        }
+    else:
+        assert error["code"] == "not_found"
+
     assert database_snapshot(authorization_db) == before
 
 

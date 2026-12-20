@@ -144,7 +144,8 @@ def test_protected_endpoints_document_authorization_errors(client):
             assert "403" in responses, f"{method.upper()} {path}"
 
 
-def test_create_harvest_documents_out_of_scope_error(client):
+def test_create_harvest_documents_invalid_reference_error(client):
     operation = app.openapi()["paths"]["/v1/harvests"]["post"]
 
-    assert "404" in operation["responses"]
+    assert "422" in operation["responses"]
+    assert "404" not in operation["responses"]

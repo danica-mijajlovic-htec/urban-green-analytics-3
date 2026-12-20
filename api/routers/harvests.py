@@ -55,7 +55,7 @@ def list_harvests(filters: Annotated[HarvestFilters, Query()], service: ServiceD
     status_code=status.HTTP_201_CREATED,
     response_model=HarvestRead,
     summary="Log a harvest",
-    responses=error_responses(404, 422),
+    responses=error_responses(422),
 )
 @requires(Resource.HARVESTS, Action.WRITE)
 def create_harvest(
