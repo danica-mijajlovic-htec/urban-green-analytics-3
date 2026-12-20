@@ -114,3 +114,44 @@ def test_harvest_of_deleted_farm_loads_with_deleted_flag(service):
     assert harvest_read.farm.name == "Farm 2"
     assert harvest_read.farm.deleted is True
     assert harvest_read.crop.deleted is False
+
+
+def list_harvests(repository, farm_ids, limit=50):
+    return repository.list_harvests(
+        limit=limit,
+        offset=0,
+        farm_id=None,
+        crop_id=None,
+        quality_grade_id=None,
+        harvested_from=None,
+        harvested_to=None,
+        sort="-harvested_at",
+        farm_ids=farm_ids,
+    )
+
+
+def test_the_query_returns_only_harvests_of_the_given_farms(service):
+    harvests, total = list_harvests(service.store, frozenset({1}))
+
+    # Every live harvest of farm 1, newest first, and not harvest 5 of
+    # farm 2, which would sort between 2 and 1.
+    assert [h.id for h in harvests] == [4, 3, 2, 1]
+    assert total == 4
+
+
+def test_the_count_follows_the_farms_not_the_page(service):
+    harvests, total = list_harvests(service.store, frozenset({2}), limit=1)
+
+    # Farm 2 has only harvest 5. Without the filter, harvest 4 of farm 1
+    # would come first and the total would be 5.
+    assert [h.id for h in harvests] == [5]
+    assert total == 1
+
+
+def test_no_farms_means_no_harvests(service):
+    assert list_harvests(service.store, frozenset()) == ([], 0)
+
+
+def test_a_harvest_outside_the_given_farms_is_not_found(service):
+    assert service.store.get_harvest(5, farm_ids=frozenset({1})) is None
+    assert service.store.get_harvest(5, farm_ids=frozenset({2})).id == 5
