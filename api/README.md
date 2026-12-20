@@ -107,6 +107,39 @@ Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
 
+## Access control
+
+A user's role belongs to a farm, not to the user. Someone can be a manager on some farms and an operator on others, but has one role per farm. An admin permission has no farm and covers every farm. The roles come from `user_permissions` and are loaded again on every request, so a change to someone's roles takes effect on their next request. The token holds only the user id, never a role.
+
+| Role | Farms | Sensors | Crops | Harvests |
+|---|---|---|---|---|
+| Admin | Full access | Full access | Full access | Full access |
+| Manager | Read (their farms) | Read (their farms) | Read | Read (their farms) |
+| Operator | Read (their farm) | No access | Read | Full access (their farm) |
+
+Reference values (cities, grades, sensor types and the other lookup lists) aren't in the matrix. Every signed-in user may read them, since forms need them and they hold nothing private. That includes sensor types for operators: a type is a lookup value, not data from a sensor.
+
+### Where the rules live
+
+- `services/access.py` holds the matrix (`PERMISSIONS`) and `CurrentUser`, the signed-in user with their role on each farm. `can(resource, action)` says whether any of their roles allows an action anywhere. `farms_for(resource, action)` gives the farms they may do it on, or `None` for every farm.
+- `routers/access.py` turns the matrix into one check per request. `GET` reads, every other method writes.
+- `main.py` adds that check to whole routers with `_include(router, resource)`, so a route can't forget it. `test_access_endpoints.py` fails if a route under `/v1` doesn't have it.
+- The services pass `farms_for(...)` down to the repositories, which filter with `farm_id IN (...)` in the SQL query itself. The count behind `total` uses the same condition, so neither the list, the total nor the pages reveal anything outside the user's farms.
+
+### 403 or 404
+
+| Situation | Answer |
+|---|---|
+| None of your roles allows the action on this resource at all, for example an operator asking for sensors | `403` |
+| An object on a farm you can't see, for example an operator asking for a harvest of the farm next to theirs | `404`, the same as an object that doesn't exist |
+| A harvest you can see but may not change, for example one on a farm where you are a manager | `403` |
+| A new harvest, or a harvest moved, to a farm you can't see | `422` `Farm does not exist.`, the same as for a farm that doesn't exist |
+| A new harvest, or a harvest moved, to a farm you can see but may not write on | `403` |
+
+A `403` for an object on someone else's farm would confirm that it exists, so anyone could find out which ids are in use by trying them one by one. A `404` gives nothing away. Where the user can already see the object or the farm, there's nothing left to hide, and `403` says more honestly what went wrong.
+
+If a user's permissions are unclear (an unknown role, a farm with two different roles, or a permission with no farm for anyone but an admin), that permission grants nothing.
+
 ## Resources
 
 | Resource | Endpoints |
@@ -123,7 +156,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 your roles don't allow the action, 404 missing or outside your farms, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -143,7 +176,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 
 ## Bruno
 
-`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
+`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth. The `roles` folder logs in as an operator and as a manager (`operatorEmail` and `managerEmail` in the environment) and shows the access rules: an operator sees only their farm, gets no sensors, logs and deletes a harvest on their farm, and can't log or see one on the farm next to theirs, and a manager can't create a farm.
 
 ## Tests
 
@@ -153,13 +186,13 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite.
+The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in admin, so they're about the resource, not about access. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `tests/users.py` has the kinds of user the seed data has: an admin, a manager with two farms, an operator, a user who is a manager on one farm and an operator on another, and a user with no permissions. The operator's farm has a neighbour that belongs to no one, so the tests check an operator against the farm next to theirs, not only against an obvious stranger. `test_access.py` checks the matrix itself, and `test_access_endpoints.py` checks every cell of it through the endpoints, both what's allowed and what's refused.
 
 ## Coverage
 
 `uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
 
-`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The harvest queries are also tested in `tests/test_harvest_repository.py`, which runs the real repository on an in-memory SQLite database. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
+`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The farm and harvest queries are also tested in `tests/test_farm_repository.py` and `tests/test_harvest_repository.py`, which run the real repositories on an in-memory SQLite database, so the farm filters are checked in SQL and not only in the fakes. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
 
 ## CI
 
