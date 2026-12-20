@@ -1,0 +1,25 @@
+meta {
+  name: Find a harvest on the neighbour farm (as admin)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests?farm_id={{neighbourFarmId}}&limit=1
+  body: none
+  auth: inherit
+}
+
+params:query {
+  farm_id: {{neighbourFarmId}}
+  limit: 1
+}
+
+vars:post-response {
+  neighbourHarvestId: res.body.items[0].id
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gt 0
+}

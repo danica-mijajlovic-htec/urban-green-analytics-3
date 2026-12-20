@@ -1,0 +1,33 @@
+meta {
+  name: Operator logs a harvest on their farm
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+body:json {
+  {
+    "farm_id": {{operatorFarmId}},
+    "crop_id": 1,
+    "quality_grade_id": 1,
+    "weight_kg": 12.5,
+    "harvested_at": 1781199000
+  }
+}
+
+vars:post-response {
+  operatorHarvestId: res.body.id
+}
+
+assert {
+  res.status: eq 201
+}

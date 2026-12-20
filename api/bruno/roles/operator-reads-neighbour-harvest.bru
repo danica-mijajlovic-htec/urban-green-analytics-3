@@ -1,0 +1,19 @@
+meta {
+  name: Operator can't see a harvest of the neighbour farm
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests/{{neighbourHarvestId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 404
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Manager can't create a farm
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/farms
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{managerToken}}
+}
+
+body:json {
+  {}
+}
+
+assert {
+  res.status: eq 403
+}

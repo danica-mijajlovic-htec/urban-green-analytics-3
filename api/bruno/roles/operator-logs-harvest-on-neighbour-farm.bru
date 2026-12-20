@@ -1,0 +1,29 @@
+meta {
+  name: Operator can't log a harvest on the neighbour farm
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+body:json {
+  {
+    "farm_id": {{neighbourFarmId}},
+    "crop_id": 1,
+    "quality_grade_id": 1,
+    "weight_kg": 12.5,
+    "harvested_at": 1781199000
+  }
+}
+
+assert {
+  res.status: eq 422
+}

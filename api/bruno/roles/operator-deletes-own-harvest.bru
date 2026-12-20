@@ -1,0 +1,19 @@
+meta {
+  name: Operator deletes their harvest
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/harvests/{{operatorHarvestId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 204
+}
