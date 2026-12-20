@@ -41,7 +41,7 @@ def farms(store, clock) -> FarmService:
 
 @pytest.fixture
 def sensors(store, clock) -> SensorService:
-    return SensorService(store, clock)
+    return SensorService(store, user=ADMIN, clock=clock)
 
 
 def new_sensor(farm_id: int, serial: str) -> SensorCreate:

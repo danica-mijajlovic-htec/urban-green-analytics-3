@@ -20,7 +20,10 @@ def store() -> FakeFarmSensorStore:
 def services(store):
     ticks = itertools.count(100, 100)
     clock = lambda: next(ticks)  # noqa: E731
-    return FarmService(store, user=ADMIN, clock=clock), SensorService(store, clock)
+    return (
+        FarmService(store, user=ADMIN, clock=clock),
+        SensorService(store, user=ADMIN, clock=clock),
+    )
 
 
 def test_timestamps_follow_create_update_delete(services, store):

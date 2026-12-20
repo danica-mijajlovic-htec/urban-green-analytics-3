@@ -114,17 +114,23 @@ class FakeFarmSensorStore:
 
     # ----- sensors -----
 
-    def list_sensors(self, *, limit, offset, farm_id, sensor_type_id):
+    def list_sensors(self, *, limit, offset, farm_id, sensor_type_id, farm_ids):
         rows = [s for s in self.sensors.values() if not s.is_deleted]
+        if farm_ids is not None:
+            rows = [s for s in rows if s.farm_id in farm_ids]
         if farm_id is not None:
             rows = [s for s in rows if s.farm_id == farm_id]
         if sensor_type_id is not None:
             rows = [s for s in rows if s.sensor_type_id == sensor_type_id]
         return rows[offset : offset + limit], len(rows)
 
-    def get_sensor(self, sensor_id):
+    def get_sensor(self, sensor_id, *, farm_ids):
         sensor = self.sensors.get(sensor_id)
-        return sensor if sensor and not sensor.is_deleted else None
+        if sensor is None or sensor.is_deleted:
+            return None
+        if farm_ids is not None and sensor.farm_id not in farm_ids:
+            return None
+        return sensor
 
     def find_sensor_by_serial(self, serial_number):
         return next(
@@ -146,7 +152,7 @@ class FakeFarmSensorStore:
         return sensor
 
     def update_sensor(self, sensor_id, values: dict[str, Any]):
-        sensor = self.get_sensor(sensor_id)
+        sensor = self.get_sensor(sensor_id, farm_ids=None)
         if sensor is None:
             return None
         for field, value in values.items():

@@ -9,6 +9,7 @@ from api.schemas.sensors import (
     SensorRead,
     SensorUpdate,
 )
+from api.services.access import Action, CurrentUser, Resource
 from api.services.clock import now_epoch
 
 
@@ -20,9 +21,12 @@ class SensorStore(Protocol):
         offset: int,
         farm_id: int | None,
         sensor_type_id: int | None,
+        farm_ids: frozenset[int] | None,
     ) -> tuple[list[Any], int]: ...
 
-    def get_sensor(self, sensor_id: int) -> Any | None: ...
+    def get_sensor(
+        self, sensor_id: int, *, farm_ids: frozenset[int] | None
+    ) -> Any | None: ...
 
     def find_sensor_by_serial(self, serial_number: str) -> Any | None: ...
 
@@ -39,10 +43,20 @@ class SensorStore(Protocol):
 
 class SensorService:
     def __init__(
-        self, store: SensorStore, clock: Callable[[], int] = now_epoch
+        self,
+        store: SensorStore,
+        *,
+        user: CurrentUser,
+        clock: Callable[[], int] = now_epoch,
     ) -> None:
         self.store = store
+        self.user = user
         self.clock = clock
+
+    def _farms(self, action: Action) -> frozenset[int] | None:
+        """The farms whose sensors the user may do the action on; None
+        means every farm."""
+        return self.user.farms_for(Resource.SENSORS, action)
 
     def list_sensors(self, filters: SensorFilters) -> Page[SensorRead]:
         sensors, total = self.store.list_sensors(
@@ -50,6 +64,7 @@ class SensorService:
             offset=filters.offset,
             farm_id=filters.farm_id,
             sensor_type_id=filters.sensor_type_id,
+            farm_ids=self._farms(Action.READ),
         )
         return Page[SensorRead](
             items=[SensorRead.model_validate(sensor) for sensor in sensors],
@@ -59,14 +74,18 @@ class SensorService:
         )
 
     def get_sensor(self, sensor_id: int) -> SensorRead:
-        sensor = self.store.get_sensor(sensor_id)
+        # A sensor on a farm outside the user's farms gets the same 404
+        # as a sensor that doesn't exist.
+        sensor = self.store.get_sensor(sensor_id, farm_ids=self._farms(Action.READ))
         if sensor is None:
             raise _not_found(sensor_id)
         return SensorRead.model_validate(sensor)
 
     def create_sensor(self, data: SensorCreate) -> SensorRead:
         problems = []
-        if not self.store.farm_exists(data.farm_id):
+        if not self._may_write_on(data.farm_id) or not self.store.farm_exists(
+            data.farm_id
+        ):
             problems.append({"field": "body.farm_id", "message": "Unknown farm."})
         if not self.store.sensor_type_exists(data.sensor_type_id):
             problems.append(
@@ -84,7 +103,7 @@ class SensorService:
         return SensorRead.model_validate(sensor)
 
     def update_sensor(self, sensor_id: int, data: SensorUpdate) -> SensorRead:
-        if self.store.get_sensor(sensor_id) is None:
+        if self.store.get_sensor(sensor_id, farm_ids=self._farms(Action.WRITE)) is None:
             raise _not_found(sensor_id)
         values = data.model_dump(exclude_unset=True)
         type_id = values.get("sensor_type_id")
@@ -102,9 +121,13 @@ class SensorService:
         return SensorRead.model_validate(sensor)
 
     def delete_sensor(self, sensor_id: int) -> None:
-        if self.store.get_sensor(sensor_id) is None:
+        if self.store.get_sensor(sensor_id, farm_ids=self._farms(Action.WRITE)) is None:
             raise _not_found(sensor_id)
         self.store.soft_delete_sensor(sensor_id, self.clock())
+
+    def _may_write_on(self, farm_id: int) -> bool:
+        farms = self._farms(Action.WRITE)
+        return farms is None or farm_id in farms
 
     def _ensure_serial_is_free(
         self, serial_number: str, own_id: int | None = None

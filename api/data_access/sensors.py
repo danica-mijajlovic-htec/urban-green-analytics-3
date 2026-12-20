@@ -19,8 +19,11 @@ class SensorRepository:
         offset: int,
         farm_id: int | None,
         sensor_type_id: int | None,
+        farm_ids: frozenset[int] | None,
     ) -> tuple[list[Sensor], int]:
         conditions = []
+        if farm_ids is not None:
+            conditions.append(Sensor.farm_id.in_(farm_ids))
         if farm_id is not None:
             conditions.append(Sensor.farm_id == farm_id)
         if sensor_type_id is not None:
@@ -35,8 +38,13 @@ class SensorRepository:
         ).all()
         return list(sensors), total or 0
 
-    def get_sensor(self, sensor_id: int) -> Sensor | None:
-        return self.session.scalar(self._select_sensors().where(Sensor.id == sensor_id))
+    def get_sensor(
+        self, sensor_id: int, *, farm_ids: frozenset[int] | None
+    ) -> Sensor | None:
+        conditions = [Sensor.id == sensor_id]
+        if farm_ids is not None:
+            conditions.append(Sensor.farm_id.in_(farm_ids))
+        return self.session.scalar(self._select_sensors().where(*conditions))
 
     def find_sensor_by_serial(self, serial_number: str) -> Sensor | None:
         return self.session.scalar(
@@ -60,19 +68,19 @@ class SensorRepository:
         sensor = Sensor(**values)
         self.session.add(sensor)
         self.session.commit()
-        return self.get_sensor(sensor.id)
+        return self.get_sensor(sensor.id, farm_ids=None)
 
     def update_sensor(self, sensor_id: int, values: dict[str, Any]) -> Sensor | None:
-        sensor = self.get_sensor(sensor_id)
+        sensor = self.get_sensor(sensor_id, farm_ids=None)
         if sensor is None:
             return None
         for field, value in values.items():
             setattr(sensor, field, value)
         self.session.commit()
-        return self.get_sensor(sensor_id)
+        return self.get_sensor(sensor_id, farm_ids=None)
 
     def soft_delete_sensor(self, sensor_id: int, now: int) -> None:
-        sensor = self.get_sensor(sensor_id)
+        sensor = self.get_sensor(sensor_id, farm_ids=None)
         if sensor is None:
             return
         sensor.is_deleted = True

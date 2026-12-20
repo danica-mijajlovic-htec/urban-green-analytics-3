@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.sensors import SensorRepository, get_sensor_repository
+from api.routers.access import CurrentUserDep
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.pagination import Page
@@ -19,8 +20,9 @@ router = APIRouter(prefix="/sensors", tags=["sensors"])
 
 def get_sensor_service(
     repository: Annotated[SensorRepository, Depends(get_sensor_repository)],
+    user: CurrentUserDep,
 ) -> SensorService:
-    return SensorService(repository)
+    return SensorService(repository, user=user)
 
 
 ServiceDep = Annotated[SensorService, Depends(get_sensor_service)]
