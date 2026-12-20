@@ -1,0 +1,20 @@
+meta {
+  name: Operator cannot list sensors
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/sensors
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.error.code: eq forbidden
+}

@@ -1,0 +1,20 @@
+meta {
+  name: Operator sees only their farm
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/farms
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: eq 1
+}

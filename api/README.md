@@ -113,7 +113,7 @@ In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangre
 
 ### Roles and farm access
 
-`user_permissions` gives a user a role on a farm and a row with no farm (the admins) covers every farm. A user can be a manager on one farm and an operator on another and gets what the role on that farm allows. Roles are read on every request, so a change applies at once.
+`user_permissions` gives a user a role on a farm and a row with no farm means every farm, but only for admins. A user can be a manager on one farm and an operator on another and gets what the role on that farm allows. Roles are read on every request, so a change applies at once.
 
 | Resource | Admin | Manager | Operator |
 |---|---|---|---|
@@ -123,7 +123,7 @@ In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangre
 | Harvests | full | read | full |
 | Reference values | read | read | read, no sensor types |
 
-The matrix lives in `POLICY` in `api/services/authorization.py` and anything not listed there is refused.
+The matrix lives in `POLICY` in `api/services/authorization.py` and anything not listed there is refused. The rule is chosen by the first path segment after `/v1`, so a nested route such as `/v1/farms/{id}/sensors` needs its own entry.
 
 - `403`: no role of yours allows this, or your role on that farm is read-only.
 - `404`: the farm, sensor or harvest is outside your farms. It looks like a missing one, so sequential ids don't reveal which exist. Writing a harvest to a farm you can't see gives the same `422` as an unknown farm.
@@ -166,7 +166,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 
 ## Bruno
 
-`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` signs in as `loginEmail` from the environment (an admin in the seed) and saves the token, and every other request sends it through the collection's Bearer auth.
+`api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` signs in as `loginEmail` from the environment (an admin in the seed) and saves the token. The `authorization` folder has an `operator` and a `manager` folder, and each logs in as that role and checks what it is refused. Set `operatorEmail`, `managerEmail` and `otherFarmId` (a farm that isn't the operator's) in the environment.
 
 ## Tests
 

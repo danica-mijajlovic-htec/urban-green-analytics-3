@@ -1,0 +1,20 @@
+meta {
+  name: Operator filtering on another farm gets nothing
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests?farm_id={{otherFarmId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{operatorToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: eq 0
+}
