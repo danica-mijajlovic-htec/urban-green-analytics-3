@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.farms import FarmRepository, get_farm_repository
+from api.routers.access import CurrentUserDep
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.farms import FarmCreate, FarmFilters, FarmRead, FarmUpdate
@@ -14,8 +15,9 @@ router = APIRouter(prefix="/farms", tags=["farms"])
 
 def get_farm_service(
     repository: Annotated[FarmRepository, Depends(get_farm_repository)],
+    user: CurrentUserDep,
 ) -> FarmService:
-    return FarmService(repository)
+    return FarmService(repository, user=user)
 
 
 ServiceDep = Annotated[FarmService, Depends(get_farm_service)]

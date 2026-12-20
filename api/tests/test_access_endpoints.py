@@ -5,19 +5,9 @@ from api.data_access.crops import get_crop_repository
 from api.data_access.reference import get_reference_repository
 from api.main import app
 from api.routers.auth import get_current_user
-from api.services.access import CurrentUser, Role
 from api.tests.fake_crop_store import FakeCropStore
 from api.tests.test_reference_endpoints import ROWS, FakeReferenceStore
-
-MANAGER = CurrentUser(
-    id=2,
-    email="manager@example.com",
-    roles_by_farm={1: Role.MANAGER, 2: Role.MANAGER},
-)
-OPERATOR = CurrentUser(
-    id=3, email="operator@example.com", roles_by_farm={3: Role.OPERATOR}
-)
-NOBODY = CurrentUser(id=4, email="nobody@example.com")
+from api.tests.users import MANAGER, NOBODY, OPERATOR
 
 
 def act_as(user):

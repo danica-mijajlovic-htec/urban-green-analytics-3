@@ -8,6 +8,7 @@ from api.services.farms import FarmService
 from api.services.sensors import SensorService
 from api.tests.fake_farm_store import FakeFarmSensorStore
 from api.tests.test_farm_service import NEW_FARM
+from api.tests.users import ADMIN
 
 
 @pytest.fixture
@@ -19,7 +20,7 @@ def store() -> FakeFarmSensorStore:
 def services(store):
     ticks = itertools.count(100, 100)
     clock = lambda: next(ticks)  # noqa: E731
-    return FarmService(store, clock), SensorService(store, clock)
+    return FarmService(store, user=ADMIN, clock=clock), SensorService(store, clock)
 
 
 def test_timestamps_follow_create_update_delete(services, store):

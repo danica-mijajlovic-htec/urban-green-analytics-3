@@ -27,8 +27,11 @@ class FarmRepository:
         infrastructure_type_id: int | None,
         growing_system_type_id: int | None,
         name: str | None,
+        farm_ids: frozenset[int] | None,
     ) -> tuple[list[Farm], int]:
         conditions = [Farm.is_deleted.is_(False)]
+        if farm_ids is not None:
+            conditions.append(Farm.id.in_(farm_ids))
         if city_id is not None:
             conditions.append(Farm.city_id == city_id)
         if infrastructure_type_id is not None:
@@ -47,13 +50,11 @@ class FarmRepository:
         ).all()
         return list(farms), total or 0
 
-    def get_farm(self, farm_id: int) -> Farm | None:
-        return self.session.scalar(
-            self._select_farms().where(
-                Farm.id == farm_id,
-                Farm.is_deleted.is_(False),
-            )
-        )
+    def get_farm(self, farm_id: int, *, farm_ids: frozenset[int] | None) -> Farm | None:
+        conditions = [Farm.id == farm_id, Farm.is_deleted.is_(False)]
+        if farm_ids is not None:
+            conditions.append(Farm.id.in_(farm_ids))
+        return self.session.scalar(self._select_farms().where(*conditions))
 
     def find_farm_by_name(self, name: str) -> Farm | None:
         return self.session.scalar(
@@ -72,20 +73,20 @@ class FarmRepository:
         farm = Farm(**values)
         self.session.add(farm)
         self.session.commit()
-        return self.get_farm(farm.id)
+        return self.get_farm(farm.id, farm_ids=None)
 
     def update_farm(self, farm_id: int, values: dict[str, Any]) -> Farm | None:
-        farm = self.get_farm(farm_id)
+        farm = self.get_farm(farm_id, farm_ids=None)
         if farm is None:
             return None
         for field, value in values.items():
             setattr(farm, field, value)
         self.session.commit()
         self.session.expire(farm)
-        return self.get_farm(farm_id)
+        return self.get_farm(farm_id, farm_ids=None)
 
     def soft_delete_farm(self, farm_id: int, now: int) -> None:
-        farm = self.get_farm(farm_id)
+        farm = self.get_farm(farm_id, farm_ids=None)
         if farm is None:
             return
         farm.is_deleted = True

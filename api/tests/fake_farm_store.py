@@ -40,8 +40,11 @@ class FakeFarmSensorStore:
         infrastructure_type_id,
         growing_system_type_id,
         name,
+        farm_ids,
     ):
         rows = [f for f in self.farms.values() if not f.is_deleted]
+        if farm_ids is not None:
+            rows = [f for f in rows if f.id in farm_ids]
         if city_id is not None:
             rows = [f for f in rows if f.city_id == city_id]
         if infrastructure_type_id is not None:
@@ -56,9 +59,13 @@ class FakeFarmSensorStore:
             rows = [f for f in rows if name.lower() in f.name.lower()]
         return rows[offset : offset + limit], len(rows)
 
-    def get_farm(self, farm_id):
+    def get_farm(self, farm_id, *, farm_ids):
         farm = self.farms.get(farm_id)
-        return farm if farm and not farm.is_deleted else None
+        if farm is None or farm.is_deleted:
+            return None
+        if farm_ids is not None and farm_id not in farm_ids:
+            return None
+        return farm
 
     def find_farm_by_name(self, name):
         return next((f for f in self.farms.values() if f.name == name), None)
@@ -79,7 +86,7 @@ class FakeFarmSensorStore:
         return farm
 
     def update_farm(self, farm_id, values: dict[str, Any]):
-        farm = self.get_farm(farm_id)
+        farm = self.get_farm(farm_id, farm_ids=None)
         if farm is None:
             return None
         for field, value in values.items():
@@ -126,7 +133,7 @@ class FakeFarmSensorStore:
         )
 
     def farm_exists(self, farm_id):
-        return self.get_farm(farm_id) is not None
+        return self.get_farm(farm_id, farm_ids=None) is not None
 
     def sensor_type_exists(self, sensor_type_id):
         return sensor_type_id in self.sensor_types

@@ -11,6 +11,7 @@ from api.schemas.farms import (
 )
 from api.schemas.pagination import Page
 from api.schemas.reference import CityRead, IdName
+from api.services.access import Action, CurrentUser, Resource
 from api.services.clock import now_epoch
 
 # request field -> (kind understood by the store, label for messages)
@@ -31,9 +32,12 @@ class FarmStore(Protocol):
         infrastructure_type_id: int | None,
         growing_system_type_id: int | None,
         name: str | None,
+        farm_ids: frozenset[int] | None,
     ) -> tuple[list[Any], int]: ...
 
-    def get_farm(self, farm_id: int) -> Any | None: ...
+    def get_farm(
+        self, farm_id: int, *, farm_ids: frozenset[int] | None
+    ) -> Any | None: ...
 
     def find_farm_by_name(self, name: str) -> Any | None: ...
 
@@ -68,9 +72,21 @@ def farm_to_read(farm: Any) -> FarmRead:
 
 
 class FarmService:
-    def __init__(self, store: FarmStore, clock: Callable[[], int] = now_epoch) -> None:
+    def __init__(
+        self,
+        store: FarmStore,
+        *,
+        user: CurrentUser,
+        clock: Callable[[], int] = now_epoch,
+    ) -> None:
         self.store = store
+        self.user = user
         self.clock = clock
+
+    def _farms(self, action: Action) -> frozenset[int] | None:
+        """The farms the user may do the action on;
+        None means every farm."""
+        return self.user.farms_for(Resource.FARMS, action)
 
     def list_farms(self, filters: FarmFilters) -> Page[FarmRead]:
         farms, total = self.store.list_farms(
@@ -80,6 +96,7 @@ class FarmService:
             infrastructure_type_id=filters.infrastructure_type_id,
             growing_system_type_id=filters.growing_system_type_id,
             name=filters.name,
+            farm_ids=self._farms(Action.READ),
         )
         return Page[FarmRead](
             items=[farm_to_read(farm) for farm in farms],
@@ -89,7 +106,7 @@ class FarmService:
         )
 
     def get_farm(self, farm_id: int) -> FarmRead:
-        farm = self.store.get_farm(farm_id)
+        farm = self.store.get_farm(farm_id, farm_ids=self._farms(Action.READ))
         if farm is None:
             raise _not_found(farm_id)
         return farm_to_read(farm)
@@ -103,7 +120,7 @@ class FarmService:
         return farm_to_read(farm)
 
     def update_farm(self, farm_id: int, data: FarmUpdate) -> FarmRead:
-        if self.store.get_farm(farm_id) is None:
+        if self.store.get_farm(farm_id, farm_ids=self._farms(Action.WRITE)) is None:
             raise _not_found(farm_id)
         values = data.model_dump(exclude_unset=True)
         self._ensure_references_exist(values)
@@ -116,7 +133,7 @@ class FarmService:
         return farm_to_read(farm)
 
     def delete_farm(self, farm_id: int) -> None:
-        if self.store.get_farm(farm_id) is None:
+        if self.store.get_farm(farm_id, farm_ids=self._farms(Action.WRITE)) is None:
             raise _not_found(farm_id)
         self.store.soft_delete_farm(farm_id, self.clock())
 

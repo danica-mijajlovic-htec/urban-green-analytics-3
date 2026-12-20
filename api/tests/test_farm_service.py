@@ -8,6 +8,7 @@ from api.schemas.sensors import SensorCreate
 from api.services.farms import FarmService
 from api.services.sensors import SensorService
 from api.tests.fake_farm_store import FakeFarmSensorStore
+from api.tests.users import ADMIN
 
 NEW_FARM = FarmCreate(
     name="Farm A",
@@ -35,7 +36,7 @@ def clock():
 
 @pytest.fixture
 def farms(store, clock) -> FarmService:
-    return FarmService(store, clock)
+    return FarmService(store, user=ADMIN, clock=clock)
 
 
 @pytest.fixture

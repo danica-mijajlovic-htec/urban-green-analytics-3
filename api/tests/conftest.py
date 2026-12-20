@@ -10,8 +10,8 @@ from api.data_access.farms import get_farm_repository
 from api.data_access.sensors import get_sensor_repository
 from api.main import app
 from api.routers.auth import get_current_user
-from api.services.access import CurrentUser
 from api.tests.fake_farm_store import FakeFarmSensorStore
+from api.tests.users import ADMIN
 
 TEST_JWT_SECRET = "test-secret-that-is-long-enough-for-hs256"
 
@@ -33,9 +33,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     get_database_settings.cache_clear()
     # Most tests are about a resource, not about login, so they run as
     # a signed-in user. test_auth_endpoints.py removes this override.
-    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
-        id=1, email="tester@example.com", is_admin=True
-    )
+    app.dependency_overrides[get_current_user] = lambda: ADMIN
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
