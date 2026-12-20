@@ -4,6 +4,7 @@ from typing import Any, Protocol
 import jwt
 from pwdlib import PasswordHash
 
+from api.authorization import Permission, Principal
 from api.exceptions import UnauthorizedError
 from api.schemas.auth import Token
 from api.services.clock import now_epoch
@@ -22,6 +23,8 @@ class UserStore(Protocol):
     def find_user_by_email(self, email: str) -> Any | None: ...
 
     def get_user(self, user_id: int) -> Any | None: ...
+
+    def list_permissions(self, user_id: int) -> list[tuple[str, int | None]]: ...
 
 
 class AuthService:
@@ -70,3 +73,11 @@ class AuthService:
         if user is None:
             raise UnauthorizedError(BAD_TOKEN)
         return user
+
+    def principal_for(self, user: Any) -> Principal:
+        """What the user may do, from their permission rows."""
+        rows = self.store.list_permissions(user.id)
+        return Principal(
+            user.id,
+            tuple(Permission(role=role, farm_id=farm_id) for role, farm_id in rows),
+        )
