@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from api.authorization import Access
 from api.exceptions import ConflictError, NotFoundError, UnprocessableError
 from api.schemas.farms import (
     FarmCreate,
@@ -24,6 +25,7 @@ REFERENCE_FIELDS = {
 class FarmStore(Protocol):
     def list_farms(
         self,
+        access: Access,
         *,
         limit: int,
         offset: int,
@@ -33,7 +35,7 @@ class FarmStore(Protocol):
         name: str | None,
     ) -> tuple[list[Any], int]: ...
 
-    def get_farm(self, farm_id: int) -> Any | None: ...
+    def get_farm(self, access: Access, farm_id: int) -> Any | None: ...
 
     def find_farm_by_name(self, name: str) -> Any | None: ...
 
@@ -41,9 +43,11 @@ class FarmStore(Protocol):
 
     def add_farm(self, values: dict[str, Any]) -> Any: ...
 
-    def update_farm(self, farm_id: int, values: dict[str, Any]) -> Any | None: ...
+    def update_farm(
+        self, access: Access, farm_id: int, values: dict[str, Any]
+    ) -> Any | None: ...
 
-    def soft_delete_farm(self, farm_id: int, now: int) -> None:
+    def soft_delete_farm(self, access: Access, farm_id: int, now: int) -> None:
         """Soft-delete the farm and its sensors in one transaction."""
 
 
@@ -72,8 +76,9 @@ class FarmService:
         self.store = store
         self.clock = clock
 
-    def list_farms(self, filters: FarmFilters) -> Page[FarmRead]:
+    def list_farms(self, access: Access, filters: FarmFilters) -> Page[FarmRead]:
         farms, total = self.store.list_farms(
+            access,
             limit=filters.limit,
             offset=filters.offset,
             city_id=filters.city_id,
@@ -88,13 +93,15 @@ class FarmService:
             offset=filters.offset,
         )
 
-    def get_farm(self, farm_id: int) -> FarmRead:
-        farm = self.store.get_farm(farm_id)
+    def get_farm(self, access: Access, farm_id: int) -> FarmRead:
+        farm = self.store.get_farm(access, farm_id)
         if farm is None:
             raise _not_found(farm_id)
         return farm_to_read(farm)
 
     def create_farm(self, data: FarmCreate) -> FarmRead:
+        # A new farm is in nobody's scope yet, so only the matrix
+        # (admin) decides who may create one.
         values = data.model_dump()
         self._ensure_references_exist(values)
         self._ensure_name_is_free(data.name)
@@ -102,23 +109,23 @@ class FarmService:
         farm = self.store.add_farm({**values, "created_at": now, "updated_at": now})
         return farm_to_read(farm)
 
-    def update_farm(self, farm_id: int, data: FarmUpdate) -> FarmRead:
-        if self.store.get_farm(farm_id) is None:
+    def update_farm(self, access: Access, farm_id: int, data: FarmUpdate) -> FarmRead:
+        if self.store.get_farm(access, farm_id) is None:
             raise _not_found(farm_id)
         values = data.model_dump(exclude_unset=True)
         self._ensure_references_exist(values)
         if "name" in values:
             self._ensure_name_is_free(values["name"], own_id=farm_id)
         values["updated_at"] = self.clock()
-        farm = self.store.update_farm(farm_id, values)
+        farm = self.store.update_farm(access, farm_id, values)
         if farm is None:
             raise _not_found(farm_id)
         return farm_to_read(farm)
 
-    def delete_farm(self, farm_id: int) -> None:
-        if self.store.get_farm(farm_id) is None:
+    def delete_farm(self, access: Access, farm_id: int) -> None:
+        if self.store.get_farm(access, farm_id) is None:
             raise _not_found(farm_id)
-        self.store.soft_delete_farm(farm_id, self.clock())
+        self.store.soft_delete_farm(access, farm_id, self.clock())
 
     def _ensure_references_exist(self, values: dict[str, Any]) -> None:
         problems = [

@@ -4,6 +4,8 @@ from fastapi import Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization import Access
+from api.data_access.scoping import in_scope
 from api.db import get_session
 from api.models import Crop, Farm, Harvest, QualityGrade
 
@@ -26,6 +28,7 @@ class HarvestRepository:
 
     def list_harvests(
         self,
+        access: Access,
         *,
         limit: int,
         offset: int,
@@ -36,7 +39,9 @@ class HarvestRepository:
         harvested_to: int | None,
         sort: str,
     ) -> tuple[list[Harvest], int]:
-        conditions = [Harvest.is_deleted.is_(False)]
+        # The scope is one of the conditions, so the count and the page
+        # below both see only the rows the caller may read.
+        conditions = [Harvest.is_deleted.is_(False), in_scope(Harvest.farm_id, access)]
         if farm_id is not None:
             conditions.append(Harvest.farm_id == farm_id)
         if crop_id is not None:
@@ -58,12 +63,8 @@ class HarvestRepository:
         ).all()
         return list(harvests), total or 0
 
-    def get_harvest(self, harvest_id: int) -> Harvest | None:
-        return self.session.scalar(
-            self._select_harvests().where(
-                Harvest.id == harvest_id, Harvest.is_deleted.is_(False)
-            )
-        )
+    def get_harvest(self, access: Access, harvest_id: int) -> Harvest | None:
+        return self._get(harvest_id, in_scope(Harvest.farm_id, access))
 
     def reference_exists(self, kind: str, ref_id: int) -> bool:
         model = REFERENCE_MODELS[kind]
@@ -75,25 +76,35 @@ class HarvestRepository:
         harvest = Harvest(**values)
         self.session.add(harvest)
         self.session.commit()
-        return self.get_harvest(harvest.id)
+        return self._get(harvest.id)
 
-    def update_harvest(self, harvest_id: int, values: dict[str, Any]) -> Harvest | None:
-        harvest = self.get_harvest(harvest_id)
+    def update_harvest(
+        self, access: Access, harvest_id: int, values: dict[str, Any]
+    ) -> Harvest | None:
+        harvest = self.get_harvest(access, harvest_id)
         if harvest is None:
             return None
         for field, value in values.items():
             setattr(harvest, field, value)
         self.session.commit()
         self.session.expire(harvest)
-        return self.get_harvest(harvest_id)
+        return self._get(harvest_id)
 
-    def soft_delete_harvest(self, harvest_id: int, now: int) -> None:
-        harvest = self.get_harvest(harvest_id)
+    def soft_delete_harvest(self, access: Access, harvest_id: int, now: int) -> None:
+        harvest = self.get_harvest(access, harvest_id)
         if harvest is None:
             return
         harvest.is_deleted = True
         harvest.updated_at = now
         self.session.commit()
+
+    def _get(self, harvest_id: int, *conditions: Any) -> Harvest | None:
+        """A live harvest by id, narrowed by extra conditions."""
+        return self.session.scalar(
+            self._select_harvests().where(
+                Harvest.id == harvest_id, Harvest.is_deleted.is_(False), *conditions
+            )
+        )
 
     def _select_harvests(self):
         return (

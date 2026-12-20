@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import Any, Protocol
 
+from api.authorization import Access
 from api.exceptions import NotFoundError, UnprocessableError
 from api.schemas.harvests import (
     HarvestCreate,
@@ -22,6 +23,7 @@ REFERENCE_FIELDS = {
 class HarvestStore(Protocol):
     def list_harvests(
         self,
+        access: Access,
         *,
         limit: int,
         offset: int,
@@ -32,11 +34,15 @@ class HarvestStore(Protocol):
         harvested_to: int | None,
         sort: str,
     ) -> tuple[list[Any], int]: ...
-    def get_harvest(self, harvest_id: int) -> Any | None: ...
+    def get_harvest(self, access: Access, harvest_id: int) -> Any | None: ...
     def reference_exists(self, kind: str, ref_id: int) -> bool: ...
     def add_harvest(self, values: dict[str, Any]) -> Any: ...
-    def update_harvest(self, harvest_id: int, values: dict[str, Any]) -> Any | None: ...
-    def soft_delete_harvest(self, harvest_id: int, now: int) -> None: ...
+    def update_harvest(
+        self, access: Access, harvest_id: int, values: dict[str, Any]
+    ) -> Any | None: ...
+    def soft_delete_harvest(
+        self, access: Access, harvest_id: int, now: int
+    ) -> None: ...
 
 
 def harvest_to_read(harvest: Any) -> HarvestRead:
@@ -60,8 +66,11 @@ class HarvestService:
         self.store = store
         self.clock = clock
 
-    def list_harvests(self, filters: HarvestFilters) -> Page[HarvestRead]:
+    def list_harvests(
+        self, access: Access, filters: HarvestFilters
+    ) -> Page[HarvestRead]:
         harvests, total = self.store.list_harvests(
+            access,
             limit=filters.limit,
             offset=filters.offset,
             farm_id=filters.farm_id,
@@ -78,13 +87,16 @@ class HarvestService:
             offset=filters.offset,
         )
 
-    def get_harvest(self, harvest_id: int) -> HarvestRead:
-        harvest = self.store.get_harvest(harvest_id)
+    def get_harvest(self, access: Access, harvest_id: int) -> HarvestRead:
+        harvest = self.store.get_harvest(access, harvest_id)
         if harvest is None:
             raise _not_found(harvest_id)
         return harvest_to_read(harvest)
 
-    def create_harvest(self, data: HarvestCreate) -> HarvestRead:
+    def create_harvest(self, access: Access, data: HarvestCreate) -> HarvestRead:
+        # Scope first, existence second: a farm outside the scope gets
+        # the same 403 whether it exists, is deleted or never was.
+        access.require_farm(data.farm_id)
         values = data.model_dump()
         now = self.clock()
         _ensure_harvested_before(values["harvested_at"], now)
@@ -94,24 +106,30 @@ class HarvestService:
         )
         return harvest_to_read(harvest)
 
-    def update_harvest(self, harvest_id: int, data: HarvestUpdate) -> HarvestRead:
-        current = self.store.get_harvest(harvest_id)
+    def update_harvest(
+        self, access: Access, harvest_id: int, data: HarvestUpdate
+    ) -> HarvestRead:
+        # A harvest outside the scope is not found (404). Only then do
+        # we look at where the caller wants to move it (403).
+        current = self.store.get_harvest(access, harvest_id)
         if current is None:
             raise _not_found(harvest_id)
         values = data.model_dump(exclude_unset=True)
+        if "farm_id" in values:
+            access.require_farm(values["farm_id"])
         if "harvested_at" in values:
             _ensure_harvested_before(values["harvested_at"], current.created_at)
         self._ensure_references_exist(values)
         values["updated_at"] = self.clock()
-        harvest = self.store.update_harvest(harvest_id, values)
+        harvest = self.store.update_harvest(access, harvest_id, values)
         if harvest is None:
             raise _not_found(harvest_id)
         return harvest_to_read(harvest)
 
-    def delete_harvest(self, harvest_id: int) -> None:
-        if self.store.get_harvest(harvest_id) is None:
+    def delete_harvest(self, access: Access, harvest_id: int) -> None:
+        if self.store.get_harvest(access, harvest_id) is None:
             raise _not_found(harvest_id)
-        self.store.soft_delete_harvest(harvest_id, self.clock())
+        self.store.soft_delete_harvest(access, harvest_id, self.clock())
 
     def _ensure_references_exist(self, values: dict[str, Any]) -> None:
         problems = [

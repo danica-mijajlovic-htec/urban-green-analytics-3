@@ -5,12 +5,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 import api.data_access.soft_delete  # noqa: F401
+from api.authorization import Access
 from api.data_access.harvests import HarvestRepository
 from api.models import Base, Crop, Farm, Harvest, QualityGrade
-from api.schemas.harvests import HarvestFilters
-from api.services.harvests import HarvestService
+from api.services.harvests import harvest_to_read
 
 TIMES = {"created_at": 1000, "updated_at": 1000}
+EVERYTHING = Access(None)
 
 
 def farm(farm_id, is_deleted=False):
@@ -44,7 +45,7 @@ def harvest(harvest_id, farm_id, harvested_at, is_deleted=False):
 
 
 @pytest.fixture
-def service():
+def repository():
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
     try:
@@ -77,35 +78,47 @@ def service():
                 ]
             )
             session.commit()
-            yield HarvestService(HarvestRepository(session), clock=lambda: 2000)
+            yield HarvestRepository(session)
     finally:
         engine.dispose()
 
 
-def ids(page):
-    return [item.id for item in page.items]
+def list_harvests(repository, **filters):
+    arguments = {
+        "limit": 50,
+        "offset": 0,
+        "farm_id": None,
+        "crop_id": None,
+        "quality_grade_id": None,
+        "harvested_from": None,
+        "harvested_to": None,
+        "sort": "-harvested_at",
+        **filters,
+    }
+    rows, total = repository.list_harvests(EVERYTHING, **arguments)
+    return [row.id for row in rows], total
 
 
-def test_time_range_includes_both_ends_newest_first(service):
-    page = service.list_harvests(
-        HarvestFilters(farm_id=1, harvested_from=200, harvested_to=300)
+def test_time_range_includes_both_ends_newest_first(repository):
+    ids, total = list_harvests(
+        repository, farm_id=1, harvested_from=200, harvested_to=300
     )
 
     # 2 and 3 share a time, so the higher id comes first.
     # 6 is in the range but deleted.
-    assert ids(page) == [4, 3, 2]
-    assert page.total == 3
+    assert ids == [4, 3, 2]
+    assert total == 3
 
 
-def test_oldest_first_keeps_harvests_of_deleted_farms(service):
-    page = service.list_harvests(HarvestFilters(sort="harvested_at"))
+def test_oldest_first_keeps_harvests_of_deleted_farms(repository):
+    ids, total = list_harvests(repository, sort="harvested_at")
 
-    assert ids(page) == [1, 5, 2, 3, 4]
-    assert page.total == 5
+    assert ids == [1, 5, 2, 3, 4]
+    assert total == 5
 
 
-def test_harvest_of_deleted_farm_loads_with_deleted_flag(service):
-    harvest_read = service.get_harvest(5)
+def test_harvest_of_deleted_farm_loads_with_deleted_flag(repository):
+    harvest_read = harvest_to_read(repository.get_harvest(EVERYTHING, 5))
 
     assert harvest_read.farm.id == 2
     assert harvest_read.farm.name == "Farm 2"

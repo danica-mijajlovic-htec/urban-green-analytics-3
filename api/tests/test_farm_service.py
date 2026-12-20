@@ -2,12 +2,15 @@ import itertools
 
 import pytest
 
+from api.authorization import Access
 from api.exceptions import NotFoundError, UnprocessableError
 from api.schemas.farms import FarmCreate, FarmUpdate
 from api.schemas.sensors import SensorCreate
 from api.services.farms import FarmService
 from api.services.sensors import SensorService
 from api.tests.fake_farm_store import FakeFarmSensorStore
+
+EVERYTHING = Access(None)
 
 NEW_FARM = FarmCreate(
     name="Farm A",
@@ -56,7 +59,7 @@ def test_create_sets_both_timestamps(farms):
 def test_update_changes_updated_at_but_never_created_at(farms):
     farm = farms.create_farm(NEW_FARM)
 
-    updated = farms.update_farm(farm.id, FarmUpdate(growing_beds=120))
+    updated = farms.update_farm(EVERYTHING, farm.id, FarmUpdate(growing_beds=120))
 
     assert updated.growing_beds == 120
     assert updated.created_at == 100
@@ -66,7 +69,7 @@ def test_update_changes_updated_at_but_never_created_at(farms):
 def test_update_may_move_the_farm_to_another_city(farms):
     farm = farms.create_farm(NEW_FARM)
 
-    updated = farms.update_farm(farm.id, FarmUpdate(city_id=2))
+    updated = farms.update_farm(EVERYTHING, farm.id, FarmUpdate(city_id=2))
 
     assert updated.location.city.name == "Belgrade"
 
@@ -94,10 +97,10 @@ def test_every_unknown_reference_is_reported_at_once(farms):
 def test_deleting_a_farm_deletes_its_sensors_in_the_same_step(farms, sensors, store):
     farm_a = farms.create_farm(NEW_FARM)  # 100
     farm_b = farms.create_farm(NEW_FARM.model_copy(update={"name": "Farm B"}))  # 200
-    on_a = sensors.create_sensor(new_sensor(farm_a.id, "A-1"))  # 300
-    on_b = sensors.create_sensor(new_sensor(farm_b.id, "B-1"))  # 400
+    on_a = sensors.create_sensor(EVERYTHING, new_sensor(farm_a.id, "A-1"))  # 300
+    on_b = sensors.create_sensor(EVERYTHING, new_sensor(farm_b.id, "B-1"))  # 400
 
-    farms.delete_farm(farm_a.id)  # 500
+    farms.delete_farm(EVERYTHING, farm_a.id)  # 500
 
     assert store.farms[farm_a.id].is_deleted is True
     assert store.farms[farm_a.id].created_at == 100
@@ -111,7 +114,7 @@ def test_deleting_a_farm_deletes_its_sensors_in_the_same_step(farms, sensors, st
 
 def test_update_is_404_if_the_farm_vanishes_meanwhile(farms, store, monkeypatch):
     farm = farms.create_farm(NEW_FARM)
-    monkeypatch.setattr(store, "update_farm", lambda farm_id, values: None)
+    monkeypatch.setattr(store, "update_farm", lambda access, farm_id, values: None)
 
     with pytest.raises(NotFoundError):
-        farms.update_farm(farm.id, FarmUpdate(growing_beds=5))
+        farms.update_farm(EVERYTHING, farm.id, FarmUpdate(growing_beds=5))

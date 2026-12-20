@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from api.data_access.users import get_user_repository
 from api.main import app
 from api.routers.auth import LOGIN_PATH, get_current_user
+from api.routers.authz import get_principal
 from api.tests.conftest import TEST_JWT_SECRET
 from api.tests.fake_user_store import PASSWORD, FakeUserStore
 
@@ -19,6 +20,7 @@ def users(client: TestClient) -> FakeUserStore:
     app.dependency_overrides[get_user_repository] = lambda: fake
     # These tests check the real token check, not a signed-in stand-in.
     app.dependency_overrides.pop(get_current_user, None)
+    app.dependency_overrides.pop(get_principal, None)
     return fake
 
 

@@ -1,8 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import Depends, Query, Request, Response, status
 
+from api.authorization import Resource
 from api.data_access.harvests import HarvestRepository, get_harvest_repository
+from api.routers.authz import AccessDep, authorized_router
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.harvests import (
@@ -14,7 +16,7 @@ from api.schemas.harvests import (
 from api.schemas.pagination import Page
 from api.services.harvests import HarvestService
 
-router = APIRouter(prefix="/harvests", tags=["harvests"])
+router = authorized_router(Resource.HARVEST, prefix="/harvests", tags=["harvests"])
 
 
 def get_harvest_service(
@@ -30,17 +32,22 @@ ServiceDep = Annotated[HarvestService, Depends(get_harvest_service)]
     "",
     response_model=Page[HarvestRead],
     summary="List harvests",
-    responses=error_responses(422),
+    responses=error_responses(403, 422),
 )
-def list_harvests(filters: Annotated[HarvestFilters, Query()], service: ServiceDep):
-    """List harvests, newest harvest first by default.
+def list_harvests(
+    filters: Annotated[HarvestFilters, Query()],
+    service: ServiceDep,
+    access: AccessDep,
+):
+    """List the harvests of your farms, newest harvest first by default.
 
     Filter by farm, crop, quality grade and a harvest time range
     (`harvested_from`, `harvested_to`, UTC epoch seconds, inclusive).
     The range is on `harvested_at`, when the crop was harvested, not
-    on `created_at`, when the harvest was logged.
+    on `created_at`, when the harvest was logged. Asking for a farm
+    that is not yours returns an empty list.
     """
-    return service.list_harvests(filters)
+    return service.list_harvests(access, filters)
 
 
 @router.post(
@@ -48,20 +55,21 @@ def list_harvests(filters: Annotated[HarvestFilters, Query()], service: ServiceD
     status_code=status.HTTP_201_CREATED,
     response_model=HarvestRead,
     summary="Log a harvest",
-    responses=error_responses(422),
+    responses=error_responses(403, 422),
 )
 def create_harvest(
     data: HarvestCreate,
     request: Request,
     response: Response,
     service: ServiceDep,
+    access: AccessDep,
 ):
     """Log a harvest. The `Location` header points to the new harvest.
 
     `harvested_at` can't be in the future. `created_at` and
-    `updated_at` are set by the API.
+    `updated_at` are set by the API. A farm that is not yours is 403.
     """
-    harvest = service.create_harvest(data)
+    harvest = service.create_harvest(access, data)
     response.headers["Location"] = str(
         request.url_for("get_harvest", harvest_id=harvest.id)
     )
@@ -72,33 +80,38 @@ def create_harvest(
     "/{harvest_id}",
     response_model=HarvestRead,
     summary="Get a harvest",
-    responses=error_responses(404, 422),
+    responses=error_responses(403, 404, 422),
 )
-def get_harvest(harvest_id: ResourceId, service: ServiceDep):
-    return service.get_harvest(harvest_id)
+def get_harvest(harvest_id: ResourceId, service: ServiceDep, access: AccessDep):
+    return service.get_harvest(access, harvest_id)
 
 
 @router.patch(
     "/{harvest_id}",
     response_model=HarvestRead,
     summary="Update a harvest",
-    responses=error_responses(404, 422),
+    responses=error_responses(403, 404, 422),
 )
-def update_harvest(harvest_id: ResourceId, data: HarvestUpdate, service: ServiceDep):
+def update_harvest(
+    harvest_id: ResourceId,
+    data: HarvestUpdate,
+    service: ServiceDep,
+    access: AccessDep,
+):
     """Change only the fields that are sent.
 
     `harvested_at` can't be later than `created_at`, which never
-    changes.
+    changes. Moving a harvest to a farm that is not yours is 403.
     """
-    return service.update_harvest(harvest_id, data)
+    return service.update_harvest(access, harvest_id, data)
 
 
 @router.delete(
     "/{harvest_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a harvest",
-    responses=error_responses(404, 422),
+    responses=error_responses(403, 404, 422),
 )
-def delete_harvest(harvest_id: ResourceId, service: ServiceDep):
+def delete_harvest(harvest_id: ResourceId, service: ServiceDep, access: AccessDep):
     """Mark the harvest as deleted. It no longer appears anywhere."""
-    service.delete_harvest(harvest_id)
+    service.delete_harvest(access, harvest_id)
