@@ -197,3 +197,80 @@ def test_another_users_farm_looks_like_a_missing_one(client, four_farms, user, f
 
     assert response.status_code == missing.status_code == 404
     assert response.json()["error"]["code"] == missing.json()["error"]["code"]
+
+
+@pytest.fixture
+def farms_with_sensors(four_farms):
+    """Farms 1..4, each with one sensor whose id is the farm's id."""
+    for n in range(1, 5):
+        four_farms.add_sensor(
+            {
+                "farm_id": n,
+                "sensor_type_id": 1,
+                "serial_number": f"S-{n}",
+                "created_at": 1,
+                "updated_at": 1,
+            }
+        )
+    return four_farms
+
+
+@pytest.mark.parametrize(
+    ("user", "expected"),
+    [
+        (ADMIN, [1, 2, 3, 4]),
+        (MANAGER, [1, 2]),
+        # Manager on farm 2, operator on farm 4:
+        # operators see no sensors.
+        (MIXED, [2]),
+    ],
+    ids=["admin", "manager", "mixed"],
+)
+def test_the_sensor_list_holds_only_sensors_of_managed_farms(
+    client, farms_with_sensors, user, expected
+):
+    act_as(user)
+
+    response = client.get("/v1/sensors")
+
+    assert ids(response) == expected
+    assert response.json()["total"] == len(expected)
+
+
+@pytest.mark.parametrize(
+    ("user", "farm_id"),
+    [(MANAGER, 3), (MIXED, 4)],
+)
+def test_filtering_by_another_farm_finds_no_sensors(
+    client, farms_with_sensors, user, farm_id
+):
+    act_as(user)
+
+    response = client.get("/v1/sensors", params={"farm_id": farm_id})
+
+    assert ids(response) == []
+    assert response.json()["total"] == 0
+
+
+@pytest.mark.parametrize(("user", "sensor_id"), [(MANAGER, 1), (MIXED, 2)])
+def test_a_manager_reads_a_sensor_of_their_farm(
+    client, farms_with_sensors, user, sensor_id
+):
+    act_as(user)
+
+    assert client.get(f"/v1/sensors/{sensor_id}").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("user", "sensor_id"),
+    [(MANAGER, 3), (MIXED, 4), (MIXED, 1)],
+)
+def test_a_sensor_outside_the_users_farms_looks_missing(
+    client, farms_with_sensors, user, sensor_id
+):
+    act_as(user)
+
+    response = client.get(f"/v1/sensors/{sensor_id}")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
