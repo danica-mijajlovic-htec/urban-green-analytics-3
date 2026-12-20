@@ -63,8 +63,11 @@ class FakeHarvestStore:
         harvested_from,
         harvested_to,
         sort,
+        farm_ids,
     ):
         rows = [h for h in self.harvests.values() if not h.is_deleted]
+        if farm_ids is not None:
+            rows = [h for h in rows if h.farm_id in farm_ids]
         if farm_id is not None:
             rows = [h for h in rows if h.farm_id == farm_id]
         if crop_id is not None:
@@ -79,9 +82,13 @@ class FakeHarvestStore:
         rows.sort(key=lambda h: (getattr(h, field), h.id), reverse=sort.startswith("-"))
         return rows[offset : offset + limit], len(rows)
 
-    def get_harvest(self, harvest_id):
+    def get_harvest(self, harvest_id, *, farm_ids):
         harvest = self.harvests.get(harvest_id)
-        return harvest if harvest and not harvest.is_deleted else None
+        if harvest is None or harvest.is_deleted:
+            return None
+        if farm_ids is not None and harvest.farm_id not in farm_ids:
+            return None
+        return harvest
 
     def reference_exists(self, kind, ref_id):
         table = {
@@ -101,7 +108,7 @@ class FakeHarvestStore:
         return harvest
 
     def update_harvest(self, harvest_id, values: dict[str, Any]):
-        harvest = self.get_harvest(harvest_id)
+        harvest = self.get_harvest(harvest_id, farm_ids=None)
         if harvest is None:
             return None
         for field, value in values.items():

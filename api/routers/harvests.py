@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.harvests import HarvestRepository, get_harvest_repository
+from api.routers.access import CurrentUserDep
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.harvests import (
@@ -19,8 +20,9 @@ router = APIRouter(prefix="/harvests", tags=["harvests"])
 
 def get_harvest_service(
     repository: Annotated[HarvestRepository, Depends(get_harvest_repository)],
+    user: CurrentUserDep,
 ) -> HarvestService:
-    return HarvestService(repository)
+    return HarvestService(repository, user=user)
 
 
 ServiceDep = Annotated[HarvestService, Depends(get_harvest_service)]

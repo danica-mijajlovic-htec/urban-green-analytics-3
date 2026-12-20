@@ -35,8 +35,11 @@ class HarvestRepository:
         harvested_from: int | None,
         harvested_to: int | None,
         sort: str,
+        farm_ids: frozenset[int] | None,
     ) -> tuple[list[Harvest], int]:
         conditions = [Harvest.is_deleted.is_(False)]
+        if farm_ids is not None:
+            conditions.append(Harvest.farm_id.in_(farm_ids))
         if farm_id is not None:
             conditions.append(Harvest.farm_id == farm_id)
         if crop_id is not None:
@@ -58,12 +61,13 @@ class HarvestRepository:
         ).all()
         return list(harvests), total or 0
 
-    def get_harvest(self, harvest_id: int) -> Harvest | None:
-        return self.session.scalar(
-            self._select_harvests().where(
-                Harvest.id == harvest_id, Harvest.is_deleted.is_(False)
-            )
-        )
+    def get_harvest(
+        self, harvest_id: int, *, farm_ids: frozenset[int] | None
+    ) -> Harvest | None:
+        conditions = [Harvest.id == harvest_id, Harvest.is_deleted.is_(False)]
+        if farm_ids is not None:
+            conditions.append(Harvest.farm_id.in_(farm_ids))
+        return self.session.scalar(self._select_harvests().where(*conditions))
 
     def reference_exists(self, kind: str, ref_id: int) -> bool:
         model = REFERENCE_MODELS[kind]
@@ -75,20 +79,20 @@ class HarvestRepository:
         harvest = Harvest(**values)
         self.session.add(harvest)
         self.session.commit()
-        return self.get_harvest(harvest.id)
+        return self.get_harvest(harvest.id, farm_ids=None)
 
     def update_harvest(self, harvest_id: int, values: dict[str, Any]) -> Harvest | None:
-        harvest = self.get_harvest(harvest_id)
+        harvest = self.get_harvest(harvest_id, farm_ids=None)
         if harvest is None:
             return None
         for field, value in values.items():
             setattr(harvest, field, value)
         self.session.commit()
         self.session.expire(harvest)
-        return self.get_harvest(harvest_id)
+        return self.get_harvest(harvest.id, farm_ids=None)
 
     def soft_delete_harvest(self, harvest_id: int, now: int) -> None:
-        harvest = self.get_harvest(harvest_id)
+        harvest = self.get_harvest(harvest_id, farm_ids=None)
         if harvest is None:
             return
         harvest.is_deleted = True

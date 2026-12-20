@@ -9,6 +9,7 @@ from api.data_access.harvests import HarvestRepository
 from api.models import Base, Crop, Farm, Harvest, QualityGrade
 from api.schemas.harvests import HarvestFilters
 from api.services.harvests import HarvestService
+from api.tests.users import ADMIN
 
 TIMES = {"created_at": 1000, "updated_at": 1000}
 
@@ -77,7 +78,9 @@ def service():
                 ]
             )
             session.commit()
-            yield HarvestService(HarvestRepository(session), clock=lambda: 2000)
+            yield HarvestService(
+                HarvestRepository(session), user=ADMIN, clock=lambda: 2000
+            )
     finally:
         engine.dispose()
 
