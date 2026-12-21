@@ -62,6 +62,9 @@ Logs:
 docker compose logs fastapi-operational-api
 ```
 
+First copy `.env.example` to `.env` and fill in the values:
+`cp .env.example .env`.
+
 ### Locally, outside Docker
 
 Postgres has to be running. Run it from the repository root. If the API container is running too, stop it first (`docker compose stop fastapi-operational-api`) or add `--port 8001`, because both use port 8000. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
@@ -106,6 +109,41 @@ The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (
 Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deleted, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
+
+### Managing users
+
+To log in locally, use the seeded admin `erika.beckmann@urbangreen.de`
+with the password `urbangreen`. Only admins can use these endpoints.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /v1/users` | Lists users. Filters: `role`, `farm_id`, `include_deleted` |
+| `POST /v1/users` | Creates a user |
+| `GET /v1/users/{id}` | Returns one active user |
+| `PATCH /v1/users/{id}` | Changes the role and/or farms |
+| `DELETE /v1/users/{id}` | Deactivates a user |
+| `POST /v1/users/{id}/restore` | Restores a deactivated user |
+
+An admin has no farms, an operator exactly one and a manager at least
+one. Only active farms can be assigned. The rules apply to the result
+of a `PATCH`, so making a manager an admin needs `"farm_ids": []`.
+
+- Deactivating sets `is_deleted` on the user and their assignments.
+  Login and existing tokens stop working at once, because the user is
+  read from the database on every request.
+- Someone who comes back gets their old account through `restore`,
+  with a new password, role and farms.
+- Emails are case-insensitive. They are stored in lower case, and a
+  CHECK constraint enforces it.
+- Admins cannot deactivate themselves or change their own role (409).
+- No response contains a password or a password hash.
+
+A database created before this constraint needs it added once:
+
+```sql
+ALTER TABLE users ADD CONSTRAINT users_email_lowercase
+    CHECK (email = lower(email));
+```
 
 ## Authorization
 
@@ -184,6 +222,7 @@ returns 422 with the same validation error as an unknown farm.
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
 | Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
 | Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities`, `/quality-grades` |
+| Users (admin only) | `GET/POST /users`, `GET/PATCH/DELETE /users/{id}`, `POST /users/{id}/restore` |
 
 Interactive docs: http://localhost:8000/docs
 
