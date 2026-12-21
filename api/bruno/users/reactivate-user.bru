@@ -1,0 +1,22 @@
+meta {
+  name: Reactivate user
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/users/{{userId}}/reactivate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "grants": [{"role": "operator", "farm_id": {{existingFarmId}}}]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.is_deleted: eq false
+}

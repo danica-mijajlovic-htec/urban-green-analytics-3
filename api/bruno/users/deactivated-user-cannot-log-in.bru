@@ -1,0 +1,20 @@
+meta {
+  name: Deactivated user cannot log in
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/login
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{userEmail}}
+  password: {{newUserPassword}}
+}
+
+assert {
+  res.status: eq 401
+}

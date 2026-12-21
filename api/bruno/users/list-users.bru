@@ -1,0 +1,16 @@
+meta {
+  name: List users
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/users
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+  res.body.total: gt 0
+}

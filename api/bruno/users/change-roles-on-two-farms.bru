@@ -1,0 +1,26 @@
+meta {
+  name: Change roles on two farms
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/v1/users/{{userId}}/grants
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "grants": [
+      {"role": "manager", "farm_id": {{existingFarmId}}},
+      {"role": "operator", "farm_id": {{otherFarmId}}}
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.grants[0].role: eq manager
+  res.body.grants[1].role: eq operator
+}
