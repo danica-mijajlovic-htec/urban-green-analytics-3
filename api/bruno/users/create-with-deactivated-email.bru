@@ -1,0 +1,38 @@
+meta {
+  name: Deactivated user email remains reserved
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "{{managedUserEmail}}",
+    "full_name": "Bruno Test User",
+    "password": "GreenAnalytics2026!",
+    "permissions": [
+      {
+        "role": "manager",
+        "farm_id": 1
+      },
+      {
+        "role": "manager",
+        "farm_id": 2
+      },
+      {
+        "role": "operator",
+        "farm_id": 3
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq conflict
+}

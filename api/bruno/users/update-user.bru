@@ -1,0 +1,35 @@
+meta {
+  name: Update user assignments
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/v1/users/{{managedUserId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "permissions": [
+      {
+        "role": "manager",
+        "farm_id": 1
+      },
+      {
+        "role": "operator",
+        "farm_id": 2
+      },
+      {
+        "role": "manager",
+        "farm_id": 3
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.id: isNumber
+}

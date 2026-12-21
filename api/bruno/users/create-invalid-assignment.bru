@@ -1,0 +1,34 @@
+meta {
+  name: Duplicate farm assignment is rejected
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "invalid.{{managedUserEmail}}",
+    "full_name": "Bruno Test User",
+    "password": "GreenAnalytics2026!",
+    "permissions": [
+      {
+        "role": "manager",
+        "farm_id": 1
+      },
+      {
+        "role": "operator",
+        "farm_id": 1
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq unprocessable
+}
