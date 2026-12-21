@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from api.data_access.users import UserRepository
@@ -212,3 +212,84 @@ def test_a_deactivated_user_loses_login_and_token(repository):
         service.current_user(token)
     with pytest.raises(UnauthorizedError):
         service.login("user3@example.com", PASSWORD)
+
+
+# Managing users as an admin.
+
+
+def test_role_ids_leave_out_deleted_roles(repository):
+    assert repository.role_ids() == {"admin": 1, "manager": 2, "operator": 3}
+
+
+def test_active_farm_ids_leave_out_missing_and_deleted_farms(repository):
+    assert repository.active_farm_ids({1, 3, 4, 99}) == {1, 3}
+
+
+def test_grants_by_user_loads_several_users_at_once(repository):
+    assert repository.grants_by_user([1, 3, 4]) == {
+        1: [PermissionGrant("admin", None)],
+        3: [PermissionGrant("operator", 2)],
+        4: [],
+    }
+
+
+def test_adds_a_user_with_their_grants(repository):
+    values = {"email": "new@example.com", "full_name": "New", "password_hash": "-"}
+
+    user = repository.add_user(values, [(3, 1)], now=2000)
+
+    assert repository.find_user_by_email("new@example.com").id == user.id
+    assert repository.list_permission_grants(user.id) == (
+        PermissionGrant("operator", 1),
+    )
+
+
+def test_replacing_grants_marks_the_old_ones_deleted(repository):
+    repository.replace_grants(repository.find_any_user(3), [(2, 1), (2, 3)], now=2000)
+
+    assert set(repository.list_permission_grants(3)) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("manager", 3),
+    }
+    old = repository.session.scalars(
+        select(UserPermission)
+        .where(UserPermission.user_id == 3, UserPermission.role_id == 3)
+        .execution_options(include_deleted=True)
+    ).one()
+    assert old.is_deleted is True
+    assert old.updated_at == 2000
+
+
+def test_deactivating_hides_the_user_and_their_grants(repository):
+    repository.deactivate_user(repository.find_any_user(3), now=2000)
+
+    assert repository.get_user(3) is None
+    assert repository.find_any_user(3).is_deleted is True
+    assert repository.list_permission_grants(3) == ()
+
+
+def test_reactivating_gives_only_the_new_grants(repository):
+    repository.deactivate_user(repository.find_any_user(3), now=2000)
+
+    repository.reactivate_user(repository.find_any_user(3), [(2, 1)], now=3000)
+
+    assert repository.get_user(3).updated_at == 3000
+    assert repository.list_permission_grants(3) == (PermissionGrant("manager", 1),)
+
+
+def test_lists_active_or_deactivated_users(repository):
+    repository.deactivate_user(repository.find_any_user(4), now=2000)
+
+    active, total = repository.list_users(deactivated=False, limit=2, offset=0)
+    deactivated, _ = repository.list_users(deactivated=True, limit=10, offset=0)
+
+    assert [user.id for user in active] == [1, 2]
+    assert total == 3
+    assert [user.id for user in deactivated] == [4]
+
+
+def test_finds_a_deactivated_user_by_email_only_as_admin(repository):
+    repository.deactivate_user(repository.find_any_user(4), now=2000)
+
+    assert repository.find_any_user_by_email("user4@example.com").id == 4
+    assert repository.find_user_by_email("user4@example.com") is None
