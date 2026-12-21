@@ -78,3 +78,13 @@ def test_scope_includes():
     assert not farms(35).includes(36)
     assert farms().is_empty
     assert not EVERY_FARM.is_empty
+
+
+@pytest.mark.parametrize("row", [(35, "admin"), (None, "manager"), (None, "operator")])
+def test_a_row_that_does_not_fit_the_model_grants_nothing(row):
+    odd = Principal.from_permissions(6, [row])
+
+    assert odd.is_admin is False
+    assert odd.roles_by_farm == {}
+    for resource in ("farms", "sensors", "crops", "harvests", "reference"):
+        assert not odd.may(resource, Access.READ)

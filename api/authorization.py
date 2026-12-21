@@ -62,8 +62,11 @@ class Principal:
         roles: dict[int, set[str]] = {}
         for farm_id, role in permissions:
             if farm_id is None:
+                # Only an admin row may have no farm.
                 is_admin = is_admin or role == ADMIN
-            else:
+            elif role != ADMIN:
+                # An admin row tied to a farm doesn't fit the model, so
+                # it grants nothing rather than admin rights on a farm.
                 roles.setdefault(farm_id, set()).add(role)
         return cls(
             user_id=user_id,

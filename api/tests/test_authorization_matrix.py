@@ -413,3 +413,34 @@ def test_a_real_operator_login_gets_the_operator_scope(client, database):
 
     assert ids(client.get("/v1/farms", headers=headers)) == [35]
     assert client.get("/v1/sensors", headers=headers).status_code == 403
+
+
+@pytest.mark.parametrize(("model", "row_id"), [(UserPermission, 1), (Role, 3)])
+def test_a_deleted_permission_or_role_stops_granting_access(
+    client, database, model, row_id
+):
+    with Session(database) as session:
+        session.get(model, row_id).is_deleted = True
+        session.commit()
+    app.dependency_overrides.pop(get_current_user, None)
+    login = client.post(
+        LOGIN_PATH, data={"username": "lena@example.com", "password": PASSWORD}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    assert client.get("/v1/farms", headers=headers).status_code == 403
+
+
+# Every table with a farm column is either kept to the caller's farms by
+# its repository or deliberately exempt. A new one fails here until
+# someone decides which, so forgetting fails closed.
+SCOPED_TABLES = {"sensors", "harvests"}
+EXEMPT_TABLES = {"user_permissions"}  # only read to build the caller's rights
+
+
+def test_every_table_with_a_farm_is_scoped_or_exempt():
+    with_farm = {
+        table.name for table in Base.metadata.sorted_tables if "farm_id" in table.c
+    }
+
+    assert with_farm == SCOPED_TABLES | EXEMPT_TABLES
