@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from api.config import get_settings
 from api.error_handlers import register_error_handlers
-from api.routers import auth, crops, farms, harvests, health, reference, sensors
+from api.routers import auth, crops, farms, harvests, health, reference, sensors, users
 from api.routers.authorization import get_request_scope
 from api.schemas.errors import error_responses
 
@@ -36,6 +36,7 @@ v1.include_router(crops.router)
 v1.include_router(farms.router)
 v1.include_router(sensors.router)
 v1.include_router(harvests.router)
+v1.include_router(users.router)
 
 
 app.include_router(public_v1)
