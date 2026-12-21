@@ -250,6 +250,8 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 ## Bruno
 
 `api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
+`users/` runs as the seeded admin. Run the whole folder in order:
+it creates its own test user, then updates, deactivates and restores it.
 
 ### Testing authorization
 
