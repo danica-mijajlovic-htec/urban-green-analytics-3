@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from pwdlib import PasswordHash
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -229,3 +230,17 @@ def test_main_fails_and_writes_nothing_on_a_bad_row(engine, tmp_path, monkeypatc
     assert seed.main() == 1
     with Session(engine) as session:
         assert count(session, User) == 0
+
+
+def test_the_database_refuses_an_email_with_capitals(session):
+    session.add(
+        User(
+            email="Ana@Example.com",
+            full_name="Ana",
+            password_hash="not-a-real-hash",
+            **stamps(),
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        session.commit()
