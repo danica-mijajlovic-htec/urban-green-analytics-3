@@ -77,3 +77,7 @@ class FakeUserAdminStore:
         user.is_deleted = False
         user.updated_at = now
         self.grants[user.id] = list(grants)
+
+    def list_permission_grants(self, user_id):
+        """What the role check loads on every request."""
+        return tuple(self.grants_by_user([user_id])[user_id])
