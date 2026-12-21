@@ -62,6 +62,15 @@ Logs:
 docker compose logs fastapi-operational-api
 ```
 
+The init scripts in `services/postgres/db/init/` run only on an empty database, and they are copied into the Postgres image. After changing one, rebuild the image and start from an empty database:
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+`down -v` deletes the local data. The seed step loads the users again.
+
 ### Locally, outside Docker
 
 Postgres has to be running. Run it from the repository root. If the API container is running too, stop it first (`docker compose stop fastapi-operational-api`) or add `--port 8001`, because both use port 8000. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
@@ -103,9 +112,47 @@ The seed step:
 
 The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (the user id), `iat` and `exp`. Anyone who has it can read it, so it carries nothing private. A token lives 15 minutes by default. The user and active authorization grants are checked on each protected request.
 
-Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deleted, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
+Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deactivated, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
+
+To try each role, log in as one of the seeded users:
+
+| Role | User | Farms |
+|---|---|---|
+| Admin | `erika.beckmann@urbangreen.de` | all |
+| Manager | `wilfriede.ackermann@urbangreen.de` | UG Farm 001 to 016 |
+| Operator | `gottlob.reuter@urbangreen.de` | UG Farm 001 |
+
+### Managing users
+
+Only admins manage users, through `/v1/users`. Managers and operators get `403`.
+
+| Endpoint | Does |
+|---|---|
+| `GET /v1/users` | Lists active users. `?deactivated=true` lists deactivated ones. |
+| `POST /v1/users` | Creates a user with a password and their roles. |
+| `GET /v1/users/{id}` | Shows a user, active or deactivated. |
+| `PUT /v1/users/{id}/grants` | Replaces all of the user's roles and farms. |
+| `DELETE /v1/users/{id}` | Deactivates the user. |
+| `POST /v1/users/{id}/reactivate` | Gives a deactivated user their account back, with new roles. |
+
+A user holds one role per farm and can hold different roles on different farms, for example manager on one farm and operator on another. Roles are sent and returned as a list of `{"role", "farm_id"}`. The list is checked as a whole:
+
+- an admin has a single grant, with no farm, and no other role
+- every other role needs a farm, and the farm must exist
+- a farm appears at most once, so it has one role
+- a user is an operator on at most one farm
+
+Decisions:
+
+- **Passwords** are hashed with the same code as the seed step (`services/passwords.py`). They need 15 to 128 characters and nothing else, following OWASP. Leading or trailing spaces are refused, because the request schema would strip them and the password would never match at login. No response contains a password or a hash.
+- **Emails** are not case sensitive. The API stores them in lower case, and the database refuses anything else (`CHECK (email = lower(email))` in `03_create_user_tables.sql`).
+- **Deactivating** sets `is_deleted` on the user and on their grants. The user can't log in, and a token they already hold stops working on the next request, because every request loads the user and their grants from the database.
+- **Changes to roles** take effect on the user's next request, for the same reason. The token never carries roles.
+- **An admin can't deactivate themselves or change their own roles** (`409`), so there is always at least one admin.
+- **A returning person gets their old account back** through `reactivate`. The email of a deactivated account stays reserved, so creating a new account with it answers `409` and names the account to reactivate. Removed grants stay deleted; the admin gives the roles again.
+- **A page of users loads the grants of the whole page in one query.**
 
 ## Authorization
 
@@ -114,11 +161,11 @@ actions the authenticated caller may perform and on which resources.
 
 ### Permission matrix
 
-| Role | Farms | Sensors | Crops | Harvests |
-|---|---|---|---|---|
-| Admin | Full access | Full access | Full access | Full access |
-| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests |
-| Operator | Read assigned farm | No access | Read all | Full access on assigned farm |
+| Role | Farms | Sensors | Crops | Harvests | Users |
+|---|---|---|---|---|---|
+| Admin | Full access | Full access | Full access | Full access | Full access |
+| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests | No access |
+| Operator | Read assigned farm | No access | Read all | Full access on assigned farm | No access |
 
 Full access includes reading, creating, updating and deleting resources.
 
@@ -184,13 +231,14 @@ returns 422 with the same validation error as an unknown farm.
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
 | Harvests | `GET/POST /harvests`, `GET/PATCH/DELETE /harvests/{id}` |
 | Reference values (read-only) | `GET /sensor-types`, `/crop-categories`, `/infrastructure-types`, `/growing-system-types`, `/cities`, `/quality-grades` |
+| Users (admins only) | `GET/POST /users`, `GET/DELETE /users/{id}`, `PUT /users/{id}/grants`, `POST /users/{id}/reactivate` |
 
 Interactive docs: http://localhost:8000/docs
 
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 forbidden, 404 missing or outside scope, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 forbidden, 404 missing or outside scope, 409 duplicate name, serial number or email, or an admin changing their own account, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -211,6 +259,8 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 ## Bruno
 
 `api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
+
+The `users` folder runs as an admin. It creates a user with a new email each time, gives them roles on two farms, checks that an operator on two farms is refused, deactivates them, checks that they can no longer log in, and reactivates them.
 
 ### Testing authorization
 
@@ -238,7 +288,7 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running PostgreSQL server. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most endpoint tests run as a signed-in admin stand-in. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `test_authorization_endpoints.py` exercises real JWT login, the complete permission matrix and farm scoping through the actual repositories using an isolated SQLite database.
+The tests never need a running PostgreSQL server. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most endpoint tests run as a signed-in admin stand-in. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `test_authorization_endpoints.py` exercises real JWT login, the complete permission matrix and farm scoping through the actual repositories using an isolated SQLite database. `test_user_service.py` checks the rules for users and roles with a fake store, and `test_user_endpoints.py` checks every `/v1/users` endpoint, including the `403` for managers and operators.
 
 ## Coverage
 
