@@ -1,15 +1,18 @@
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
 
 from api import db
+from api.data_access.farm_scope import SCOPED_RESOURCES, limit_to_farms
 from api.data_access.users import UserRepository
+from api.exceptions import ForbiddenError
 from api.main import app
 from api.models import (
     Base,
+    BigInt,
     City,
     Crop,
     CropCategory,
@@ -289,3 +292,25 @@ def test_a_deleted_permission_or_role_gives_no_access(deleted):
         session.commit()
 
         assert users.get_permissions(7) == []
+
+
+class Unlisted(Base):
+    __tablename__ = "unlisted_things"
+
+    id: Mapped[BigInt] = mapped_column(primary_key=True)
+    farm_id: Mapped[BigInt]
+
+
+def test_an_unlisted_model_with_a_farm_gets_no_farm():
+    with Session(db.get_engine()) as plain:
+        plain.add(Unlisted(id=1, farm_id=2))
+        plain.commit()
+
+    everything = {model: None for model in SCOPED_RESOURCES.values()}
+    with Session(db.get_engine()) as session:
+        limit_to_farms(session, readable=everything, writable=everything)
+
+        assert session.scalars(select(Unlisted)).all() == []
+        session.add(Unlisted(id=2, farm_id=2))
+        with pytest.raises(ForbiddenError):
+            session.commit()

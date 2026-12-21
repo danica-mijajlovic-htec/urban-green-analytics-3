@@ -127,7 +127,7 @@ The matrix lives in `POLICY` in `api/services/authorization.py` and anything not
 
 - `403`: no role of yours allows this, or your role on that farm is read-only.
 - `404`: the farm, sensor or harvest is outside your farms. It looks like a missing one, so sequential ids don't reveal which exist. Writing a harvest to a farm you can't see gives the same `422` as an unknown farm.
-- Lists, counts and filters only cover your farms, because the limit is part of the query.
+- Lists, counts and filters only cover your farms, because the limit is part of the query. Any model with a `farm_id` is limited automatically and sees no farms until added to SCOPED_RESOURCES.
 - Operators get no sensor data, so sensor types are the one reference list they can't read. Crops belong to no farm and aren't scoped.
 
 ## Resources
