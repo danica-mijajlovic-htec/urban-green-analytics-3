@@ -111,6 +111,9 @@ class HarvestService:
         if "harvested_at" in values:
             _ensure_harvested_before(values["harvested_at"], current.created_at)
         self._ensure_references_exist(values)
+        if "farm_id" in values:
+            # Moving needs write access on the new farm too.
+            self._ensure_writable(values["farm_id"])
         values["updated_at"] = self.clock()
         harvest = self.store.update_harvest(harvest_id, values)
         if harvest is None:

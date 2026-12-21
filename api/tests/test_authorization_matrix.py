@@ -444,3 +444,12 @@ def test_every_table_with_a_farm_is_scoped_or_exempt():
     }
 
     assert with_farm == SCOPED_TABLES | EXEMPT_TABLES
+
+
+@pytest.mark.parametrize(("target", "expected"), [(37, 200), (35, 403), (36, 422)])
+def test_a_harvest_moves_only_to_a_farm_the_caller_writes(as_user, target, expected):
+    url = f"/v1/harvests/{harvest_on(37)}"
+
+    response = as_user("mira").patch(url, json={"farm_id": target})
+
+    assert response.status_code == expected
