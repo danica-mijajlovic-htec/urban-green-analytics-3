@@ -23,7 +23,11 @@ class UserRepository:
         rows = self.session.execute(
             select(UserPermission.farm_id, Role.name)
             .join(Role, Role.id == UserPermission.role_id)
-            .where(UserPermission.user_id == user_id)
+            .where(
+                UserPermission.user_id == user_id,
+                UserPermission.is_deleted.is_(False),
+                Role.is_deleted.is_(False),
+            )
         )
         return [(farm_id, role_name) for farm_id, role_name in rows]
 
