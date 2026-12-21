@@ -92,8 +92,17 @@ def test_a_farm_role_without_a_farm_grants_nothing():
         principal(("manager", None)).require(Resource.HARVEST, Action.READ)
 
 
-def test_an_admin_row_is_unrestricted_even_if_it_names_a_farm():
-    access = principal(("admin", 1)).require(Resource.FARM, Action.DELETE)
+def test_an_admin_row_with_a_farm_grants_nothing():
+    with pytest.raises(ForbiddenError):
+        principal(("admin", 1)).require(Resource.FARM, Action.DELETE)
 
-    assert access.is_unrestricted
-    assert access.allows_farm(999)
+
+def test_an_invalid_admin_row_does_not_override_a_farm_scope():
+    user = principal(("admin", 1), ("manager", 2))
+
+    access = user.require(Resource.HARVEST, Action.READ)
+
+    assert access.farm_ids == {2}
+    assert not access.is_unrestricted
+    assert access.allows_farm(2)
+    assert not access.allows_farm(1)

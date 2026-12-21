@@ -126,6 +126,10 @@ class Principal:
                 role = Role(permission.role)
             except ValueError:
                 continue  # a role this code doesn't know grants nothing
+
+            if (role is Role.ADMIN) != (permission.farm_id is None):
+                continue  # invalid role/farm combination grants nothing
+
             scope = scope_of(role, resource, action)
             if scope is Scope.ALL:
                 return Access(None)
