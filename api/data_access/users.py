@@ -1,4 +1,5 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
 from typing import Annotated
 
 from fastapi import Depends
@@ -13,6 +14,15 @@ from api.models import Farm, Role, User, UserPermission
 class UserRepository:
     def __init__(self, session: Session):
         self.session = session
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        try:
+            yield
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
 
     def find_user_by_email(self, email: str) -> User | None:
         return self.session.scalar(select(User).where(User.email == email))

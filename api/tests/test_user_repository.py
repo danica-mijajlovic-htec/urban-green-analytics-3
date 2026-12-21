@@ -482,3 +482,39 @@ def test_get_user_for_update(repository):
 
 def test_lock_admin_role(repository):
     assert repository.lock_admin_role() is True
+
+
+def test_transaction_commits_changes(repository):
+    with repository.transaction():
+        created = repository.create_user(
+            email="transaction@example.com",
+            full_name="Transaction User",
+            password_hash="example-hash",
+            assignments=[(2, 1)],
+            now=2000,
+        )
+        created_id = created.id
+
+    repository.session.rollback()
+
+    assert repository.get_user(created_id) is not None
+    assert repository.list_permission_grants(created_id) == (
+        PermissionGrant("manager", 1),
+    )
+
+
+def test_transaction_rolls_back_on_error(repository):
+    with pytest.raises(RuntimeError), repository.transaction():
+        created = repository.create_user(
+            email="transaction@example.com",
+            full_name="Transaction User",
+            password_hash="example-hash",
+            assignments=[(2, 1)],
+            now=2000,
+        )
+        created_id = created.id
+
+        raise RuntimeError("Simulated failure")
+
+    assert repository.get_user(created_id) is None
+    assert repository.list_permission_grants(created_id) == ()
