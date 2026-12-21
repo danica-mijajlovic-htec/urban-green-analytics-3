@@ -3,7 +3,8 @@
 
 CREATE TABLE users (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    email         VARCHAR(254) NOT NULL UNIQUE,
+    email         VARCHAR(254) NOT NULL UNIQUE
+                  CONSTRAINT users_email_lowercase CHECK (email = lower(email)),
     full_name     VARCHAR(150) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,  -- hash only, never the plain-text password
     created_at    BIGINT       NOT NULL,
