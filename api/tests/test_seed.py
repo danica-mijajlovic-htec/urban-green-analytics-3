@@ -165,11 +165,11 @@ def test_a_deleted_user_is_not_brought_back(session):
         ),
         (
             SeedUser("x@example.com", "X", "admin", ("UG Farm 001",), PASSWORD),
-            "an admin has no farms",
+            "An admin has no farms.",
         ),
         (
             SeedUser("x@example.com", "X", "manager", (), PASSWORD),
-            "an admin has no farms",
+            "A manager needs at least one farm.",
         ),
     ],
 )

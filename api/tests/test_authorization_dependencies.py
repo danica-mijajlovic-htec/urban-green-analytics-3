@@ -9,7 +9,7 @@ from api.data_access.users import get_user_repository
 from api.error_handlers import register_error_handlers
 from api.exceptions import ForbiddenError
 from api.main import app
-from api.routers import crops, farms, harvests, reference, sensors
+from api.routers import crops, farms, harvests, reference, sensors, users
 from api.routers.auth import LOGIN_PATH, get_current_user
 from api.routers.authorization import (
     AuthorizationRequirement,
@@ -46,7 +46,7 @@ def test_requires_preserves_original_function():
 def test_all_protected_endpoints_declare_authorization():
     declared = set()
 
-    for module in (farms, sensors, crops, harvests, reference):
+    for module in (farms, sensors, crops, harvests, reference, users):
         for route in module.router.routes:
             if not isinstance(route, APIRoute):
                 continue
