@@ -16,14 +16,15 @@ from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from api.authorization_types import PermissionGrant
 from api.db import get_engine
 from api.email_utils import normalize_email
 from api.models import Farm, Role, User, UserPermission
 from api.services.clock import now_epoch
 from api.services.passwords import password_hash
+from api.services.user_permissions import validate_permissions
 
 CSV_PATH = Path("data/users_export.csv")
-ADMIN = "admin"
 
 logger = logging.getLogger(__name__)
 
@@ -116,18 +117,29 @@ def _check(
     users: Sequence[SeedUser], roles: dict[str, int], farms: dict[str, int]
 ) -> None:
     problems = []
+
     for user in users:
         if user.role not in roles:
             problems.append(f"{user.email}: unknown role '{user.role}'")
-        if (user.role == ADMIN) != (not user.farms):
-            problems.append(
-                f"{user.email}: an admin has no farms, any other role has some"
-            )
-        problems += [
-            f"{user.email}: unknown farm '{name}'"
-            for name in user.farms
-            if name not in farms
+
+        unknown_farms = [name for name in user.farms if name not in farms]
+
+        problems.extend(
+            f"{user.email}: unknown farm '{name}'" for name in unknown_farms
+        )
+
+        if user.role not in roles or unknown_farms:
+            continue
+
+        grants = [PermissionGrant(user.role, farms[name]) for name in user.farms] or [
+            PermissionGrant(user.role, None)
         ]
+
+        try:
+            validate_permissions(grants)
+        except ValueError as error:
+            problems.append(f"{user.email}: {error}")
+
     if problems:
         raise SeedError("Nothing was written.\n" + "\n".join(problems))
 

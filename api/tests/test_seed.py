@@ -165,11 +165,35 @@ def test_a_deleted_user_is_not_brought_back(session):
         ),
         (
             SeedUser("x@example.com", "X", "admin", ("UG Farm 001",), PASSWORD),
-            "an admin has no farms",
+            "An admin cannot have a farm.",
         ),
         (
             SeedUser("x@example.com", "X", "manager", (), PASSWORD),
-            "an admin has no farms",
+            "A manager or operator must have a farm.",
+        ),
+        (
+            SeedUser("x@example.com", "X", "operator", (), PASSWORD),
+            "A manager or operator must have a farm.",
+        ),
+        (
+            SeedUser(
+                "x@example.com",
+                "X",
+                "operator",
+                ("UG Farm 001", "UG Farm 002"),
+                PASSWORD,
+            ),
+            "An operator can have only one farm.",
+        ),
+        (
+            SeedUser(
+                "x@example.com",
+                "X",
+                "manager",
+                ("UG Farm 001", "UG Farm 001"),
+                PASSWORD,
+            ),
+            "A user can have only one role per farm.",
         ),
     ],
 )
