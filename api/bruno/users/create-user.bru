@@ -1,0 +1,27 @@
+meta {
+  name: create-user
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"email": "{{newUserEmail}}", "full_name": "Bruno Test", "password": "urbangreen123", "role": "operator", "farm_ids": [{{existingFarmId}}]}
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:pre-request {
+  bru.setVar("newUserEmail", `bruno.${Date.now()}@urbangreen.de`);
+}
+
+vars:post-response {
+  newUserId: res.body.id
+}

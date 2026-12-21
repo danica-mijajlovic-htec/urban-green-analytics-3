@@ -1,0 +1,15 @@
+meta {
+  name: deactivate-user
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/users/{{newUserId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 204
+}

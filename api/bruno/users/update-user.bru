@@ -1,0 +1,19 @@
+meta {
+  name: update-user
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/v1/users/{{newUserId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"role": "manager"}
+}
+
+assert {
+  res.status: eq 200
+}

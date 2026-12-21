@@ -1,0 +1,19 @@
+meta {
+  name: admin-with-farm-is-rejected
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/users/{{newUserId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"role": "admin"}
+}
+
+assert {
+  res.status: eq 422
+}
