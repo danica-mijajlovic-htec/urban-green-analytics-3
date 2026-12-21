@@ -12,6 +12,7 @@ class Resource(StrEnum):
     HARVESTS = "harvests"
     REFERENCE = "reference"
     SENSOR_TYPES = "sensor-types"
+    USERS = "users"
 
 
 class Action(StrEnum):
@@ -30,6 +31,7 @@ PERMISSIONS: dict[str, dict[Resource, frozenset[Action]]] = {
         Resource.HARVESTS: FULL,
         Resource.REFERENCE: READ,
         Resource.SENSOR_TYPES: READ,
+        Resource.USERS: FULL,
     },
     "manager": {
         Resource.FARMS: READ,
