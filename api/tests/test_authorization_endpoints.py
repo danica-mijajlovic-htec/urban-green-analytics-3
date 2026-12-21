@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from api.data_access.harvests import HarvestRepository
 from api.data_access.users import get_user_repository
 from api.db import get_session
 from api.main import app
@@ -661,3 +662,16 @@ def test_authenticated_user_without_permissions_is_forbidden(
     )
 
     assert response.status_code == 403
+
+
+def test_refused_harvest_write_is_422(client, authorization_db, monkeypatch):
+    monkeypatch.setattr(HarvestRepository, "add_harvest", lambda *a, **kw: None)
+
+    response = client.post(
+        "/v1/harvests",
+        json=HARVEST_DATA,
+        headers=headers_for(client, "admin"),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "body.farm_id"
