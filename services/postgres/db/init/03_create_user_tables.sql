@@ -5,10 +5,13 @@ CREATE TABLE users (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email         VARCHAR(254) NOT NULL UNIQUE,
     full_name     VARCHAR(150) NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,  -- hash only, never the plain-text password
+    password_hash VARCHAR(255) NOT NULL,
     created_at    BIGINT       NOT NULL,
     updated_at    BIGINT       NOT NULL,
-    is_deleted    BOOLEAN      NOT NULL DEFAULT false
+    is_deleted    BOOLEAN      NOT NULL DEFAULT false,
+
+    CONSTRAINT ck_users_email_normalized
+        CHECK (email = LOWER(TRIM(email)))
 );
 
 CREATE TABLE user_permissions (

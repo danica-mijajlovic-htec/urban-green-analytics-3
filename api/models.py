@@ -1,7 +1,16 @@
 from decimal import Decimal
 from typing import Annotated
 
-from sqlalchemy import BigInteger, ForeignKey, Identity, Numeric, String, Text, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Identity,
+    Numeric,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 BigInt = Annotated[int, mapped_column(BigInteger)]
@@ -138,6 +147,13 @@ class Role(Entity):
 
 class User(Entity):
     __tablename__ = "users"
+
+    __table_args__ = (
+        CheckConstraint(
+            "email = lower(trim(email))",
+            name="ck_users_email_normalized",
+        ),
+    )
 
     email: Mapped[str] = mapped_column(String(254), unique=True)
     full_name: Mapped[str] = mapped_column(String(150))

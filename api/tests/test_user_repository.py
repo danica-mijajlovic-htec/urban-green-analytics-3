@@ -1,5 +1,6 @@
 import pytest
 from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.data_access.users import UserRepository
@@ -179,3 +180,32 @@ def test_permissions_produce_the_correct_farm_scope(repository):
     )
 
     assert scope == frozenset({1, 3, 4})
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "User10@example.com",
+        " user10@example.com ",
+    ],
+)
+def test_non_normalized_email_is_rejected(repository, email):
+    new_user = user(10)
+    new_user.email = email
+
+    with pytest.raises(IntegrityError), repository.session.begin_nested():
+        repository.session.add(new_user)
+        repository.session.flush()
+
+
+def test_deleted_user_email_remains_reserved(repository):
+    existing_user = repository.get_user(1)
+    existing_user.is_deleted = True
+    repository.session.flush()
+
+    new_user = user(10)
+    new_user.email = existing_user.email
+
+    with pytest.raises(IntegrityError), repository.session.begin_nested():
+        repository.session.add(new_user)
+        repository.session.flush()

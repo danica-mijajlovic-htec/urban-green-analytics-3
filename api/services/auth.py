@@ -4,6 +4,7 @@ from typing import Any, Protocol
 import jwt
 from pwdlib import PasswordHash
 
+from api.email_utils import normalize_email
 from api.exceptions import UnauthorizedError
 from api.schemas.auth import Token
 from api.services.clock import now_epoch
@@ -41,7 +42,7 @@ class AuthService:
         self.hasher = hasher
 
     def login(self, email: str, password: str) -> Token:
-        user = self.store.find_user_by_email(email.strip().lower())
+        user = self.store.find_user_by_email(normalize_email(email))
         if user is None:
             self.hasher.verify(password, DUMMY_HASH)
             raise UnauthorizedError(BAD_CREDENTIALS)

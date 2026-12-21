@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from api.db import get_engine
+from api.email_utils import normalize_email
 from api.models import Farm, Role, User, UserPermission
 from api.services.clock import now_epoch
 from api.services.passwords import password_hash
@@ -44,7 +45,7 @@ def read_users(path: Path) -> list[SeedUser]:
     with path.open(encoding="utf-8", newline="") as file:
         return [
             SeedUser(
-                email=row["email"].strip().lower(),
+                email=normalize_email(row["email"]),
                 full_name=row["full_name"].strip(),
                 role=row["role"].strip(),
                 farms=tuple(
