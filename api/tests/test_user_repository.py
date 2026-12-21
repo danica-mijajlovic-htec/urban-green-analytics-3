@@ -3,6 +3,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from api.data_access.users import UserRepository
+from api.exceptions import UnauthorizedError
 from api.models import (
     Base,
     City,
@@ -13,14 +14,18 @@ from api.models import (
     User,
     UserPermission,
 )
+from api.services.auth import AuthService
 from api.services.authorization import (
     Action,
     AuthorizationContext,
     PermissionGrant,
     Resource,
 )
+from api.services.passwords import password_hash
 
 TIMES = {"created_at": 1000, "updated_at": 1000}
+SECRET = "test-secret-that-is-long-enough-for-hs256"
+PASSWORD = "correct-horse"
 
 
 def user(user_id):
@@ -179,3 +184,31 @@ def test_permissions_produce_the_correct_farm_scope(repository):
     )
 
     assert scope == frozenset({1, 3, 4})
+
+
+def deactivate(repository, user_id):
+    repository.session.get(User, user_id).is_deleted = True
+    repository.session.commit()
+
+
+def test_a_deactivated_user_is_not_found(repository):
+    deactivate(repository, 3)
+
+    assert repository.find_user_by_email("user3@example.com") is None
+    assert repository.get_user(3) is None
+    assert repository.get_user(1).email == "user1@example.com"
+
+
+def test_a_deactivated_user_loses_login_and_token(repository):
+    repository.session.get(User, 3).password_hash = password_hash.hash(PASSWORD)
+    repository.session.commit()
+    service = AuthService(repository, secret=SECRET, token_minutes=15)
+    token = service.login("user3@example.com", PASSWORD).access_token
+    assert service.current_user(token).id == 3
+
+    deactivate(repository, 3)
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(token)
+    with pytest.raises(UnauthorizedError):
+        service.login("user3@example.com", PASSWORD)

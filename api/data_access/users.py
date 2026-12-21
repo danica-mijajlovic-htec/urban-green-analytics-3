@@ -14,10 +14,16 @@ class UserRepository:
         self.session = session
 
     def find_user_by_email(self, email: str) -> User | None:
-        return self.session.scalar(select(User).where(User.email == email))
+        """An active user with this email, for logging in."""
+        return self.session.scalar(
+            select(User).where(User.email == email, User.is_deleted.is_(False))
+        )
 
     def get_user(self, user_id: int) -> User | None:
-        return self.session.scalar(select(User).where(User.id == user_id))
+        """An active user, for checking a token."""
+        return self.session.scalar(
+            select(User).where(User.id == user_id, User.is_deleted.is_(False))
+        )
 
     def list_permission_grants(
         self,
