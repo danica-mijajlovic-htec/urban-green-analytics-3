@@ -44,7 +44,16 @@ Settings are checked when the app starts. Without `API_DATABASE_URL` the API sto
 
 ### With Docker Compose
 
-From the repository root:
+The first time, copy the example settings and give `API_JWT_SECRET` a value of your own. The API refuses to start without one, or with one shorter than 32 characters:
+
+```bash
+cp .env.example .env
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Paste the printed value after `API_JWT_SECRET=` in `.env`. Never commit `.env`.
+
+Then, from the repository root:
 
 ```bash
 docker compose up -d --build
@@ -76,7 +85,9 @@ docker compose up -d --build
 Postgres has to be running. Run it from the repository root. If the API container is running too, stop it first (`docker compose stop fastapi-operational-api`) or add `--port 8001`, because both use port 8000. Outside Docker the database is reached through `localhost` and `POSTGRES_PORT`, not through the service name:
 
 ```bash
-API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" uv run fastapi dev api/main.py
+API_DATABASE_URL="postgresql+psycopg://<user>:<password>@localhost:<POSTGRES_PORT>/<database>" \
+API_JWT_SECRET="<your secret from .env>" \
+uv run fastapi dev api/main.py
 ```
 
 ## Health endpoint
