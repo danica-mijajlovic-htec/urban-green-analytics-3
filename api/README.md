@@ -129,7 +129,7 @@ Only admins can use these endpoints and no response contains a password or hash.
 | `PUT /v1/users/{id}/assignments` | Replace all roles and farms of the user together. |
 | `DELETE /v1/users/{id}` | Deactivate a user. |
 
-A user has a list of assignments. Each role appears once and has its own farms: an admin has none, a manager at least one, an operator exactly one. Example: `{"assignments": [{"role": "manager", "farm_ids": [1, 3]}, {"role": "operator", "farm_ids": [2]}]}`
+A user has a list of assignments. Each role appears once and has its own farms: an admin has none, a manager at least one, an operator exactly one. A farm can belong to only one role, and an admin cannot have any other role. Example: `{"assignments": [{"role": "manager", "farm_ids": [1, 3]}, {"role": "operator", "farm_ids": [2]}]}`
 
 - **Passwords** are hashed with `services/passwords.py`, the same code as the seed step.
 - **Emails** are the login and not case sensitive. They are stored in lower case (`services/emails.py`) and the database refuses any other form.

@@ -183,12 +183,21 @@ def test_an_admin_can_be_removed_while_another_admin_remains(
     assert store.lock_active_admins() == {2}
 
 
-def test_the_only_admin_can_gain_a_role_and_stay_admin(service):
-    both = only("admin") + only("operator", 1)
+@pytest.mark.parametrize(
+    ("assignments", "message"),
+    [
+        (only("admin") + only("operator", 1), "An admin cannot have another role."),
+        (
+            only("manager", 1, 2) + only("operator", 2),
+            "A farm can be listed under only one role.",
+        ),
+    ],
+)
+def test_roles_that_do_not_fit_together_are_refused(service, assignments, message):
+    with pytest.raises(UnprocessableError) as error:
+        service.create_user(new_user(assignments=assignments))
 
-    changed = service.change_assignments(1, Assignments(assignments=both))
-
-    assert changed.model_dump()["assignments"] == both
+    assert error.value.details == [{"field": "body.assignments", "message": message}]
 
 
 def test_list_users_returns_a_page_with_roles_and_farms(service):

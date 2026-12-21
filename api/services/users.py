@@ -10,7 +10,7 @@ from api.schemas.users import (
     UserCreate,
     UserRead,
 )
-from api.services.assignments import Role, farm_problem
+from api.services.assignments import Role, assignments_problem, farm_problem
 from api.services.clock import now_epoch
 from api.services.passwords import password_hash
 
@@ -147,6 +147,9 @@ class UserService:
             if problem:
                 raise _invalid_assignments(problem)
             checked[role] = farm_ids
+        problem = assignments_problem(checked)
+        if problem:
+            raise _invalid_assignments(problem)
         wanted = sorted({farm_id for ids in checked.values() for farm_id in ids})
         missing = set(wanted) - self.store.existing_farm_ids(wanted)
         if missing:

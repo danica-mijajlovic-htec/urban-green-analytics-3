@@ -1,6 +1,6 @@
 import pytest
 
-from api.services.assignments import farm_problem
+from api.services.assignments import assignments_problem, farm_problem
 
 
 @pytest.mark.parametrize(
@@ -19,3 +19,20 @@ from api.services.assignments import farm_problem
 )
 def test_each_role_has_its_own_farm_rule(role, farms, problem):
     assert farm_problem(role, farms) == problem
+
+
+@pytest.mark.parametrize(
+    ("assignments", "problem"),
+    [
+        ({"admin": []}, None),
+        ({"manager": [1, 2], "operator": [3]}, None),
+        ({"admin": [], "operator": [1]}, "An admin cannot have another role."),
+        ({"admin": [], "manager": [1]}, "An admin cannot have another role."),
+        (
+            {"manager": [1, 2], "operator": [2]},
+            "A farm can be listed under only one role.",
+        ),
+    ],
+)
+def test_roles_are_checked_together(assignments, problem):
+    assert assignments_problem(assignments) == problem
