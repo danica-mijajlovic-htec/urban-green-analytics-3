@@ -35,6 +35,10 @@ class UserStore(Protocol):
 
     def list_permission_grants(self, user_id: int) -> Grants: ...
 
+    def list_permission_grants_for_users(
+        self, user_ids: list[int]
+    ) -> dict[int, Grants]: ...
+
     def existing_farm_ids(self, farm_ids: set[int]) -> set[int]: ...
 
     def lock_active_admins(self) -> set[int]: ...
@@ -63,8 +67,9 @@ class UserService:
             offset=filters.offset,
             deactivated=filters.deactivated,
         )
+        grants = self.store.list_permission_grants_for_users([u.id for u in users])
         return Page[UserRead](
-            items=[self._to_read(user) for user in users],
+            items=[self._to_read(user, grants[user.id]) for user in users],
             total=total,
             limit=filters.limit,
             offset=filters.offset,
@@ -131,9 +136,11 @@ class UserService:
             raise _not_found(user_id)
         return self._to_read(user)
 
-    def _to_read(self, user: Any) -> UserRead:
+    def _to_read(self, user: Any, grants: Grants | None = None) -> UserRead:
+        if grants is None:
+            grants = self.store.list_permission_grants(user.id)
         farms: dict[str, list[int]] = {}
-        for grant in self.store.list_permission_grants(user.id):
+        for grant in grants:
             role_farms = farms.setdefault(grant.role, [])
             if grant.farm_id is not None:
                 role_farms.append(grant.farm_id)

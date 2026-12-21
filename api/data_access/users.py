@@ -45,6 +45,25 @@ class UserRepository:
             for role, farm_id in self.session.execute(statement)
         )
 
+    def list_permission_grants_for_users(
+        self, user_ids: list[int]
+    ) -> dict[int, Grants]:
+        """Active grants of many users, loaded in one query."""
+        found: dict[int, list[PermissionGrant]] = {id_: [] for id_ in user_ids}
+        statement = (
+            select(UserPermission.user_id, Role.name, UserPermission.farm_id)
+            .select_from(UserPermission)
+            .join(Role, Role.id == UserPermission.role_id)
+            .where(
+                UserPermission.user_id.in_(user_ids),
+                UserPermission.is_deleted.is_(False),
+                Role.is_deleted.is_(False),
+            )
+        )
+        for user_id, role, farm_id in self.session.execute(statement):
+            found[user_id].append(PermissionGrant(role=role, farm_id=farm_id))
+        return {user_id: tuple(grants) for user_id, grants in found.items()}
+
     # User management
 
     def list_users(

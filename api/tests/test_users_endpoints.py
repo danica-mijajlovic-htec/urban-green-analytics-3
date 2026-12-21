@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, select
+from sqlalchemy import Engine, create_engine, event, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -468,3 +468,17 @@ def test_reactivate_is_404_when_the_user_vanishes_mid_request():
 
     with pytest.raises(NotFoundError):
         UserService(vanishing_store()).reactivate_user(OTO, data)
+
+
+def test_list_loads_the_assignments_of_a_page_in_one_query(client, db):
+    statements = []
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(db, "before_cursor_execute", record)
+    client.get("/v1/users")
+    event.remove(db, "before_cursor_execute", record)
+
+    # One query checks the caller's own permissions, one loads the page.
+    assert sum("user_permissions" in s for s in statements) == 2
