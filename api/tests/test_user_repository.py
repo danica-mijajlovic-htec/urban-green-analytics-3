@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -209,3 +209,276 @@ def test_deleted_user_email_remains_reserved(repository):
     with pytest.raises(IntegrityError), repository.session.begin_nested():
         repository.session.add(new_user)
         repository.session.flush()
+
+
+def test_list_users_applies_pagination(repository):
+    users, total = repository.list_users(limit=2, offset=1)
+
+    assert [user.id for user in users] == [2, 3]
+    assert total == 4
+
+
+def test_list_users_excludes_deleted_users(repository):
+    deleted_user = repository.get_user(2)
+    deleted_user.is_deleted = True
+    repository.session.flush()
+
+    users, total = repository.list_users(limit=10, offset=0)
+
+    assert [user.id for user in users] == [1, 3, 4]
+    assert total == 3
+
+
+def test_list_users_returns_empty_page(repository):
+    users, total = repository.list_users(limit=10, offset=100)
+
+    assert users == []
+    assert total == 4
+
+
+def test_email_exists_for_active_user(repository):
+    assert repository.email_exists("user1@example.com")
+
+
+def test_email_exists_for_deleted_user(repository):
+    deleted_user = repository.get_user(1)
+    deleted_user.is_deleted = True
+    repository.session.flush()
+
+    assert repository.email_exists("user1@example.com")
+    assert repository.find_user_by_email("user1@example.com") is None
+
+
+def test_email_does_not_exist(repository):
+    assert not repository.email_exists("unknown@example.com")
+
+
+def test_list_permission_grants_for_multiple_users(repository):
+    grants = repository.list_permission_grants_for_users([1, 2, 3])
+
+    assert grants[1] == (PermissionGrant("admin", None),)
+
+    assert set(grants[2]) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("manager", 3),
+        PermissionGrant("manager", 4),
+    }
+
+    assert grants[3] == (PermissionGrant("operator", 2),)
+
+
+def test_list_permission_grants_excludes_unrequested_users(repository):
+    grants = repository.list_permission_grants_for_users([1])
+
+    assert set(grants) == {1}
+
+
+def test_list_permission_grants_for_empty_user_ids(repository):
+    assert repository.list_permission_grants_for_users([]) == {}
+
+
+def test_list_permission_grants_for_users_without_assignments(repository):
+    assert repository.list_permission_grants_for_users([4, 999]) == {}
+
+
+def test_get_active_farm_ids(repository):
+    farm_ids = repository.get_active_farm_ids({1, 2, 4, 999})
+
+    assert farm_ids == {1, 2}
+
+
+def test_get_active_farm_ids_with_empty_input(repository):
+    assert repository.get_active_farm_ids(set()) == set()
+
+
+def test_get_role_ids(repository):
+    role_ids = repository.get_role_ids(
+        {"admin", "manager", "operator", "deleted_role", "unknown"}
+    )
+
+    assert role_ids == {
+        "admin": 1,
+        "manager": 2,
+        "operator": 3,
+    }
+
+
+def test_get_role_ids_with_empty_input(repository):
+    assert repository.get_role_ids(set()) == {}
+
+
+def test_create_user_with_multiple_roles(repository):
+    created = repository.create_user(
+        email="new@example.com",
+        full_name="New User",
+        password_hash="example-hash",
+        assignments=[(2, 1), (3, 2)],
+        now=2000,
+    )
+    created_id = created.id
+    repository.session.commit()
+
+    stored = repository.get_user(created_id)
+
+    assert stored.email == "new@example.com"
+    assert stored.full_name == "New User"
+    assert stored.password_hash == "example-hash"
+    assert stored.created_at == 2000
+    assert stored.updated_at == 2000
+    assert stored.is_deleted is False
+
+    assert set(repository.list_permission_grants(created_id)) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("operator", 2),
+    }
+
+
+def test_create_admin_without_farm(repository):
+    created = repository.create_user(
+        email="admin@example.com",
+        full_name="New Admin",
+        password_hash="example-hash",
+        assignments=[(1, None)],
+        now=2000,
+    )
+
+    assert repository.list_permission_grants(created.id) == (
+        PermissionGrant("admin", None),
+    )
+
+
+def test_create_user_can_be_rolled_back(repository):
+    created = repository.create_user(
+        email="rollback@example.com",
+        full_name="Rollback User",
+        password_hash="example-hash",
+        assignments=[(2, 1)],
+        now=2000,
+    )
+    created_id = created.id
+
+    repository.session.rollback()
+
+    assert repository.get_user(created_id) is None
+    assert repository.list_permission_grants(created_id) == ()
+
+
+def test_replace_permissions(repository):
+    target = repository.get_user(2)
+
+    repository.replace_permissions(
+        target,
+        assignments=[(2, 1), (3, 2)],
+        now=2000,
+    )
+    repository.session.commit()
+
+    assert set(repository.list_permission_grants(2)) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("operator", 2),
+    }
+
+    permissions = repository.session.scalars(
+        select(UserPermission)
+        .where(UserPermission.user_id == 2)
+        .execution_options(include_deleted=True)
+    ).all()
+
+    removed = [permission for permission in permissions if permission.farm_id in {3, 4}]
+
+    assert len(removed) == 2
+    assert all(permission.is_deleted for permission in removed)
+    assert all(permission.updated_at == 2000 for permission in removed)
+    assert target.updated_at == 2000
+
+
+def test_replace_permissions_without_changes(repository):
+    target = repository.get_user(3)
+
+    repository.replace_permissions(
+        target,
+        assignments=[(3, 2)],
+        now=2000,
+    )
+
+    permissions = repository.session.scalars(
+        select(UserPermission)
+        .where(UserPermission.user_id == 3)
+        .execution_options(include_deleted=True)
+    ).all()
+
+    assert len(permissions) == 1
+    assert permissions[0].is_deleted is False
+    assert permissions[0].updated_at == 1000
+    assert target.updated_at == 1000
+
+
+def test_deactivate_user(repository):
+    target = repository.get_user(2)
+
+    repository.deactivate_user(target, now=2000)
+    repository.session.commit()
+
+    assert target.is_deleted is True
+    assert target.updated_at == 2000
+    assert repository.get_user(2) is None
+    assert repository.email_exists("user2@example.com")
+    assert repository.list_permission_grants(2) == ()
+
+
+def test_no_other_active_admin(repository):
+    assert repository.has_other_admin(1) is False
+
+
+def test_other_active_admin_exists(repository):
+    repository.create_user(
+        email="admin2@example.com",
+        full_name="Second Admin",
+        password_hash="example-hash",
+        assignments=[(1, None)],
+        now=2000,
+    )
+
+    assert repository.has_other_admin(1) is True
+
+
+def test_deleted_admin_does_not_count(repository):
+    second_admin = repository.create_user(
+        email="admin2@example.com",
+        full_name="Second Admin",
+        password_hash="example-hash",
+        assignments=[(1, None)],
+        now=2000,
+    )
+
+    repository.deactivate_user(second_admin, now=3000)
+    repository.session.flush()
+
+    assert repository.has_other_admin(1) is False
+
+
+def test_admin_without_active_admin_grant_does_not_count(repository):
+    second_admin = repository.create_user(
+        email="admin2@example.com",
+        full_name="Second Admin",
+        password_hash="example-hash",
+        assignments=[(1, None)],
+        now=2000,
+    )
+
+    repository.replace_permissions(
+        second_admin,
+        assignments=[(2, 1)],
+        now=3000,
+    )
+
+    assert repository.has_other_admin(1) is False
+
+
+def test_get_user_for_update(repository):
+    assert repository.get_user_for_update(1).id == 1
+    assert repository.get_user_for_update(999) is None
+
+
+def test_lock_admin_role(repository):
+    assert repository.lock_admin_role() is True
