@@ -101,11 +101,78 @@ The seed step:
 
 `POST /v1/auth/login` takes a form with `username` (the email, in any case) and `password`, as OAuth2 requires, and returns `{"access_token", "token_type": "bearer", "expires_in"}`. A wrong email and a wrong password get the same `401`, and both take as long, since an unknown email is still checked against a dummy hash.
 
-The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (the user id), `iat` and `exp`. Anyone who has it can read it, so it carries nothing private. A token can't be taken back once it is issued, so it lives 15 minutes by default.
+The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (the user id), `iat` and `exp`. Anyone who has it can read it, so it carries nothing private. A token lives 15 minutes by default. The user and active authorization grants are checked on each protected request.
 
 Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deleted, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
+
+## Authorization
+
+Authentication identifies the caller. Authorization determines which
+actions the authenticated caller may perform and on which resources.
+
+### Permission matrix
+
+| Role | Farms | Sensors | Crops | Harvests |
+|---|---|---|---|---|
+| Admin | Full access | Full access | Full access | Full access |
+| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests |
+| Operator | Read assigned farm | No access | Read all | Full access on assigned farm |
+
+Full access includes reading, creating, updating and deleting resources.
+
+All three roles may read cities, crop categories, infrastructure types,
+growing system types and quality grades. Only admins and managers may
+read sensor types. Crops and reference values are not scoped to farms.
+
+### Authorization design
+
+Active role and farm assignments are loaded from `user_permissions`
+and `roles` for every authenticated request. Deleted permissions and
+roles are ignored. An admin assignment has no farm, while manager and
+operator assignments refer to specific farms.
+
+The JWT contains the user identity, not authorization grants. Changes
+to permissions therefore affect subsequent requests even when the
+caller continues to use an existing valid token.
+
+The permission matrix lives in `services/authorization.py`.
+Protected endpoints declare their resource and action with
+`@requires(Resource, Action)`, implemented in
+`routers/authorization.py`. The protected router enforces this
+requirement globally and denies access if a declaration is missing.
+
+Services receive the authorized farm scope through dependency
+injection. Repository queries apply that scope in SQL, before counting
+and pagination. Client-supplied filters can narrow the scope but cannot
+expand it.
+
+Harvest creation and updates also validate the destination farm.
+Harvest updates and soft deletes include the farm scope in their SQL
+mutation conditions.
+
+Historical harvests of deleted farms remain visible to users with
+active assignments to those farms.
+
+### Authorization errors
+
+| Situation | Response |
+|---|---|
+| Missing, invalid or expired authentication | `401 Unauthorized` |
+| The caller's role does not permit the action | `403 Forbidden` |
+| A requested resource is missing or outside the caller's farm scope | `404 Not Found` |
+| A harvest request body references a farm outside the caller's scope | `422 Unprocessable Content` |
+| A list filter targets a farm outside the caller's scope | `200 OK` with an empty page |
+
+Returning 404 for out-of-scope target resources avoids revealing
+whether resources outside a user's assigned farms exist. A 403 is
+used when the caller is not permitted to perform the requested
+action at all.
+
+Farm references in request bodies are validated consistently with
+other references. An unavailable or out-of-scope farm reference
+returns 422 with the same validation error as an unknown farm.
 
 ## Resources
 
@@ -123,7 +190,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 404 missing, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 forbidden, 404 missing or outside scope, 409 duplicate name or serial number, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -135,7 +202,7 @@ A harvest has two times:
 - `harvested_at` is when the crop was harvested. The client sends it, and it can't be later than the moment the harvest is recorded, so a time in the future is rejected with 422.
 - `created_at` is when the harvest was recorded in the API. The API sets it.
 
-Harvests stay as history when their farm, crop or quality grade is deleted. They are still listed and returned, and the response marks that farm, crop or grade with `"deleted": true`. A new harvest or an update must point to a farm, crop and grade that are not deleted.
+Harvests stay as history when their farm, crop or quality grade is deleted. They are still listed and returned, and the response marks that farm, crop or grade with `"deleted": true`. A new harvest must point to active references. Any reference changed by an update must also point to an active resource.
 
 `sort` takes `harvested_at`, `weight_kg` or `created_at`, with a leading `-` for descending. The default is `-harvested_at`, newest first. Harvests with the same value are ordered by `id` in the same direction, so pages never overlap.
 
@@ -145,6 +212,24 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 
 `api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
 
+### Testing authorization
+
+Use the existing `Log in` request with the desired seeded user's
+credentials before running an authorization folder.
+
+- `authorization/manager/`: run as a manager.
+- `authorization/operator/`: run as an operator.
+
+Configure the following local Bruno environment variables:
+
+- `authorizationOutsideFarmId`: an existing farm not assigned to the
+  authenticated user.
+- `authorizationHarvestId`: an existing harvest belonging to the
+  operator's assigned farm.
+
+Run the operator's rejected write requests only while authenticated
+as an operator. An admin is permitted to perform those operations.
+
 ## Tests
 
 From the repository root:
@@ -153,13 +238,13 @@ From the repository root:
 uv run pytest
 ```
 
-The tests never need a running database. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most tests run as a signed-in stand-in user. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite.
+The tests never need a running PostgreSQL server. In a test, FastAPI's `dependency_overrides` replace the data-access layer with a fake, so routers and services are tested on their own. The `client` fixture in `tests/conftest.py` clears every override and the cached settings after each test, so no test depends on state another one left behind. Most endpoint tests run as a signed-in admin stand-in. `test_auth_endpoints.py` removes it to check the real token check, and `test_seed.py` runs the seed step against SQLite. `test_authorization_endpoints.py` exercises real JWT login, the complete permission matrix and farm scoping through the actual repositories using an isolated SQLite database.
 
 ## Coverage
 
 `uv run pytest` measures coverage and fails below 90%. The threshold is set once in `pyproject.toml`, so local runs and CI apply the same rule. The report in the terminal lists the lines that no test runs.
 
-`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Their queries are checked by hand against the seeded database. The harvest queries are also tested in `tests/test_harvest_repository.py`, which runs the real repository on an in-memory SQLite database. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
+`api/data_access/` and `api/db.py` are left out of the coverage figure. They are the only code that talks to SQLAlchemy, and a unit test without a database can't show that a SQL query is right. Business logic is kept out of them, so leaving them out hides nothing that matters. Repository queries are tested using isolated SQLite databases in `tests/test_user_repository.py`, `tests/test_farm_sensor_repository.py`, `tests/test_harvest_repository.py` and `tests/test_authorization_endpoints.py`. The tests in `api/tests/` are left out too, since they are part of the `api` package but are not application code.
 
 ## CI
 

@@ -128,3 +128,24 @@ def test_the_docs_authorize_button_logs_in_through_the_login_endpoint(client):
     assert schemes["OAuth2PasswordBearer"]["flows"]["password"]["tokenUrl"] == (
         LOGIN_PATH
     )
+
+
+def test_protected_endpoints_document_authorization_errors(client):
+    paths = app.openapi()["paths"]
+
+    for path, operations in paths.items():
+        if path == LOGIN_PATH or not path.startswith("/v1/"):
+            continue
+
+        for method, operation in operations.items():
+            responses = operation["responses"]
+
+            assert "401" in responses, f"{method.upper()} {path}"
+            assert "403" in responses, f"{method.upper()} {path}"
+
+
+def test_create_harvest_documents_invalid_reference_error(client):
+    operation = app.openapi()["paths"]["/v1/harvests"]["post"]
+
+    assert "422" in operation["responses"]
+    assert "404" not in operation["responses"]

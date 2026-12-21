@@ -3,10 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from api.data_access.crops import CropRepository, get_crop_repository
+from api.routers.authorization import requires
 from api.routers.params import ResourceId
 from api.schemas.crops import CropCreate, CropFilters, CropRead, CropUpdate
 from api.schemas.errors import error_responses
 from api.schemas.pagination import Page
+from api.services.authorization import Action, Resource
 from api.services.crops import CropService
 
 router = APIRouter(prefix="/crops", tags=["crops"])
@@ -27,6 +29,7 @@ ServiceDep = Annotated[CropService, Depends(get_crop_service)]
     summary="List crops",
     responses=error_responses(422),
 )
+@requires(Resource.CROPS, Action.READ)
 def list_crops(filters: Annotated[CropFilters, Query()], service: ServiceDep):
     """List crops, newest id last, one page at a time."""
     return service.list_crops(filters)
@@ -39,6 +42,7 @@ def list_crops(filters: Annotated[CropFilters, Query()], service: ServiceDep):
     summary="Create a crop",
     responses=error_responses(409, 422),
 )
+@requires(Resource.CROPS, Action.WRITE)
 def create_crop(
     data: CropCreate,
     request: Request,
@@ -57,6 +61,7 @@ def create_crop(
     summary="Get a crop",
     responses=error_responses(404, 422),
 )
+@requires(Resource.CROPS, Action.READ)
 def get_crop(crop_id: ResourceId, service: ServiceDep):
     return service.get_crop(crop_id)
 
@@ -67,6 +72,7 @@ def get_crop(crop_id: ResourceId, service: ServiceDep):
     summary="Update a crop",
     responses=error_responses(404, 422),
 )
+@requires(Resource.CROPS, Action.WRITE)
 def update_crop(crop_id: ResourceId, data: CropUpdate, service: ServiceDep):
     """Change only the fields that are sent."""
     return service.update_crop(crop_id, data)
@@ -78,6 +84,7 @@ def update_crop(crop_id: ResourceId, data: CropUpdate, service: ServiceDep):
     summary="Delete a crop",
     responses=error_responses(404, 422),
 )
+@requires(Resource.CROPS, Action.WRITE)
 def delete_crop(crop_id: ResourceId, service: ServiceDep):
     """Mark the crop as deleted."""
     service.delete_crop(crop_id)

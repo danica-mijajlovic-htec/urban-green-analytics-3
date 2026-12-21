@@ -1,0 +1,22 @@
+meta {
+  name: Operator cannot move harvest to another farm
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/harvests/{{authorizationHarvestId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "farm_id": {{authorizationOutsideFarmId}}
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq unprocessable
+}

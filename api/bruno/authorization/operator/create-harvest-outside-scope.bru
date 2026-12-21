@@ -1,0 +1,26 @@
+meta {
+  name: Operator cannot create harvest on another farm
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/harvests
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "farm_id": {{authorizationOutsideFarmId}},
+    "crop_id": 11,
+    "quality_grade_id": 2,
+    "weight_kg": 15,
+    "harvested_at": 1781199000
+  }
+}
+
+assert {
+  res.status: eq 422
+  res.body.error.code: eq unprocessable
+}

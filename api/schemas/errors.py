@@ -30,7 +30,8 @@ class ErrorResponse(BaseModel):
 
 ERROR_DESCRIPTIONS = {
     401: "Wrong email or password, or a missing, invalid or expired token.",
-    404: "The resource does not exist, or has been deleted.",
+    403: "The caller does not have permission to perform this action.",
+    404: "The resource does not exist or is not accessible.",
     409: "The request conflicts with existing data.",
     422: "The request is invalid.",
 }

@@ -4,6 +4,8 @@ from fastapi import Depends
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload
 
+from api.authorization_types import FarmScope
+from api.data_access.scope import farm_scope_condition
 from api.db import get_session
 from api.models import City, Farm, GrowingSystemType, InfrastructureType, Sensor
 
@@ -21,6 +23,7 @@ class FarmRepository:
     def list_farms(
         self,
         *,
+        farm_scope: FarmScope,
         limit: int,
         offset: int,
         city_id: int | None,
@@ -28,7 +31,10 @@ class FarmRepository:
         growing_system_type_id: int | None,
         name: str | None,
     ) -> tuple[list[Farm], int]:
-        conditions = [Farm.is_deleted.is_(False)]
+        conditions = [
+            Farm.is_deleted.is_(False),
+            farm_scope_condition(Farm.id, farm_scope),
+        ]
         if city_id is not None:
             conditions.append(Farm.city_id == city_id)
         if infrastructure_type_id is not None:
@@ -47,10 +53,11 @@ class FarmRepository:
         ).all()
         return list(farms), total or 0
 
-    def get_farm(self, farm_id: int) -> Farm | None:
+    def get_farm(self, farm_id: int, *, farm_scope: FarmScope) -> Farm | None:
         return self.session.scalar(
             self._select_farms().where(
                 Farm.id == farm_id,
+                farm_scope_condition(Farm.id, farm_scope),
                 Farm.is_deleted.is_(False),
             )
         )
@@ -72,20 +79,24 @@ class FarmRepository:
         farm = Farm(**values)
         self.session.add(farm)
         self.session.commit()
-        return self.get_farm(farm.id)
+        return self.get_farm(farm.id, farm_scope=None)
 
-    def update_farm(self, farm_id: int, values: dict[str, Any]) -> Farm | None:
-        farm = self.get_farm(farm_id)
+    def update_farm(
+        self, farm_id: int, values: dict[str, Any], *, farm_scope: FarmScope
+    ) -> Farm | None:
+        farm = self.get_farm(farm_id, farm_scope=farm_scope)
         if farm is None:
             return None
         for field, value in values.items():
             setattr(farm, field, value)
         self.session.commit()
         self.session.expire(farm)
-        return self.get_farm(farm_id)
+        return self.get_farm(farm_id, farm_scope=farm_scope)
 
-    def soft_delete_farm(self, farm_id: int, now: int) -> None:
-        farm = self.get_farm(farm_id)
+    def soft_delete_farm(
+        self, farm_id: int, now: int, *, farm_scope: FarmScope
+    ) -> None:
+        farm = self.get_farm(farm_id, farm_scope=farm_scope)
         if farm is None:
             return
         farm.is_deleted = True

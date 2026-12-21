@@ -1,0 +1,17 @@
+meta {
+  name: Operator cannot filter into another farm
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/harvests?farm_id={{authorizationOutsideFarmId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+  res.body.items: isArray
+  res.body.total: eq 0
+}
