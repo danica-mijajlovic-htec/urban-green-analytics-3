@@ -1,0 +1,22 @@
+meta {
+  name: Update user assignments
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/v1/users/{{userId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "assignments": [{"role": "operator", "farm_ids": [{{existingFarmId}}]}]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.assignments[0].role: eq operator
+}

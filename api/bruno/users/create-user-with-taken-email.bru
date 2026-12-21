@@ -1,0 +1,25 @@
+meta {
+  name: Taken email is rejected
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "{{userEmail}}",
+    "full_name": "Bruno Copy",
+    "password": "bruno-user-password-2",
+    "assignments": [{"role": "manager", "farm_ids": [{{existingFarmId}}]}]
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.error.code: eq conflict
+}

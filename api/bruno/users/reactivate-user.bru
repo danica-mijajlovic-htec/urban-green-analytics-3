@@ -1,0 +1,23 @@
+meta {
+  name: Reactivate user
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/users/{{userId}}/reactivate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "password": "bruno-user-password-3",
+    "assignments": [{"role": "manager", "farm_ids": [{{existingFarmId}}]}]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.assignments[0].role: eq manager
+}

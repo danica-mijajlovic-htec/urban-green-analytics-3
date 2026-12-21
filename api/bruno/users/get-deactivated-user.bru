@@ -1,0 +1,16 @@
+meta {
+  name: Deactivated user is not found
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/v1/users/{{userId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 404
+  res.body.error.code: eq not_found
+}
