@@ -107,6 +107,54 @@ Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
 
+### Managing users
+
+Only admins can manage users. All routes are under `/v1/users`.
+
+| Request | Purpose |
+|---|---|
+| `GET /v1/users` | List active users, or deactivated ones with `?deactivated=true` |
+| `GET /v1/users/{user_id}` | Read an active user |
+| `POST /v1/users` | Create a user |
+| `PATCH /v1/users/{user_id}` | Change `full_name` or `assignments` |
+| `DELETE /v1/users/{user_id}` | Deactivate a user |
+| `POST /v1/users/{user_id}/reactivate` | Bring back a deactivated user |
+
+Roles are sent as one group per role:
+
+```json
+{
+  "email": "lena@example.com",
+  "full_name": "Lena",
+  "password": "at-least-fifteen-characters",
+  "assignments": [{"role": "manager", "farm_ids": [1, 2]}]
+}
+```
+
+Rules:
+
+- An admin has no farms and no other role. A manager has at least
+  one farm and an operator exactly one. A person has at most one
+  role on a farm.
+- Emails are stored in lower case. The database enforces this with
+  the `users_email_lowercase` check constraint.
+- Passwords are 15 to 128 characters with no composition rules and
+  are kept exactly as sent. Only Argon2id hashes are stored, and no
+  response contains a password or a hash.
+- `assignments` in a `PATCH` replaces the whole list. Removed
+  assignments are soft deleted, unchanged ones keep their row.
+- Deactivation soft deletes the user and all of their assignments.
+  The user can no longer log in, and existing tokens stop working on
+  the next request because the user is loaded for every request.
+- The email of a deactivated user cannot be reused. `POST /v1/users`
+  returns 409 and points to the reactivate route, which takes a new
+  password and new assignments.
+- An admin may change or deactivate any user, themselves included,
+  except the last active admin, who cannot be deactivated or lose
+  the admin role (409). Admin rows are locked with `SELECT ... FOR
+  UPDATE`, so two concurrent requests cannot both remove the last
+  admin.
+
 ## Authorization
 
 Authentication identifies the caller. Authorization determines which
@@ -114,11 +162,11 @@ actions the authenticated caller may perform and on which resources.
 
 ### Permission matrix
 
-| Role | Farms | Sensors | Crops | Harvests |
-|---|---|---|---|---|
-| Admin | Full access | Full access | Full access | Full access |
-| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests |
-| Operator | Read assigned farm | No access | Read all | Full access on assigned farm |
+| Role | Farms | Sensors | Crops | Harvests | Users |
+|---|---|---|---|---|---|
+| Admin | Full access | Full access | Full access | Full access | Full access |
+| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests | No access |
+| Operator | Read assigned farm | No access | Read all | Full access on assigned farm | No access |
 
 Full access includes reading, creating, updating and deleting resources.
 
