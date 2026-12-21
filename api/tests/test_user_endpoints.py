@@ -96,6 +96,7 @@ def test_creates_a_user(client, users):
         ({"email": "not-an-email"}, "body.email"),
         ({"password": "short"}, "body.password"),
         ({"password": " a-long-password"}, "body.password"),
+        ({"password": "x" * 14}, "body.password"),
         ({"password_hash": "x"}, "body.password_hash"),
         ({"grants": []}, "body.grants"),
         ({"grants": [{"role": "boss", "farm_id": 1}]}, "body.grants"),

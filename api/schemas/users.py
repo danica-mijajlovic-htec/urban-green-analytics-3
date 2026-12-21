@@ -45,7 +45,7 @@ class UserCreate(RequestSchema):
     )
 
     full_name: str = Field(min_length=1, max_length=150)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=15, max_length=128)
     grants: list[Grant] = Field(min_length=1, description="Roles and farms.")
 
     @field_validator("email")
