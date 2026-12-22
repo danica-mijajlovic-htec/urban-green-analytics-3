@@ -123,3 +123,10 @@ use the newest folder. Running again on the same day overwrites the same file.
 | Hourly partitions | About 3,000 readings per file is too small. |
 | Full copy of every table each day | It stores unchanged rows again and again. |
 | Adding new files on a rerun | It creates duplicates. |
+
+## Limitations
+
+- A row changed several times between extracts keeps only its latest state.
+- A change committed after its day was extracted can be missed.
+- If a Postgres extract file is lost, older row versions can't be read from Postgres again.
+- Readings more than two hours late appear in clean only when their month is rebuilt.
