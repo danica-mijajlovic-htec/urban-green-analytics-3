@@ -22,7 +22,7 @@ flowchart LR
 - Sources are `kafka`, `postgres` and `economics`.
 - Names are lowercase and use `snake_case`.
 - Spark reads `name=value` folders as columns.
-- Dates are `YYYY-MM-DD` and months are `YYYY-MM`, both in UTC.
+- Dates are `YYYY-MM-DD`, in UTC.
 - Dates come from the data or the run's parameter, not from the writer's clock.
 - Jobs replace whole folders. Spark picks its own file names, so nothing depends on them.
 
@@ -30,7 +30,7 @@ flowchart LR
 
 | Dataset | Example path | Format |
 | --- | --- | --- |
-| Sensor readings | `urban-green-raw/kafka/sensor_readings/month=2026-10/batch_id=42/` | Parquet |
+| Sensor readings | `urban-green-raw/kafka/sensor_readings/date=2026-10-01/batch_id=42/` | Parquet |
 | Rejected messages | `urban-green-raw/kafka/sensor_readings_rejected/sent_date=2026-10-01/batch_id=42/` | Parquet |
 | cities | `urban-green-raw/postgres/cities/extracted_date=2026-10-01/` | Parquet |
 | infrastructure_types | `urban-green-raw/postgres/infrastructure_types/extracted_date=2026-10-01/` | Parquet |
@@ -65,18 +65,24 @@ We partition by the month of `recorded_at`, the time the reading was taken. Kafk
 is the send time, which would put late readings and the history in the wrong period.
 
 About 525 sensors report every 10 minutes: 75,600 readings, roughly 10 MB of JSON, per day.
-The history only has one reading per sensor per day, so daily folders would leave it in
-thousands of tiny files. We don't partition by sensor or farm, since most queries ask for a
-time range.
+The history only has one reading per sensor per day, so it becomes thousands of small files.
+We accept that, so a reader of one day doesn't have to read a whole month. We don't partition
+by sensor or farm, since most queries ask for a time range.
+
+### Reading a range of time
+
+A reader builds the `date=` paths for the days it needs and passes them to Spark, with
+`basePath` set to `urban-green-raw/kafka/sensor_readings/`. Spark then lists and opens only
+those folders, and `date` and `batch_id` remain columns.
 
 ### Reruns
 
 The job runs once an hour and Spark numbers each batch. It writes each batch with
-`partitionBy("month", "batch_id")` and dynamic partition overwrite. A retried batch has the
+`partitionBy("date", "batch_id")` and dynamic partition overwrite. A retried batch has the
 same number and data, so it replaces its own folders. The job keeps its checkpoint between
 runs, which is where Spark tracks the batch numbers.
 
-Late readings simply arrive in a later batch, in the folder of the month they were taken.
+Late readings simply arrive in a later batch, in the folder of the day they were taken.
 The same reading sent twice can appear twice, so readers keep one row per `event_id`.
 
 ### Rejected messages
@@ -112,7 +118,7 @@ use the newest folder. Running again on the same day replaces that folder.
 
 | Data | Reader | How it reads |
 | --- | --- | --- |
-| Sensor readings | Warehouse and analytical jobs | The months needed, filtered on `recorded_at` |
+| Sensor readings | Warehouse and analytical jobs | Only the `date=` folders in the range |
 | Rejected messages | The team, when something is wrong | By send date |
 | Postgres extracts | Warehouse | New folders, then the latest row per `id` |
 | Economics files | Warehouse | The newest `ingest_date` folder |
@@ -122,12 +128,10 @@ use the newest folder. Running again on the same day replaces that folder.
 | Alternative | Why not |
 | --- | --- |
 | JSON Lines in raw, Parquet in a clean zone | Readers would parse text until a clean job exists. |
-| One folder per month, replaced by each batch | A batch would delete the earlier batches of that month. |
+| Monthly reading partitions | Reading one day would open every file of the month. |
 | Files named after Kafka offsets | Spark chooses file names itself. |
-| Daily reading partitions | The history would create thousands of tiny files. |
 | `year=/month=/day=` folders | A single value is simpler to filter by range. |
 | Full copy of every table each day | It stores unchanged rows again and again. |
-
 
 ## Limitations
 
