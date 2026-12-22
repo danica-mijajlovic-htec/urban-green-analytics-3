@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session
 
 from api.data_access.users import UserRepository
@@ -21,6 +21,7 @@ from api.services.authorization import (
 )
 
 TIMES = {"created_at": 1000, "updated_at": 1000}
+NOW = 2000
 
 
 def user(user_id):
@@ -179,3 +180,131 @@ def test_permissions_produce_the_correct_farm_scope(repository):
     )
 
     assert scope == frozenset({1, 3, 4})
+
+
+def new_user(repository, email="new@example.com", assignments=None):
+    values = {"email": email, "full_name": "New User", "password_hash": "hash"}
+    return repository.add_user(values, assignments or {"operator": [1]}, NOW)
+
+
+def test_add_user_stores_the_user_with_all_their_assignments(repository):
+    created = new_user(repository, assignments={"manager": [1, 3], "operator": [2]})
+
+    assert repository.find_user_by_email("new@example.com").id == created.id
+    assert created.created_at == NOW
+    assert set(repository.list_permission_grants(created.id)) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("manager", 3),
+        PermissionGrant("operator", 2),
+    }
+
+
+def test_add_admin_stores_one_assignment_without_a_farm(repository):
+    created = new_user(repository, assignments={"admin": []})
+
+    assert repository.list_permission_grants(created.id) == (
+        PermissionGrant("admin", None),
+    )
+
+
+def test_add_user_with_a_taken_email_writes_nothing_and_keeps_working(repository):
+    assert new_user(repository, email="user1@example.com") is None
+
+    assert repository.list_users(limit=10, offset=0)[1] == 4
+    assert new_user(repository) is not None
+
+
+def test_list_users_pages_through_the_active_users(repository):
+    repository.deactivate_user(2, NOW)
+
+    users, total = repository.list_users(limit=1, offset=1)
+
+    assert [u.id for u in users] == [3]
+    assert total == 3
+
+
+def test_grants_by_user_answers_for_many_users_at_once(repository):
+    grants = repository.grants_by_user([1, 3, 4])
+
+    assert grants == {
+        1: (PermissionGrant("admin", None),),
+        3: (PermissionGrant("operator", 2),),
+    }
+
+
+def test_grants_by_user_runs_one_query_however_many_users(repository):
+    queries = []
+    engine = repository.session.get_bind()
+    event.listen(engine, "before_cursor_execute", lambda *args: queries.append(args))
+
+    repository.grants_by_user([1, 2, 3, 4])
+
+    assert len(queries) == 1
+
+
+def test_existing_farm_ids_ignores_missing_and_deleted_farms(repository):
+    assert repository.existing_farm_ids([1, 2, 4, 99]) == {1, 2}
+
+
+def test_replace_assignments_marks_the_old_ones_deleted(repository):
+    repository.replace_assignments(3, {"manager": [1, 3], "operator": [2]}, NOW)
+
+    assert set(repository.list_permission_grants(3)) == {
+        PermissionGrant("manager", 1),
+        PermissionGrant("manager", 3),
+        PermissionGrant("operator", 2),
+    }
+    old = repository.session.scalar(
+        select(UserPermission)
+        .where(
+            UserPermission.user_id == 3,
+            UserPermission.role_id == 3,
+            UserPermission.created_at == 1000,
+        )
+        .execution_options(include_deleted=True)
+    )
+    assert old.is_deleted is True
+    assert old.updated_at == NOW
+    assert repository.get_user(3).updated_at == NOW
+    assert repository.list_permission_grants(1) == (PermissionGrant("admin", None),)
+
+
+def test_deactivate_user_hides_the_user_and_deletes_their_assignments(repository):
+    repository.deactivate_user(3, NOW)
+
+    assert repository.get_user(3) is None
+    assert repository.find_user_by_email("user3@example.com") is None
+    assert repository.list_permission_grants(3) == ()
+    kept = repository.find_user_including_deleted("user3@example.com")
+    assert kept.is_deleted is True
+    assert kept.updated_at == NOW
+
+
+def test_restore_user_brings_back_the_same_account_with_new_details(repository):
+    repository.deactivate_user(3, NOW)
+
+    values = {"full_name": "Back Again", "password_hash": "new-hash"}
+    repository.restore_user(3, values, {"manager": [1]}, NOW + 1)
+
+    restored = repository.get_user(3)
+    assert restored.full_name == "Back Again"
+    assert restored.password_hash == "new-hash"
+    assert restored.updated_at == NOW + 1
+    assert repository.list_permission_grants(3) == (PermissionGrant("manager", 1),)
+
+
+def test_lock_active_admins_lists_only_active_admins(repository):
+    demoted = new_user(repository, email="a2@example.com", assignments={"admin": []})
+    deactivated = new_user(
+        repository, email="a3@example.com", assignments={"admin": []}
+    )
+    assert repository.lock_active_admins() == {1, demoted.id, deactivated.id}
+
+    repository.replace_assignments(demoted.id, {"operator": [1]}, NOW)
+    repository.deactivate_user(deactivated.id, NOW)
+
+    assert repository.lock_active_admins() == {1}
+
+
+def test_existing_farm_ids_of_no_farms_is_empty(repository):
+    assert repository.existing_farm_ids([]) == set()

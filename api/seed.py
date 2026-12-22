@@ -18,11 +18,12 @@ from sqlalchemy.orm import Session
 
 from api.db import get_engine
 from api.models import Farm, Role, User, UserPermission
+from api.services.assignments import farm_problem
 from api.services.clock import now_epoch
+from api.services.emails import normalize_email
 from api.services.passwords import password_hash
 
 CSV_PATH = Path("data/users_export.csv")
-ADMIN = "admin"
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def read_users(path: Path) -> list[SeedUser]:
     with path.open(encoding="utf-8", newline="") as file:
         return [
             SeedUser(
-                email=row["email"].strip().lower(),
+                email=normalize_email(row["email"]),
                 full_name=row["full_name"].strip(),
                 role=row["role"].strip(),
                 farms=tuple(
@@ -118,10 +119,8 @@ def _check(
     for user in users:
         if user.role not in roles:
             problems.append(f"{user.email}: unknown role '{user.role}'")
-        if (user.role == ADMIN) != (not user.farms):
-            problems.append(
-                f"{user.email}: an admin has no farms, any other role has some"
-            )
+        if problem := farm_problem(user.role, len(user.farms)):
+            problems.append(f"{user.email}: {problem}")
         problems += [
             f"{user.email}: unknown farm '{name}'"
             for name in user.farms

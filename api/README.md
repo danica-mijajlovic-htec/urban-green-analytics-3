@@ -107,6 +107,36 @@ Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A
 
 In http://localhost:8000/docs, click **Authorize**, enter an email and `urbangreen`, and every request after that sends the token.
 
+### Logging in locally
+
+Copy `.env.example` to `.env` and fill in the values (see Settings), start everything with `docker compose up -d --build`, then log in as the seeded admin:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/v1/auth/login \
+  -d "username=erika.beckmann@urbangreen.de" -d "password=urbangreen" \
+  | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/v1/users
+```
+
+### Managing users
+
+Only admins can use these endpoints and no response contains a password or hash.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /v1/users` | Create a user (email, full name, password of 15 to 128 characters, role, farms). |
+| `GET /v1/users`, `GET /v1/users/{id}` | List or show the active users with their role and farms. |
+| `PUT /v1/users/{id}/assignments` | Replace all roles and farms of the user together. |
+| `DELETE /v1/users/{id}` | Deactivate a user. |
+
+A user has a list of assignments. Each role appears once and has its own farms: an admin has none, a manager at least one, an operator exactly one. A farm can belong to only one role, and an admin cannot have any other role. Example: `{"assignments": [{"role": "manager", "farm_ids": [1, 3]}, {"role": "operator", "farm_ids": [2]}]}`
+
+- **Passwords** are hashed with `services/passwords.py`, the same code as the seed step.
+- **Emails** are the login and not case sensitive. They are stored in lower case (`services/emails.py`) and the database refuses any other form.
+- **Deactivating** sets `is_deleted` on the user and their farm assignments. The user can't log in and an older token gets `401`, because the API checks the database on every request. Role and farm changes apply to the next request the same way.
+- **Returning users:** creating a user with the email of a deactivated account restores that account (same id, new details). A token issued before the deactivation works again if this happens within its 15 minutes.
+- **The last admin** can't be deactivated or lose the admin role, even by themselves: that is a `409`. An admin may deactivate themselves only while another active admin exists.
+
 ## Authorization
 
 Authentication identifies the caller. Authorization determines which
@@ -114,11 +144,11 @@ actions the authenticated caller may perform and on which resources.
 
 ### Permission matrix
 
-| Role | Farms | Sensors | Crops | Harvests |
+| Role | Farms | Sensors | Crops | Harvests |Users |
 |---|---|---|---|---|
-| Admin | Full access | Full access | Full access | Full access |
-| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests |
-| Operator | Read assigned farm | No access | Read all | Full access on assigned farm |
+| Admin | Full access | Full access | Full access | Full access |Full access |
+| Manager | Read assigned farms | Read assigned farms' sensors | Read all | Read assigned farms' harvests |No access |
+| Operator | Read assigned farm | No access | Read all | Full access on assigned farm |No access |
 
 Full access includes reading, creating, updating and deleting resources.
 
@@ -179,6 +209,7 @@ returns 422 with the same validation error as an unknown farm.
 | Resource | Endpoints |
 |---|---|
 | Login | `POST /auth/login`, the only one that needs no token |
+| Users (admin only) | `GET/POST /users`, `GET/DELETE /users/{id}`, `PUT /users/{id}/assignments` |
 | Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
@@ -190,7 +221,7 @@ Interactive docs: http://localhost:8000/docs
 ### Conventions
 
 - **Lists** return `{"items", "total", "limit", "offset"}`. `limit` defaults to 50 (maximum 100). Filters: farms by `city_id`, `infrastructure_type_id`, `growing_system_type_id`, `name`; sensors by `farm_id`, `sensor_type_id`; crops by `category_id`, `name`. Harvests are filtered by `farm_id`, `crop_id`, `quality_grade_id` and a time range (`harvested_from`, `harvested_to`, both inclusive) and sorted with `sort` (see Harvests below).
-- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 forbidden, 404 missing or outside scope, 409 duplicate name or serial number, 422 invalid input or unknown reference.
+- **Errors** always look like `{"error": {"code", "message", "details"}}`: 401 no valid token, 403 forbidden, 404 missing or outside scope, 409 duplicate name or serial number or email or a change that would remove the last admin,, 422 invalid input or unknown reference.
 - **Updates** are `PATCH` and change only the fields sent. A sensor's farm cannot be changed.
 - **Deleting** marks `is_deleted` and keeps the row. Deleted rows are hidden from every ORM query by default (`data_access/soft_delete.py`). Deleting a farm also deletes its sensors. The names and serial numbers of deleted rows stay reserved.
 - **Timestamps** are UTC epoch seconds everywhere. `created_at` and `updated_at` are set by the API. The only time a client sends is a harvest's `harvested_at`.
@@ -211,6 +242,7 @@ The list is backed by two partial indexes in `services/postgres/db/init/04_creat
 ## Bruno
 
 `api/bruno/` holds a Bruno collection. Open it in Bruno, choose the `local` environment and run a folder. Update the matching `.bru` file whenever an endpoint changes. The `auth` folder runs first: `Log in` saves the token, and every other request sends it through the collection's Bearer auth.
+`users/` runs every user endpoint in order, as an admin. The manager and operator folders also hold requests that must return `403`.
 
 ### Testing authorization
 

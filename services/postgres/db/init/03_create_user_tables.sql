@@ -8,7 +8,8 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,  -- hash only, never the plain-text password
     created_at    BIGINT       NOT NULL,
     updated_at    BIGINT       NOT NULL,
-    is_deleted    BOOLEAN      NOT NULL DEFAULT false
+    is_deleted    BOOLEAN      NOT NULL DEFAULT false,
+    CONSTRAINT users_email_lowercase CHECK (email = lower(email))
 );
 
 CREATE TABLE user_permissions (

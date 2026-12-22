@@ -1,0 +1,25 @@
+meta {
+  name: Operator cannot create a user
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/v1/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "bruno-operator-{{$timestamp}}@example.com",
+    "full_name": "Not Created",
+    "password": "bruno-password-{{$timestamp}}",
+    "assignments": [{"role": "operator", "farm_ids": [{{existingFarmId}}]}]
+  }
+}
+
+assert {
+  res.status: eq 403
+  res.body.error.code: eq forbidden
+}

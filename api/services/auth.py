@@ -7,6 +7,7 @@ from pwdlib import PasswordHash
 from api.exceptions import UnauthorizedError
 from api.schemas.auth import Token
 from api.services.clock import now_epoch
+from api.services.emails import normalize_email
 from api.services.passwords import password_hash
 
 ALGORITHM = "HS256"
@@ -41,7 +42,7 @@ class AuthService:
         self.hasher = hasher
 
     def login(self, email: str, password: str) -> Token:
-        user = self.store.find_user_by_email(email.strip().lower())
+        user = self.store.find_user_by_email(normalize_email(email))
         if user is None:
             self.hasher.verify(password, DUMMY_HASH)
             raise UnauthorizedError(BAD_CREDENTIALS)
