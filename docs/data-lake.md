@@ -44,11 +44,13 @@ s3://urban-green-lake/<zone>/<dataset>/<partition>=<value>/
 - Dates are written `YYYY-MM-DD`, months `YYYY-MM`. All of them are in UTC, so every day has
   24 hours and does not depend on daylight saving time.
 - A dataset too small to split has no partition folder.
-- Paths end at the folder. Spark chooses the names of the files inside, so nothing may depend
-  on them.
+- Where Spark writes, the path ends at the folder. Spark chooses the names of the files
+  inside, so nothing may depend on them.
+- The daily batch jobs copy little data and do not need Spark. They write one file per folder,
+  named after the dataset.
 
-A job that runs again always replaces a whole folder. That is why each job writes to a folder
-it can work out before it starts.
+A job that runs again never adds a second copy next to the first. It replaces a folder or a
+file that it can work out before it starts.
 
 The name of the partition says which time it means:
 
@@ -122,17 +124,17 @@ Each run copies only the rows that changed during one day, by `updated_at`. A de
 
 | Table | Example path |
 | --- | --- |
-| `roles` | `bronze/roles/extract_date=2026-10-01/` |
-| `quality_grades` | `bronze/quality_grades/extract_date=2026-10-01/` |
-| `sensor_types` | `bronze/sensor_types/extract_date=2026-10-01/` |
-| `infrastructure_types` | `bronze/infrastructure_types/extract_date=2026-10-01/` |
-| `growing_system_types` | `bronze/growing_system_types/extract_date=2026-10-01/` |
-| `crop_categories` | `bronze/crop_categories/extract_date=2026-10-01/` |
-| `cities` | `bronze/cities/extract_date=2026-10-01/` |
-| `farms` | `bronze/farms/extract_date=2026-10-01/` |
-| `crops` | `bronze/crops/extract_date=2026-10-01/` |
-| `sensors` | `bronze/sensors/extract_date=2026-10-01/` |
-| `harvests` | `bronze/harvests/extract_date=2026-10-01/` |
+| `roles` | `bronze/roles/extract_date=2026-10-01/roles.parquet` |
+| `quality_grades` | `bronze/quality_grades/extract_date=2026-10-01/quality_grades.parquet` |
+| `sensor_types` | `bronze/sensor_types/extract_date=2026-10-01/sensor_types.parquet` |
+| `infrastructure_types` | `bronze/infrastructure_types/extract_date=2026-10-01/infrastructure_types.parquet` |
+| `growing_system_types` | `bronze/growing_system_types/extract_date=2026-10-01/growing_system_types.parquet` |
+| `crop_categories` | `bronze/crop_categories/extract_date=2026-10-01/crop_categories.parquet` |
+| `cities` | `bronze/cities/extract_date=2026-10-01/cities.parquet` |
+| `farms` | `bronze/farms/extract_date=2026-10-01/farms.parquet` |
+| `crops` | `bronze/crops/extract_date=2026-10-01/crops.parquet` |
+| `sensors` | `bronze/sensors/extract_date=2026-10-01/sensors.parquet` |
+| `harvests` | `bronze/harvests/extract_date=2026-10-01/harvests.parquet` |
 
 **Format.** Parquet, because the tables have fixed columns and types.
 
@@ -147,14 +149,25 @@ be run again, it takes every row again.
 **Why only changes.** The cost follows what changed, not the size of the table. `harvests`
 already has about 50,000 rows and keeps growing, while only a few of them change in a day.
 
-**Running again.** The job gets the day as a parameter and replaces that day's folder. A day
-that failed is run again for the same date.
+**Running again.** The job gets the day as a parameter. By then Postgres may have overwritten
+some of the versions the file holds, so the job does not start from nothing:
 
-**A limit.** Postgres keeps only the newest version of a row. If a row changes twice in one
-day, only the last version is copied. If a day is run again after some of its rows changed
-once more, those rows are no longer found for that day, and their older version is lost. The
-newest version is always in a later folder. A day that succeeded should therefore not be run
-again without a reason.
+1. It reads the file that is already there, if there is one.
+2. It reads the rows that Postgres has for that day now.
+3. It puts both together and keeps one row for each `id` and `updated_at`.
+4. It writes the result over the old file.
+
+In the example above, a rerun of 1 October on 4 October finds nothing new in Postgres, because
+the harvest now has the `updated_at` of 3 October. The 50 kg version is still in the file, so
+it stays. Running the job many times gives the same result as running it once.
+
+Replacing one file is a single step in an object store. If the job fails, the old file is still
+there. Two runs for the same day must not happen at the same time, because one could overwrite
+the result of the other.
+
+**A limit.** Postgres keeps only the newest version of a row, so the lake can only keep versions
+it has seen. If a row changes twice before it is copied, the first version is never seen. The
+newest version is always copied.
 
 **Left out.** `users` and `user_permissions` do not belong in the lake. They hold credentials
 and access rules for the API, and the dashboards have their own users.
@@ -178,8 +191,9 @@ have no `updated_at`, so we cannot tell which rows changed. We cannot partition 
 price applies to: each tariff file holds 96 months in one file, and the price files have no
 date at all. The daily copy is the only record of when a price changed.
 
-**Running again.** The job replaces that day's folder. The file is copied as it is, without
-Spark, so it keeps its name.
+**Running again.** On the same day, the job writes the file again under the same name, which
+replaces it. A copy from an earlier day is never replaced, because the source only has the
+newest file, and writing it into an old day would hide the prices that were valid then.
 
 ## Silver
 
@@ -255,6 +269,9 @@ Two things to know about revenue:
 | Rerun of readings | Replace the folder of the batch | Replace the whole day | The job writes every 10 minutes and would have to reload the whole day each time. |
 | | | Files named by Kafka offsets | Spark chooses its own file names. |
 | | | Allow duplicates, clean them in silver | The pipeline would add to its output instead of replacing it. |
+| Postgres rerun | Merge with the file that is there | Replace it with what Postgres has now | Loses versions that Postgres has overwritten. |
+| | | A new folder for every run | A rerun would add to the output instead of replacing it. |
+| | | Skip a day that succeeded | A wrong copy could not be fixed by running again. |
 | Postgres copy | Only rows changed that day | Full table every day | The cost grows with the size of the table, not with what changed. |
 | | | History tables or change data capture | Catches every change, but needs triggers on 11 tables or one more service to run. |
 | Format of finance files | Original CSV | Parquet at once | A parsing mistake would leave us without the original. |
