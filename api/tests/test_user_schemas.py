@@ -50,19 +50,38 @@ def test_password_is_hidden_in_repr(payload):
 @pytest.mark.parametrize(
     "password",
     [
+        "",
         "Green1!",
-        "A1!" + "a" * 126,
-        "greenanalytics2026!",
-        "GREENANALYTICS2026!",
-        "GreenAnalytics2026",
-        "GreenAnalyticsFarm!",
+        "a" * 14,
+        "a" * 129,
     ],
 )
-def test_invalid_password_is_rejected(payload, password):
+def test_invalid_password_length_is_rejected(payload, password):
     payload["password"] = password
 
     with pytest.raises(ValidationError):
         UserCreate.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "a" * 15,
+        "a" * 128,
+        "greenanalytics2026!",
+        "GREENANALYTICS2026!",
+        "GreenAnalytics2026",
+        "GreenAnalyticsFarm!",
+        "green farms grow fresh vegetables",
+        "zelena polja i sveže povrće",
+    ],
+)
+def test_password_does_not_require_character_composition(payload, password):
+    payload["password"] = password
+
+    user = UserCreate.model_validate(payload)
+
+    assert user.password.get_secret_value() == password
 
 
 @pytest.mark.parametrize(

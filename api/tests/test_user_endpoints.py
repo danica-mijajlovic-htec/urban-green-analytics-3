@@ -397,7 +397,7 @@ def test_create_rejects_duplicate_email(user_client, admin_headers):
 
 def test_invalid_password_does_not_appear_in_response(user_client, admin_headers):
     payload = new_user_payload()
-    payload["password"] = "invalid-secret-password"
+    payload["password"] = "bad-secret"
 
     response = user_client.post(
         "/v1/users",

@@ -1,4 +1,3 @@
-from string import punctuation
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -45,25 +44,6 @@ class UserCreate(RequestSchema):
             raise ValueError("Email cannot exceed 254 characters.")
 
         return normalized
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, password: SecretStr) -> SecretStr:
-        value = password.get_secret_value()
-
-        if not any(char.islower() for char in value):
-            raise ValueError("Password must contain a lowercase letter.")
-
-        if not any(char.isupper() for char in value):
-            raise ValueError("Password must contain an uppercase letter.")
-
-        if not any(char.isdecimal() for char in value):
-            raise ValueError("Password must contain a digit.")
-
-        if not any(char in punctuation for char in value):
-            raise ValueError("Password must contain a special character.")
-
-        return password
 
 
 class UserUpdate(RequestSchema):

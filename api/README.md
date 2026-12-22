@@ -298,13 +298,11 @@ Example request to `POST /v1/users`:
 
 Farm IDs must refer to existing active farms.
 
-New passwords must contain between 15 and 128 characters and
-include at least:
-
-- One uppercase letter.
-- One lowercase letter.
-- One digit.
-- One special character.
+New passwords must contain between 15 and 128 characters.
+Long passphrases and Unicode characters are supported.
+No uppercase, lowercase, digit or special character composition
+rules are enforced, in accordance with the OWASP Authentication
+Cheat Sheet guidance.
 
 Password whitespace is preserved.
 
