@@ -11,7 +11,7 @@ This is the design only. The lake itself is built in the next ticket.
 | Source | Pipeline | Datasets | Lands |
 | --- | --- | --- | --- |
 | Sensors, through Kafka | streaming | 1 | all the time |
-| Postgres | batch | 13 tables | once a day |
+| Postgres | batch | 11 tables | once a day |
 | Finance files | batch | 5 files | once a day |
 
 There is one bucket, `urban-green-lake`, with three zones:
@@ -34,7 +34,7 @@ revise them when the warehouse work begins.
 Every path has the same shape:
 
 ```text
-s3://urban-green-lake/<zone>/<dataset>/<partition>=<value>/<file>
+s3://urban-green-lake/<zone>/<dataset>/<partition>=<value>/
 ```
 
 - Names are lower case with underscores. Keys are case sensitive, so `Readings/` and
@@ -44,6 +44,11 @@ s3://urban-green-lake/<zone>/<dataset>/<partition>=<value>/<file>
 - Dates are written `YYYY-MM-DD`, months `YYYY-MM`. All of them are in UTC, so every day has
   24 hours and does not depend on daylight saving time.
 - A dataset too small to split has no partition folder.
+- Paths end at the folder. Spark chooses the names of the files inside, so nothing may depend
+  on them.
+
+A job that runs again always replaces a whole folder. That is why each job writes to a folder
+it can work out before it starts.
 
 The name of the partition says which time it means:
 
@@ -51,7 +56,8 @@ The name of the partition says which time it means:
 | --- | --- |
 | `date` | the day a reading was taken |
 | `sent_date` | the day Kafka says a message was sent |
-| `extract_date` | the day a batch job copied the data |
+| `extract_date` | the day a batch job ran for |
+| `batch_id` | the number Spark gives to one batch of messages |
 | `month`, `year` | the period the rows describe |
 
 ## Bronze
@@ -59,7 +65,7 @@ The name of the partition says which time it means:
 ### Sensor readings
 
 ```text
-bronze/readings/date=2026-10-01/part-0-45000-45524.parquet
+bronze/readings/date=2026-10-01/batch_id=128/
 ```
 
 **Format.** Parquet, with values unchanged. Raw means that we do not correct the data, not
@@ -79,72 +85,79 @@ per day. Those days hold only 525 rows each, which is small for a partition. We 
 to have one rule for all readings. The history should be loaded in large batches, so that
 each old day gets few files.
 
-**Running again.** The file name holds the Kafka partition and the first and last offset of
-the batch. If the job fails after writing and handles the same messages again, it produces
-the same name and overwrites the same file. This only works if a restarted job takes exactly
-the same range of offsets, so the job must save the range before it writes. It also needs the
-messages to still be in Kafka, which by default removes them after a week.
+**Running again.** Spark numbers the batches of a streaming job and saves, in its checkpoint,
+which messages belong to each number. If the job fails after writing batch 128, it runs batch
+128 again with the same messages, as long as Kafka still holds them. The job writes each batch
+with `foreachBatch` and replaces the folder `batch_id=128` in every day the batch touches, so
+nothing is written twice.
 
-**The cost.** If the job writes every 10 minutes, it makes at least 144 small files a day, and
-more if the topic has several partitions. Bronze accepts this. Readers who want a range of
-time should use silver, which has one file per day.
+Late readings are safe too. They arrive in a later batch, which has its own folder and does not
+touch what is already there.
+
+This depends on the checkpoint. If it is lost, the numbers start again from 0 and the job could
+replace old folders, so the checkpoint must never be deleted on its own.
+
+**The cost.** If the job writes every 10 minutes, it makes 144 folders a day with at least one
+small file in each. Bronze accepts this. Readers who want a range of time should use silver,
+which has one file per day.
 
 ### Rejected readings
 
 ```text
-bronze/readings_rejected/sent_date=2026-10-01/part-0-45000-45524.parquet
+bronze/readings_rejected/sent_date=2026-10-01/batch_id=128/
 ```
 
 A message that does not fit the schema, such as text where a number should be, goes here so
 that nothing is lost. The original message is kept as text in one column. These messages may
 have no usable `recorded_at`, so this is the one place where we partition by the time Kafka
-recorded. The file name follows the same rule as above.
+recorded. A rerun replaces the `batch_id` folder, as above.
 
 A value that is wrong but has the right type, like 999, is not rejected. It stays in
 `readings`.
 
 ### Postgres tables
 
-Every table is copied in full once a day, as one Parquet file. Rows with `is_deleted` set
-are copied too.
+Each run copies only the rows that changed during one day, by `updated_at`. A delete sets
+`is_deleted` and `updated_at`, so deleted rows are copied like any other change.
 
 | Table | Example path |
 | --- | --- |
-| `roles` | `bronze/roles/extract_date=2026-10-01/part-0.parquet` |
-| `quality_grades` | `bronze/quality_grades/extract_date=2026-10-01/part-0.parquet` |
-| `sensor_types` | `bronze/sensor_types/extract_date=2026-10-01/part-0.parquet` |
-| `infrastructure_types` | `bronze/infrastructure_types/extract_date=2026-10-01/part-0.parquet` |
-| `growing_system_types` | `bronze/growing_system_types/extract_date=2026-10-01/part-0.parquet` |
-| `crop_categories` | `bronze/crop_categories/extract_date=2026-10-01/part-0.parquet` |
-| `cities` | `bronze/cities/extract_date=2026-10-01/part-0.parquet` |
-| `farms` | `bronze/farms/extract_date=2026-10-01/part-0.parquet` |
-| `crops` | `bronze/crops/extract_date=2026-10-01/part-0.parquet` |
-| `sensors` | `bronze/sensors/extract_date=2026-10-01/part-0.parquet` |
-| `harvests` | `bronze/harvests/extract_date=2026-10-01/part-0.parquet` |
-| `users` | `bronze/users/extract_date=2026-10-01/part-0.parquet` |
-| `user_permissions` | `bronze/user_permissions/extract_date=2026-10-01/part-0.parquet` |
+| `roles` | `bronze/roles/extract_date=2026-10-01/` |
+| `quality_grades` | `bronze/quality_grades/extract_date=2026-10-01/` |
+| `sensor_types` | `bronze/sensor_types/extract_date=2026-10-01/` |
+| `infrastructure_types` | `bronze/infrastructure_types/extract_date=2026-10-01/` |
+| `growing_system_types` | `bronze/growing_system_types/extract_date=2026-10-01/` |
+| `crop_categories` | `bronze/crop_categories/extract_date=2026-10-01/` |
+| `cities` | `bronze/cities/extract_date=2026-10-01/` |
+| `farms` | `bronze/farms/extract_date=2026-10-01/` |
+| `crops` | `bronze/crops/extract_date=2026-10-01/` |
+| `sensors` | `bronze/sensors/extract_date=2026-10-01/` |
+| `harvests` | `bronze/harvests/extract_date=2026-10-01/` |
 
 **Format.** Parquet, because the tables have fixed columns and types.
 
-**Partitioning.** By the day of the copy. Each folder is a full picture of the table on that
-day, so the lake keeps old versions of a row that Postgres has already overwritten. A harvest
-logged as 50 kg on 1 October and corrected to 45 kg on 3 October appears with both weights.
+**Partitioning.** By the day the job ran for. `extract_date=2026-10-01` holds the rows whose
+`updated_at` falls on 1 October in UTC. The job runs shortly after midnight, once that day is
+over. A harvest logged as 50 kg on 1 October and corrected to 45 kg on 3 October appears in
+both folders, once with each weight.
 
-**Why the full table.** All 13 tables together have about 51,000 rows, and about 50,000 of
-them are in `harvests`. Copying only changed rows would save little space and could lose a
-version when a job runs again later.
+**The first run** has no earlier copy to build on, so it takes every existing row. If it has to
+be run again, it takes every row again.
 
-**Running again.** The file name is always `part-0.parquet`, so a second run on the same day
-overwrites the first. We never rerun a past day, because Postgres no longer knows what the
-tables looked like then. A missed day stays missing.
+**Why only changes.** The cost follows what changed, not the size of the table. `harvests`
+already has about 50,000 rows and keeps growing, while only a few of them change in a day.
 
-**A limit.** Every version we copy stays in the lake, and deletes are visible because they only
-set `is_deleted`. If a row changes twice between two copies, though, only the last version is
-copied.
+**Running again.** The job gets the day as a parameter and replaces that day's folder. A day
+that failed is run again for the same date.
 
-**Personal data.** `password_hash`, `email` and `full_name` are left out of `users`. No
-analysis we plan needs them, and daily copies would make them hard to delete. A column is
-easy to add later.
+**A limit.** Postgres keeps only the newest version of a row. If a row changes twice in one
+day, only the last version is copied. If a day is run again after some of its rows changed
+once more, those rows are no longer found for that day, and their older version is lost. The
+newest version is always in a later folder. A day that succeeded should therefore not be run
+again without a reason.
+
+**Left out.** `users` and `user_permissions` do not belong in the lake. They hold credentials
+and access rules for the API, and the dashboards have their own users.
 
 ### Finance files
 
@@ -160,21 +173,22 @@ easy to add later.
 their format, and the original lets us fix a parsing mistake. They are only a few
 kilobytes, so Parquet would not make them noticeably faster to read.
 
-**Partitioning.** By the day of the copy, the same rule as for Postgres. We cannot partition
-by the month a price applies to: each tariff file holds 96 months in one file, and the price
-files have no date at all. The daily copy is the only record of when a price changed.
+**Partitioning.** By the day the job ran for, with the whole file in each folder. The files
+have no `updated_at`, so we cannot tell which rows changed. We cannot partition by the month a
+price applies to: each tariff file holds 96 months in one file, and the price files have no
+date at all. The daily copy is the only record of when a price changed.
 
-**Running again.** The file name is fixed, so a second run on the same day overwrites the
-first.
+**Running again.** The job replaces that day's folder. The file is copied as it is, without
+Spark, so it keeps its name.
 
 ## Silver
 
 | Dataset | Example path | What changes from bronze |
 | --- | --- | --- |
-| Readings | `silver/readings/date=2026-10-01/part-0.parquet` | duplicates and out of range values removed |
-| Harvests | `silver/harvests/year=2026/part-0.parquet` | one row per version, split by `harvested_at` |
-| Other tables | `silver/farms/part-0.parquet` | one row per version |
-| Finance files | `silver/crop_prices/part-0.parquet` | newest copy, as Parquet with correct types |
+| Readings | `silver/readings/date=2026-10-01/` | duplicates and out of range values removed |
+| Harvests | `silver/harvests/year=2026/` | one row per version, split by `harvested_at` |
+| Other tables | `silver/farms/` | one row per version |
+| Finance files | `silver/crop_prices/` | newest copy, as Parquet with correct types |
 
 Everything in silver is Parquet.
 
@@ -183,21 +197,21 @@ Everything in silver is Parquet.
   again. Duplicates are found by `event_id`. A value outside `normal_min` and `normal_max` of
   its sensor type is treated as a fault and left out. Energy and water in the history cover a
   whole day instead of 10 minutes, so the range must be checked before it is applied to them.
-- **Postgres tables.** The daily copies repeat every row that did not change. Silver keeps
-  each version once and still includes deleted rows. Working out the current state is the
-  next module's job.
+- **Postgres tables.** The changes from all days are put together. Silver keeps each version
+  once and still includes deleted rows. Working out the current state is the next module's job.
 - **Harvests** are split by year because readers ask for a range of time. A month would hold
   too few rows to be worth a file.
 
-**Running again.** Each partition is one file with a fixed name. Writing it again replaces it
-in a single step, so a reader sees the old version or the new one, never half of each.
+**Running again.** The job replaces the whole partition folder, or the whole dataset if it has
+no partitions. Replacing a folder is not one atomic step, so jobs that read silver start only
+after the job that writes it has finished.
 
 ## Gold
 
 | Question | Example path |
 | --- | --- |
-| What did the sensors report per farm, sensor type and day? | `gold/readings_daily/month=2026-10/part-0.parquet` |
-| How much revenue did each farm make per crop and month? | `gold/harvest_revenue_monthly/year=2026/part-0.parquet` |
+| What did the sensors report per farm, sensor type and day? | `gold/readings_daily/month=2026-10/` |
+| How much revenue did each farm make per crop and month? | `gold/harvest_revenue_monthly/year=2026/` |
 
 Gold is Parquet and is replaced the same way as silver. The partitions are larger than in
 silver because the results are much smaller than the data they come from: at most 525 rows
@@ -222,6 +236,8 @@ Two things to know about revenue:
 - The streaming job writes about every 10 minutes, and batch jobs run once a day. Neither is
   decided yet.
 - The size of a day of readings is an estimate, not a measurement.
+- Every change to a row also updates `updated_at`. A change made by hand in SQL that skips it
+  would not reach the lake.
 - "Every version of a row" means that we never delete a version we copied, not that we catch
   each change within a day.
 
@@ -236,13 +252,15 @@ Two things to know about revenue:
 | | | Day and sensor | About 191,600 files a year with 144 rows each. |
 | Format of readings | Parquet | JSON as sent | Several times larger, and a reader must read every field. |
 | | | Parquet plus the original message | Stores everything twice. |
-| Rerun of readings | File named by offsets | Replace the whole day | The job writes every 10 minutes and would have to reload the whole day each time. |
+| Rerun of readings | Replace the folder of the batch | Replace the whole day | The job writes every 10 minutes and would have to reload the whole day each time. |
+| | | Files named by Kafka offsets | Spark chooses its own file names. |
 | | | Allow duplicates, clean them in silver | The pipeline would add to its output instead of replacing it. |
-| Postgres copy | Full table every day | Only changed rows | A later rerun can lose a version of a row. |
-| | | History tables or change data capture | Catches every change, but needs triggers on 13 tables or one more service to run. |
+| Postgres copy | Only rows changed that day | Full table every day | The cost grows with the size of the table, not with what changed. |
+| | | History tables or change data capture | Catches every change, but needs triggers on 11 tables or one more service to run. |
 | Format of finance files | Original CSV | Parquet at once | A parsing mistake would leave us without the original. |
 | Place of finance files | A copy every day | Overwrite one file | Old prices would be lost. |
 | | | A copy only when a file changes | Needs extra code to notice a new file, and a second rule. |
 
-No pipeline renames files to publish its output. In an object store a rename copies every
-object and deletes the original, so each job writes straight to the final path.
+No design here depends on renaming. In an object store a rename copies every object and deletes
+the original. Spark's default way of finishing a write does rename files, so the next ticket
+should set up a committer made for S3.
