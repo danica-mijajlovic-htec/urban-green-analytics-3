@@ -6,9 +6,9 @@ import jwt
 import pytest
 
 from api.exceptions import UnauthorizedError
-from api.services.auth import BAD_CREDENTIALS, BAD_TOKEN, AuthService
+from api.services.auth import BAD_CREDENTIALS, BAD_TOKEN, AuthService, credential_stamp
 from api.services.passwords import password_hash
-from api.tests.fake_user_store import PASSWORD, FakeUserStore
+from api.tests.fake_user_store import PASSWORD, PASSWORD_HASH, FakeUserStore
 
 SECRET = "a-secret-that-is-long-enough-for-hs256"
 
@@ -40,7 +40,13 @@ def claims_of(token: str) -> dict:
 
 def token_for(sub: str = "1", **changes) -> str:
     now = int(time.time())
-    claims = {"sub": sub, "iat": now, "exp": now + 900, **changes}
+    claims = {
+        "sub": sub,
+        "iat": now,
+        "exp": now + 900,
+        "cred": credential_stamp(SECRET, sub, PASSWORD_HASH),
+        **changes,
+    }
     return jwt.encode(claims, SECRET, algorithm="HS256")
 
 
@@ -51,6 +57,8 @@ def test_login_returns_a_token_that_expires_in_15_minutes(service):
     assert token.token_type == "bearer"
     assert token.expires_in == 900
     assert claims["sub"] == "1"
+    assert claims["cred"] == credential_stamp(SECRET, "1", PASSWORD_HASH)
+    assert PASSWORD_HASH not in claims.values()
     assert claims["exp"] - claims["iat"] == 900
 
 
@@ -125,7 +133,9 @@ def tampered(token: str) -> str:
             id="alg-none",
         ),
         pytest.param(
-            jwt.encode({"sub": "1", "iat": 1}, SECRET, algorithm="HS256"),
+            jwt.encode(
+                {"sub": "1", "iat": 1, "cred": "0" * 64}, SECRET, algorithm="HS256"
+            ),
             id="no-expiry",
         ),
         pytest.param(token_for(sub="abc"), id="sub-not-a-number"),
@@ -146,3 +156,58 @@ def test_the_token_of_a_deleted_user_stops_working(service, store):
 
     with pytest.raises(UnauthorizedError):
         service.current_user(token)
+
+
+def test_token_without_credential_stamp_is_rejected(service):
+    now = int(time.time())
+    token = jwt.encode(
+        {"sub": "1", "iat": now, "exp": now + 900},
+        SECRET,
+        algorithm="HS256",
+    )
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(token)
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [-1, 0, 0.0, True, None, "invalid", "é"],
+)
+def test_invalid_credential_stamp_is_rejected(service, stamp):
+    token = token_for(cred=stamp)
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(token)
+
+
+def test_token_is_rejected_after_password_change(service, store):
+    token = service.login("erika@example.com", PASSWORD).access_token
+
+    store.users[1].password_hash = password_hash.hash("a new secure passphrase")
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(token)
+
+
+def test_old_token_stays_invalid_after_reactivation(service, store):
+    old_token = service.login("erika@example.com", PASSWORD).access_token
+    original_hash = store.users[1].password_hash
+
+    store.users[1].is_deleted = True
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(old_token)
+
+    store.users[1].is_deleted = False
+    store.users[1].password_hash = password_hash.hash(PASSWORD)
+
+    assert store.users[1].password_hash != original_hash
+
+    with pytest.raises(UnauthorizedError):
+        service.current_user(old_token)
+
+    new_token = service.login("erika@example.com", PASSWORD).access_token
+
+    assert claims_of(new_token)["cred"] != claims_of(old_token)["cred"]
+    assert service.current_user(new_token).id == 1

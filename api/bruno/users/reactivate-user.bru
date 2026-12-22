@@ -1,0 +1,47 @@
+meta {
+  name: Reactivate user
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/v1/users/reactivate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "{{managedUserEmail}}",
+    "full_name": "Returning Bruno User",
+    "password": "green farms grow fresh vegetables",
+    "permissions": [
+      {
+        "role": "operator",
+        "farm_id": 2
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.id: isNumber
+}
+
+tests {
+  test("Reactivation preserves user identity", function () {
+    expect(res.body.id).to.equal(Number(bru.getVar("managedUserId")));
+  });
+
+  test("Only the new permission is active", function () {
+    expect(res.body.permissions).to.deep.equal([
+      {role: "operator", farm_id: 2}
+    ]);
+  });
+
+  test("Sensitive fields are absent", function () {
+    expect(res.body).not.to.have.property("password");
+    expect(res.body).not.to.have.property("password_hash");
+  });
+}

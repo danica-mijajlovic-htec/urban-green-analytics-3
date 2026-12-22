@@ -1,0 +1,19 @@
+meta {
+  name: Deactivated user token is rejected
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/v1/farms
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{managedUserOldToken}}
+}
+
+assert {
+  res.status: eq 401
+}

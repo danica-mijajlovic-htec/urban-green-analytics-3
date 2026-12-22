@@ -65,6 +65,18 @@ class UserStore(Protocol):
 
     def get_user_for_update(self, user_id: int) -> Any | None: ...
 
+    def get_user_by_email_for_update(self, email: str) -> Any | None: ...
+
+    def reactivate_user(
+        self,
+        user: Any,
+        *,
+        full_name: str,
+        password_hash: str,
+        assignments: Sequence[tuple[int, int | None]],
+        now: int,
+    ) -> None: ...
+
     def has_other_admin(self, user_id: int) -> bool: ...
 
     def create_user(
@@ -161,6 +173,39 @@ class UserService:
 
             user = self.store.create_user(
                 email=data.email,
+                full_name=data.full_name,
+                password_hash=hashed_password,
+                assignments=assignments,
+                now=self.clock(),
+            )
+
+            result = user_to_read(user, grants)
+
+        return result
+
+    def reactivate_user(
+        self,
+        data: UserCreate,
+        *,
+        actor_id: int,
+    ) -> UserRead:
+        with self.store.transaction():
+            self._ensure_admin(actor_id)
+
+            user = self.store.get_user_by_email_for_update(data.email)
+
+            if user is None:
+                raise NotFoundError("User does not exist.")
+
+            if not user.is_deleted:
+                raise ConflictError("User account is already active.")
+
+            grants, assignments = self._validate_assignments(data.permissions)
+
+            hashed_password = self.hasher.hash(data.password.get_secret_value())
+
+            self.store.reactivate_user(
+                user,
                 full_name=data.full_name,
                 password_hash=hashed_password,
                 assignments=assignments,

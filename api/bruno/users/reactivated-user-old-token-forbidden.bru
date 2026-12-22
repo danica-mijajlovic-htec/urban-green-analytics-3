@@ -1,0 +1,19 @@
+meta {
+  name: Old token remains invalid after reactivation
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/v1/farms
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{managedUserOldToken}}
+}
+
+assert {
+  res.status: eq 401
+}

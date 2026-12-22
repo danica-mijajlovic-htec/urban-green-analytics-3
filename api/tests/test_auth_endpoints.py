@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from api.data_access.users import get_user_repository
 from api.main import app
 from api.routers.auth import LOGIN_PATH, get_current_user
+from api.services.auth import credential_stamp
 from api.tests.conftest import TEST_JWT_SECRET
-from api.tests.fake_user_store import PASSWORD, FakeUserStore
+from api.tests.fake_user_store import PASSWORD, PASSWORD_HASH, FakeUserStore
 
 
 @pytest.fixture
@@ -28,7 +29,13 @@ def login(client: TestClient, email: str, password: str):
 
 def token_for(sub: str = "1", secret: str = TEST_JWT_SECRET, **changes) -> str:
     now = int(time.time())
-    claims = {"sub": sub, "iat": now, "exp": now + 900, **changes}
+    claims = {
+        "sub": sub,
+        "iat": now,
+        "exp": now + 900,
+        "cred": credential_stamp(TEST_JWT_SECRET, sub, PASSWORD_HASH),
+        **changes,
+    }
     return jwt.encode(claims, secret, algorithm="HS256")
 
 
@@ -49,6 +56,8 @@ def test_login_returns_a_bearer_token(client, users):
     assert body["expires_in"] == 900
     claims = jwt.decode(body["access_token"], TEST_JWT_SECRET, algorithms=["HS256"])
     assert claims["sub"] == "1"
+    assert claims["cred"] == credential_stamp(TEST_JWT_SECRET, "1", PASSWORD_HASH)
+    assert PASSWORD_HASH not in claims.values()
 
 
 @pytest.mark.parametrize(

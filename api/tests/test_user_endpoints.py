@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -15,6 +15,7 @@ from api.models import (
     GrowingSystemType,
     InfrastructureType,
     Role,
+    UserPermission,
 )
 from api.services.passwords import password_hash
 
@@ -714,6 +715,7 @@ def test_admin_can_change_own_role_when_other_admin_exists(user_client, admin_he
 USER_ENDPOINTS = [
     ("GET", "/v1/users"),
     ("POST", "/v1/users"),
+    ("POST", "/v1/users/reactivate"),
     ("GET", "/v1/users/1"),
     ("PATCH", "/v1/users/1"),
     ("DELETE", "/v1/users/1"),
@@ -758,3 +760,260 @@ def test_user_endpoints_require_authentication(user_client, method, path):
     )
 
     assert response.status_code == 401
+
+
+# User reactivation
+
+
+def test_reactivated_user_keeps_identity_and_receives_new_credentials(
+    user_client,
+    admin_headers,
+    engine,
+):
+    email = "manager@example.com"
+    new_password = "green farms grow fresh vegetables"
+
+    old_headers = login(user_client, email)
+
+    response = user_client.get(
+        "/v1/users/2",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    original = response.json()
+
+    with Session(engine) as session:
+        old_permission_ids = set(
+            session.scalars(
+                select(UserPermission.id).where(UserPermission.user_id == 2)
+            )
+        )
+
+    response = user_client.delete(
+        "/v1/users/2",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 204
+
+    assert (
+        user_client.get(
+            "/v1/farms",
+            headers=old_headers,
+        ).status_code
+        == 401
+    )
+
+    payload = {
+        "email": "MANAGER@EXAMPLE.COM",
+        "full_name": "Returning Manager",
+        "password": new_password,
+        "permissions": [
+            {"role": "operator", "farm_id": 2},
+        ],
+    }
+
+    response = user_client.post(
+        "/v1/users/reactivate",
+        json=payload,
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["id"] == original["id"]
+    assert body["email"] == email
+    assert body["full_name"] == "Returning Manager"
+    assert body["created_at"] == original["created_at"]
+    assert body["permissions"] == [
+        {"role": "operator", "farm_id": 2},
+    ]
+
+    assert "password" not in body
+    assert "password_hash" not in body
+    assert "cred" not in body
+    assert new_password not in response.text
+
+    # The token issued before deactivation must remain invalid.
+    assert (
+        user_client.get(
+            "/v1/farms",
+            headers=old_headers,
+        ).status_code
+        == 401
+    )
+
+    # The previous password must no longer work.
+    response = user_client.post(
+        "/v1/auth/login",
+        data={"username": email, "password": PASSWORD},
+    )
+
+    assert response.status_code == 401
+
+    # The replacement password must allow authentication.
+    response = user_client.post(
+        "/v1/auth/login",
+        data={"username": email, "password": new_password},
+    )
+
+    assert response.status_code == 200
+
+    new_headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    # Only the new farm assignment grants access.
+    assert (
+        user_client.get(
+            "/v1/farms/2",
+            headers=new_headers,
+        ).status_code
+        == 200
+    )
+
+    assert (
+        user_client.get(
+            "/v1/farms/1",
+            headers=new_headers,
+        ).status_code
+        == 404
+    )
+
+    assert (
+        user_client.get(
+            "/v1/sensors",
+            headers=new_headers,
+        ).status_code
+        == 403
+    )
+
+    # The user is visible in administrative lists again.
+    response = user_client.get(
+        "/v1/users",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 3
+
+    # Old permission rows remain deleted.
+    with Session(engine) as session:
+        permissions = session.scalars(
+            select(UserPermission)
+            .where(UserPermission.user_id == 2)
+            .execution_options(include_deleted=True)
+        ).all()
+
+        historical = [
+            permission
+            for permission in permissions
+            if permission.id in old_permission_ids
+        ]
+
+        active = [permission for permission in permissions if not permission.is_deleted]
+
+        assert len(historical) == len(old_permission_ids) == 1
+        assert all(permission.is_deleted for permission in historical)
+        assert len(active) == 1
+        assert active[0].id not in old_permission_ids
+        assert active[0].role_id == 3
+        assert active[0].farm_id == 2
+
+
+def test_reactivate_unknown_email_returns_404(user_client, admin_headers):
+    response = user_client.post(
+        "/v1/users/reactivate",
+        json=new_user_payload("missing@example.com"),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_reactivate_active_user_returns_409(user_client, admin_headers):
+    response = user_client.post(
+        "/v1/users/reactivate",
+        json=new_user_payload("manager@example.com"),
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "permissions",
+    [
+        [
+            {"role": "manager", "farm_id": 1},
+            {"role": "operator", "farm_id": 1},
+        ],
+        [{"role": "operator", "farm_id": 999}],
+        [{"role": "manager", "farm_id": 4}],
+        [{"role": "admin", "farm_id": 1}],
+    ],
+)
+def test_reactivation_rejects_invalid_permissions(
+    user_client,
+    admin_headers,
+    permissions,
+):
+    response = user_client.delete(
+        "/v1/users/2",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 204
+
+    payload = new_user_payload("manager@example.com")
+    payload["permissions"] = permissions
+
+    response = user_client.post(
+        "/v1/users/reactivate",
+        json=payload,
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 422
+
+    # A rejected reactivation must leave the account deactivated.
+    assert (
+        user_client.get(
+            "/v1/users/2",
+            headers=admin_headers,
+        ).status_code
+        == 404
+    )
+
+
+def test_reactivation_rejects_invalid_password(
+    user_client,
+    admin_headers,
+):
+    response = user_client.delete(
+        "/v1/users/2",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 204
+
+    payload = new_user_payload("manager@example.com")
+    payload["password"] = "bad-secret"
+
+    response = user_client.post(
+        "/v1/users/reactivate",
+        json=payload,
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 422
+    assert payload["password"] not in response.text
+
+    assert (
+        user_client.get(
+            "/v1/users/2",
+            headers=admin_headers,
+        ).status_code
+        == 404
+    )

@@ -1,0 +1,24 @@
+meta {
+  name: Log in with replacement password
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/login
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{managedUserEmail}}
+  password: green farms grow fresh vegetables
+}
+
+vars:post-response {
+  managedUserNewToken: res.body.access_token
+}
+
+assert {
+  res.status: eq 200
+}

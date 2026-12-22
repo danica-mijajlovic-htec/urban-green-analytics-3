@@ -374,3 +374,88 @@ def test_non_admin_cannot_update_or_deactivate(
 
     admin_store.replace_permissions.assert_not_called()
     admin_store.deactivate_user.assert_not_called()
+
+
+# User reactivation
+
+
+def test_reactivate_user(admin_store, create_data):
+    target = make_user(10)
+    target.is_deleted = True
+
+    admin_store.get_user_by_email_for_update.return_value = target
+
+    service = UserService(admin_store, clock=lambda: 2000)
+
+    result = service.reactivate_user(create_data, actor_id=1)
+
+    admin_store.get_user_by_email_for_update.assert_called_once_with(create_data.email)
+
+    args, values = admin_store.reactivate_user.call_args
+
+    assert args == (target,)
+    assert values["full_name"] == create_data.full_name
+    assert values["assignments"] == [(2, 1), (3, 2)]
+    assert values["now"] == 2000
+
+    hashed = values["password_hash"]
+
+    assert hashed.startswith("$argon2id$")
+    assert password_hash.verify(
+        create_data.password.get_secret_value(),
+        hashed,
+    )
+
+    assert result.id == 10
+    assert "password" not in result.model_dump()
+    assert "password_hash" not in result.model_dump()
+
+    admin_store.transaction.assert_called_once()
+    admin_store.lock_admin_role.assert_called_once()
+    admin_store.create_user.assert_not_called()
+
+
+def test_reactivate_unknown_user(admin_store, create_data):
+    admin_store.get_user_by_email_for_update.return_value = None
+
+    with pytest.raises(NotFoundError):
+        UserService(admin_store).reactivate_user(create_data, actor_id=1)
+
+    admin_store.reactivate_user.assert_not_called()
+
+
+def test_reactivate_active_user_is_rejected(admin_store, create_data):
+    target = make_user(10)
+    target.is_deleted = False
+
+    admin_store.get_user_by_email_for_update.return_value = target
+
+    with pytest.raises(ConflictError):
+        UserService(admin_store).reactivate_user(create_data, actor_id=1)
+
+    admin_store.reactivate_user.assert_not_called()
+
+
+def test_reactivate_rejects_invalid_assignments(admin_store, create_data):
+    target = make_user(10)
+    target.is_deleted = True
+
+    admin_store.get_user_by_email_for_update.return_value = target
+
+    create_data.permissions[1].farm_id = 1
+
+    with pytest.raises(UnprocessableError):
+        UserService(admin_store).reactivate_user(create_data, actor_id=1)
+
+    admin_store.reactivate_user.assert_not_called()
+
+
+@pytest.mark.parametrize("role", ["manager", "operator"])
+def test_non_admin_cannot_reactivate_user(admin_store, create_data, role):
+    admin_store.list_permission_grants.return_value = (PermissionGrant(role, 1),)
+
+    with pytest.raises(ForbiddenError):
+        UserService(admin_store).reactivate_user(create_data, actor_id=1)
+
+    admin_store.get_user_by_email_for_update.assert_not_called()
+    admin_store.reactivate_user.assert_not_called()

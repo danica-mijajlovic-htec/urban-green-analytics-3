@@ -127,7 +127,10 @@ The seed step also applies the shared role and farm assignment validation rules.
 
 `POST /v1/auth/login` takes a form with `username` (the email, in any case) and `password`, as OAuth2 requires, and returns `{"access_token", "token_type": "bearer", "expires_in"}`. A wrong email and a wrong password get the same `401`, and both take as long, since an unknown email is still checked against a dummy hash.
 
-The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds only `sub` (the user id), `iat` and `exp`. Anyone who has it can read it, so it carries nothing private. A token lives 15 minutes by default. The user and active authorization grants are checked on each protected request.
+The token is a JWT signed with HS256 and `API_JWT_SECRET`. It holds `sub` (the user id), `iat`, `exp` and `cred`.
+The `cred` claim binds the token to the user's current password
+hash through HMAC-SHA256 with a separately derived key.
+Neither the password nor its hash is included in the token. Anyone who has it can read it, so it carries nothing private. A token lives 15 minutes by default. The user and active authorization grants are checked on each protected request.
 
 Every endpoint under `/v1` except login needs `Authorization: Bearer <token>`. A missing, malformed, tampered or expired token, or one whose user was deleted, is a `401` with `WWW-Authenticate: Bearer`. `/health` needs no token.
 
@@ -222,7 +225,7 @@ returns 422 with the same validation error as an unknown farm.
 | Resource | Endpoints |
 |---|---|
 | Login | `POST /auth/login`, the only one that needs no token |
-| Users | `GET/POST /users`, `GET/PATCH/DELETE /users/{id}` (admins only) |
+| Users | `GET/POST /users`, `GET/PATCH/DELETE /users/{id}`, `POST /users/reactivate` (admins only) |
 | Farms | `GET/POST /farms`, `GET/PATCH/DELETE /farms/{id}` |
 | Sensors | `GET/POST /sensors`, `GET/PATCH/DELETE /sensors/{id}` |
 | Crops | `GET/POST /crops`, `GET/PATCH/DELETE /crops/{id}` |
@@ -250,6 +253,7 @@ Only admins can manage user accounts.
 | GET | `/v1/users/{id}` | Retrieve an active user | 200 |
 | PATCH | `/v1/users/{id}` | Replace active user permissions | 200 |
 | DELETE | `/v1/users/{id}` | Deactivate a user | 204 |
+| POST | `/v1/users/reactivate` | Reactivate a user | 200 |
 
 Managers and operators receive `403 Forbidden` when attempting
 to access these endpoints.
@@ -378,8 +382,43 @@ A deactivated user:
 - Retains their reserved email address.
 
 Deactivated accounts are not automatically recreated or
-reactivated. Account reactivation is outside the scope of the
-current endpoints.
+reactivated by the user creation endpoint.
+
+#### Reactivating an account
+
+Admins can reactivate a deactivated account through
+`POST /v1/users/reactivate`.
+
+The endpoint accepts the same request body as user creation:
+email, full name, password and permissions.
+
+Reactivation:
+
+- Preserves the existing user ID and email address.
+- Preserves the original creation timestamp.
+- Sets `is_deleted` to false.
+- Hashes the supplied password using the shared Argon2id implementation.
+- Validates and creates the requested permissions.
+- Keeps historical permission rows soft-deleted.
+- Runs in a single transaction.
+
+An unknown email returns `404 Not Found`. An already active
+account returns `409 Conflict`. Invalid input or assignments
+return `422 Unprocessable Content`.
+
+Previously issued tokens remain invalid after reactivation
+because they are bound to the previous password hash.
+Even if the same password is supplied again, Argon2 creates
+a new salted hash.
+
+Ordinary role and farm assignment changes do not invalidate
+existing tokens.
+
+Tokens issued before credential binding was introduced are
+rejected and users must log in again.
+
+Reactivation requires no additional database columns,
+tables or indexes.
 
 #### Protecting the last administrator
 
@@ -416,15 +455,20 @@ Log in as the seeded admin before running the `users/` folder.
 
 The folder covers:
 
-1. Creating a user.
-2. Listing users.
-3. Retrieving a user.
-4. Rejecting duplicate email addresses.
-5. Rejecting duplicate farm assignments.
-6. Updating user permissions.
-7. Deactivating a user.
-8. Retrieving a deactivated user.
-9. Rejecting reuse of a deactivated user's email.
+1. Creating, listing and retrieving users.
+2. Rejecting duplicate emails and invalid farm assignments.
+3. Updating user permissions.
+4. Logging in as the managed user.
+5. Deactivating the user.
+6. Rejecting the deleted user's token and reserved email reuse.
+7. Reactivating the account with new credentials and assignments.
+8. Rejecting the previously issued token and previous password.
+9. Logging in with the replacement password.
+10. Verifying the new farm scope.
+11. Deactivating the test account after the sequence.
+
+The collection keeps the admin token separate from the managed
+user's old and new tokens.
 
 The create request generates a unique email address and stores
 the created user ID for subsequent requests.

@@ -70,6 +70,26 @@ def create_user(
     return user
 
 
+@router.post(
+    "/reactivate",
+    status_code=status.HTTP_200_OK,
+    response_model=UserRead,
+    summary="Reactivate a user",
+    responses=error_responses(404, 409, 422),
+)
+@requires(Resource.USERS, Action.WRITE)
+def reactivate_user(
+    data: UserCreate,
+    service: ServiceDep,
+    current_user: CurrentUserDep,
+):
+    """Reactivate a deleted user with a password and new assignments."""
+    return service.reactivate_user(
+        data,
+        actor_id=current_user.id,
+    )
+
+
 @router.get(
     "/{user_id}",
     response_model=UserRead,

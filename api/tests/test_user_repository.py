@@ -518,3 +518,61 @@ def test_transaction_rolls_back_on_error(repository):
 
     assert repository.get_user(created_id) is None
     assert repository.list_permission_grants(created_id) == ()
+
+
+def test_get_user_by_email_for_update_finds_active_user(repository):
+    row = repository.get_user_by_email_for_update("user2@example.com")
+
+    assert row is not None
+    assert row.id == 2
+    assert row.is_deleted is False
+
+
+def test_get_user_by_email_for_update_finds_deleted_user(repository):
+    with repository.transaction():
+        row = repository.get_user_for_update(2)
+        repository.deactivate_user(row, 2000)
+
+    assert repository.get_user(2) is None
+
+    row = repository.get_user_by_email_for_update("user2@example.com")
+
+    assert row is not None
+    assert row.id == 2
+    assert row.is_deleted is True
+
+
+def test_get_user_by_email_for_update_returns_none_for_unknown_email(repository):
+    assert repository.get_user_by_email_for_update("missing@example.com") is None
+
+
+def test_reactivate_user_preserves_identity_and_replaces_permissions(repository):
+    with repository.transaction():
+        row = repository.get_user_for_update(2)
+        original_created_at = row.created_at
+
+        repository.deactivate_user(row, 2000)
+
+    with repository.transaction():
+        row = repository.get_user_by_email_for_update("user2@example.com")
+
+        repository.reactivate_user(
+            row,
+            full_name="Returning User",
+            password_hash="new-password-hash",
+            assignments=[(3, 2)],
+            now=3000,
+        )
+
+    row = repository.get_user(2)
+
+    assert row is not None
+    assert row.id == 2
+    assert row.email == "user2@example.com"
+    assert row.full_name == "Returning User"
+    assert row.password_hash == "new-password-hash"
+    assert row.created_at == original_created_at
+    assert row.updated_at == 3000
+    assert row.is_deleted is False
+
+    assert repository.list_permission_grants(2) == (PermissionGrant("operator", 2),)

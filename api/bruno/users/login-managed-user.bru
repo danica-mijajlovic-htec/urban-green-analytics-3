@@ -1,0 +1,24 @@
+meta {
+  name: Log in as managed user
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/login
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  username: {{managedUserEmail}}
+  password: GreenAnalytics2026!
+}
+
+vars:post-response {
+  managedUserOldToken: res.body.access_token
+}
+
+assert {
+  res.status: eq 200
+}

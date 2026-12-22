@@ -207,18 +207,39 @@ class UserRepository:
         if removed_ids or remaining:
             user.updated_at = now
 
-    def deactivate_user(self, user: User, now: int) -> None:
+    def _delete_active_permissions(self, user_id: int, now: int) -> None:
         self.session.execute(
             update(UserPermission)
             .where(
-                UserPermission.user_id == user.id,
+                UserPermission.user_id == user_id,
                 UserPermission.is_deleted.is_(False),
             )
             .values(is_deleted=True, updated_at=now)
         )
 
+    def deactivate_user(self, user: User, now: int) -> None:
+        self._delete_active_permissions(user.id, now)
+
         user.is_deleted = True
         user.updated_at = now
+
+    def reactivate_user(
+        self,
+        user: User,
+        *,
+        full_name: str,
+        password_hash: str,
+        assignments: Sequence[tuple[int, int | None]],
+        now: int,
+    ) -> None:
+        self._delete_active_permissions(user.id, now)
+
+        user.full_name = full_name
+        user.password_hash = password_hash
+        user.is_deleted = False
+        user.updated_at = now
+
+        self._insert_permissions(user.id, assignments, now)
 
     def has_other_admin(self, user_id: int) -> bool:
         statement = (
@@ -248,6 +269,19 @@ class UserRepository:
         )
 
         return self.session.scalar(statement) is not None
+
+    def get_user_by_email_for_update(self, email: str) -> User | None:
+        statement = (
+            select(User)
+            .where(User.email == email)
+            .with_for_update()
+            .execution_options(
+                include_deleted=True,
+                populate_existing=True,
+            )
+        )
+
+        return self.session.scalar(statement)
 
     def get_user_for_update(self, user_id: int) -> User | None:
         statement = (
