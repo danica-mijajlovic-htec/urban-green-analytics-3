@@ -40,6 +40,8 @@ class UserAdminStore(Protocol):
 
     def active_farm_ids(self, farm_ids: set[int]) -> set[int]: ...
 
+    def lock_admin_ids(self) -> set[int]: ...
+
     def add_user(
         self, values: dict[str, Any], grants: Sequence[RoleOnFarm], now: int
     ) -> Any: ...
@@ -107,6 +109,8 @@ class UserService:
         if user.is_deleted:
             raise ConflictError("The account is deactivated. Reactivate it.")
         grants = self._resolve_grants(data.grants)
+        if not any(grant.role == "admin" for grant in data.grants):
+            self._ensure_an_admin_remains(user_id)
         self.store.replace_grants(user, grants, self.clock())
         return self._read(user)
 
@@ -115,6 +119,7 @@ class UserService:
         self._ensure_not_self(user_id, "deactivate your own account")
         if user.is_deleted:
             return  # already deactivated, nothing to do
+        self._ensure_an_admin_remains(user_id)
         self.store.deactivate_user(user, self.clock())
 
     def reactivate_user(self, user_id: int, data: UserReactivate) -> UserRead:
@@ -136,9 +141,15 @@ class UserService:
         return _to_read(user, self.store.grants_by_user([user.id])[user.id])
 
     def _ensure_not_self(self, user_id: int, action: str) -> None:
-        # Keeps at least one admin: the one making the change.
+        # An admin can't lock themselves out by mistake.
         if user_id == self.current_user_id:
             raise ConflictError(f"You can't {action}. Ask another admin.")
+
+    def _ensure_an_admin_remains(self, user_id: int) -> None:
+        # Locks the admin grants until this change is saved, so two
+        # admins removing each other at once can't both succeed.
+        if self.store.lock_admin_ids() == {user_id}:
+            raise ConflictError("This is the last admin. Make another admin first.")
 
     def _ensure_email_is_free(self, email: str) -> None:
         existing = self.store.find_any_user_by_email(email)

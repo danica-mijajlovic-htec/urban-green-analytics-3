@@ -82,3 +82,12 @@ class FakeUserAdminStore:
     def list_permission_grants(self, user_id):
         """What the role check loads on every request."""
         return tuple(self.grants_by_user([user_id])[user_id])
+
+    def lock_admin_ids(self):
+        admin = ROLE_IDS["admin"]
+        return {
+            user_id
+            for user_id, user in self.users.items()
+            if not user.is_deleted
+            and any(role_id == admin for role_id, _ in self.grants.get(user_id, []))
+        }

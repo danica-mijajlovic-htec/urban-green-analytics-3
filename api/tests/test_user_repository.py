@@ -297,3 +297,11 @@ def test_finds_a_deactivated_user_by_email_only_as_admin(repository):
 
     assert repository.find_any_user_by_email("user4@example.com").id == 4
     assert repository.find_user_by_email("user4@example.com") is None
+
+
+def test_lock_admin_ids_finds_active_admins_only(repository):
+    assert repository.lock_admin_ids() == {1}
+
+    repository.deactivate_user(repository.find_any_user(1), now=2000)
+
+    assert repository.lock_admin_ids() == set()

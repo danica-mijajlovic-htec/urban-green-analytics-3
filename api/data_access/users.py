@@ -122,6 +122,27 @@ class UserRepository:
             )
         )
 
+    def lock_admin_ids(self) -> set[int]:
+        """Users who are active admins, locked until the commit.
+
+        A second request that removes an admin waits here, then sees
+        the first one's change. SQLite ignores the lock.
+        """
+        return set(
+            self.session.scalars(
+                select(UserPermission.user_id)
+                .join(Role, Role.id == UserPermission.role_id)
+                .join(User, User.id == UserPermission.user_id)
+                .where(
+                    Role.name == "admin",
+                    Role.is_deleted.is_(False),
+                    UserPermission.is_deleted.is_(False),
+                    User.is_deleted.is_(False),
+                )
+                .with_for_update(of=UserPermission)
+            )
+        )
+
     def add_user(
         self, values: dict[str, Any], grants: Sequence[RoleOnFarm], now: int
     ) -> User:

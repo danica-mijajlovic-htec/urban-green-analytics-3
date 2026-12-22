@@ -161,7 +161,7 @@ Decisions:
 - **Emails** are not case sensitive. The API stores them in lower case, and the database refuses anything else (`CHECK (email = lower(email))` in `03_create_user_tables.sql`).
 - **Deactivating** sets `is_deleted` on the user and on their grants. The user can't log in, and a token they already hold stops working on the next request, because every request loads the user and their grants from the database.
 - **Changes to roles** take effect on the user's next request, for the same reason. The token never carries roles.
-- **An admin can't deactivate themselves or change their own roles** (`409`), so there is always at least one admin.
+- **There is always at least one admin.** An admin can't deactivate themselves or change their own roles (`409`), and the last active admin can't be deactivated or lose the admin role. That check locks the admin grants (`SELECT ... FOR UPDATE`) until the change is saved, so when two admins remove each other at the same moment, the second request waits, sees the first one's change and is refused.
 - **A returning person gets their old account back** through `reactivate`, with a new password and new roles. The old password and the removed grants stay gone. The email of a deactivated account stays reserved, so creating a new account with it answers `409` and names the account to reactivate.
 - **A page of users loads the grants of the whole page in one query.**
 

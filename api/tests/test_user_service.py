@@ -213,3 +213,30 @@ def test_reactivates_with_a_new_password_and_new_roles(service, store):
 def test_an_active_user_cannot_be_reactivated(service):
     with pytest.raises(ConflictError, match="already active"):
         service.reactivate_user(ANA_ID, comeback(("operator", 1)))
+
+
+# Keeping at least one admin.
+
+
+def test_another_admin_can_be_deactivated(service, store):
+    other = store.add("other.admin@example.com", [("admin", None)])
+
+    service.deactivate_user(other.id)
+
+    assert store.users[other.id].is_deleted is True
+
+
+def test_the_last_admin_cannot_be_deactivated(service, store):
+    other = store.add("other.admin@example.com", [("admin", None)])
+    store.deactivate_user(store.users[ADMIN_ID], now=0)  # done by the other
+
+    with pytest.raises(ConflictError, match="last admin"):
+        service.deactivate_user(other.id)
+
+
+def test_the_last_admin_keeps_the_admin_role(service, store):
+    other = store.add("other.admin@example.com", [("admin", None)])
+    store.deactivate_user(store.users[ADMIN_ID], now=0)  # done by the other
+
+    with pytest.raises(ConflictError, match="last admin"):
+        service.replace_grants(other.id, grants(("manager", 1)))
