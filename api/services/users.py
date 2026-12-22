@@ -11,6 +11,7 @@ from api.exceptions import (
 )
 from api.schemas.pagination import Page
 from api.schemas.users import (
+    FarmAssignment,
     RoleName,
     UserCreate,
     UserFilters,
@@ -60,7 +61,8 @@ class UserService:
                     "Restore that account instead."
                 )
             raise ConflictError(message)
-        self._check_assignment(data.role, data.farm_ids)
+
+        self._check_assignments(data.assignments)
         now = self.clock()
         user = self.store.add_user(
             {
@@ -72,20 +74,25 @@ class UserService:
                 "is_deleted": False,
             }
         )
-        return self._save(user, data.role, data.farm_ids, now)
+        return self._save(user, data.assignments, now)
 
     def update_user(self, user_id: int, data: UserUpdate) -> UserRead:
         self._start_change()
         user = self._existing(user_id)
         current = self._read(user)
-        role = data.role or current.role
-        farm_ids = current.farm_ids if data.farm_ids is None else data.farm_ids
-        if user_id == self.actor_id and role != current.role:
+        assignments = (
+            current.assignments if data.assignments is None else data.assignments
+        )
+
+        if user_id == self.actor_id and _roles(assignments) != _roles(
+            current.assignments
+        ):
             raise ConflictError("You cannot change your own role.")
-        self._check_assignment(role, farm_ids)
+
+        self._check_assignments(assignments)
         now = self.clock()
         user.updated_at = now
-        return self._save(user, role, farm_ids, now)
+        return self._save(user, assignments, now)
 
     def deactivate_user(self, user_id: int) -> None:
         self._start_change()
@@ -95,7 +102,7 @@ class UserService:
         now = self.clock()
         user.is_deleted = True
         user.updated_at = now
-        self.store.set_assignments(user_id, None, [], now)
+        self.store.set_assignments(user_id, [], now)
         self.store.commit()
 
     def restore_user(self, user_id: int, data: UserRestore) -> UserRead:
@@ -105,12 +112,13 @@ class UserService:
             raise _not_found(user_id)
         if not user.is_deleted:
             raise ConflictError("The account is already active.")
-        self._check_assignment(data.role, data.farm_ids)
+
+        self._check_assignments(data.assignments)
         now = self.clock()
         user.is_deleted = False
         user.updated_at = now
         user.password_hash = self._hash(data)
-        return self._save(user, data.role, data.farm_ids, now)
+        return self._save(user, data.assignments, now)
 
     def _start_change(self) -> None:
         """Lock, then check that the caller is still an admin."""
@@ -121,22 +129,75 @@ class UserService:
         ):
             raise ForbiddenError("You do not have permission to perform this action.")
 
-    def _check_assignment(self, role: RoleName | None, farm_ids: list[int]) -> None:
+    def _check_assignments(self, assignments: list[FarmAssignment]) -> None:
         problem = None
-        if role is None:
-            problem = ("body.role", "Choose a role.")
-        elif role == RoleName.ADMIN and farm_ids:
-            problem = ("body.farm_ids", "An admin has no farms.")
-        elif role == RoleName.OPERATOR and len(farm_ids) != 1:
-            problem = ("body.farm_ids", "An operator has exactly one farm.")
-        elif role == RoleName.MANAGER and not farm_ids:
-            problem = ("body.farm_ids", "A manager has at least one farm.")
-        elif set(farm_ids) - self.store.active_farm_ids(farm_ids):
-            problem = ("body.farm_ids", "Farm does not exist.")
+
+        if not assignments:
+            problem = ("body.assignments", "At least one assignment is required.")
+
+        admin_assignments = [
+            assignment
+            for assignment in assignments
+            if assignment.role == RoleName.ADMIN
+        ]
+
+        if problem is None and admin_assignments:
+            if len(assignments) != 1 or admin_assignments[0].farm_id is not None:
+                problem = (
+                    "body.assignments",
+                    "An admin must be the only assignment and have no farm.",
+                )
+
+        non_admin = [
+            assignment
+            for assignment in assignments
+            if assignment.role != RoleName.ADMIN
+        ]
+
+        if problem is None and any(
+            assignment.farm_id is None for assignment in non_admin
+        ):
+            problem = (
+                "body.assignments",
+                "Manager and operator assignments require a farm.",
+            )
+
+        farm_ids = [
+            assignment.farm_id
+            for assignment in non_admin
+            if assignment.farm_id is not None
+        ]
+
+        if problem is None and len(farm_ids) != len(set(farm_ids)):
+            problem = (
+                "body.assignments",
+                "A farm can have only one role per user.",
+            )
+
+        operator_assignments = [
+            assignment
+            for assignment in assignments
+            if assignment.role == RoleName.OPERATOR
+        ]
+
+        if problem is None and len(operator_assignments) > 1:
+            problem = (
+                "body.assignments",
+                "An operator can be assigned to exactly one farm.",
+            )
+
+        if problem is None and farm_ids:
+            active_farm_ids = self.store.active_farm_ids(farm_ids)
+            if set(farm_ids) - active_farm_ids:
+                problem = (
+                    "body.assignments",
+                    "Farm does not exist or is inactive.",
+                )
+
         if problem:
             field, message = problem
             raise UnprocessableError(
-                "The role and farm assignment is invalid.",
+                "The user assignments are invalid.",
                 [{"field": field, "message": message}],
             )
 
@@ -149,10 +210,12 @@ class UserService:
             raise _not_found(user_id)
         return user
 
-    def _save(
-        self, user: Any, role: RoleName, farm_ids: list[int], now: int
-    ) -> UserRead:
-        self.store.set_assignments(user.id, role, farm_ids, now)
+    def _save(self, user: Any, assignments: list[FarmAssignment], now: int) -> UserRead:
+        self.store.set_assignments(
+            user.id,
+            [(assignment.role, assignment.farm_id) for assignment in assignments],
+            now,
+        )
         self.store.commit()
         return self._read(user)
 
@@ -160,13 +223,26 @@ class UserService:
         return _to_read(user, self.store.list_permission_grants(user.id))
 
 
+def _roles(assignments: list[FarmAssignment]) -> set[RoleName]:
+    return {assignment.role for assignment in assignments}
+
+
 def _to_read(user: Any, grants: tuple) -> UserRead:
+    assignments = [
+        FarmAssignment(role=grant.role, farm_id=grant.farm_id) for grant in grants
+    ]
+    assignments.sort(
+        key=lambda assignment: (
+            assignment.farm_id is not None,
+            assignment.farm_id or 0,
+            assignment.role.value,
+        )
+    )
     return UserRead(
         id=user.id,
         email=user.email,
         full_name=user.full_name,
-        role=grants[0].role if grants else None,
-        farm_ids=sorted(g.farm_id for g in grants if g.farm_id is not None),
+        assignments=assignments,
         is_deleted=user.is_deleted,
         created_at=user.created_at,
         updated_at=user.updated_at,

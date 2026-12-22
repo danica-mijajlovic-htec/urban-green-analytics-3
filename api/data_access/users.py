@@ -111,19 +111,31 @@ class UserRepository:
         return user
 
     def set_assignments(
-        self, user_id: int, role: str | None, farm_ids: list[int], now: int
+        self,
+        user_id: int,
+        assignments: list[tuple[str, int | None]],
+        now: int,
     ) -> None:
-        """Sync active assignments; None role removes all."""
+        """Sync active assignments while preserving unchanged grants."""
         wanted: set[tuple[int, int | None]] = set()
-        if role is not None:
-            role_id = self.session.scalar(select(Role.id).where(Role.name == role))
-            wanted = {(role_id, farm_id) for farm_id in farm_ids or [None]}
+
+        role_names = {role_name for role_name, _ in assignments}
+        role_ids = {
+            name: role_id
+            for name, role_id in self.session.execute(
+                select(Role.name, Role.id).where(Role.name.in_(role_names))
+            )
+        }
+
+        wanted = {(role_ids[role_name], farm_id) for role_name, farm_id in assignments}
+
         rows = self.session.scalars(
             select(UserPermission).where(
                 UserPermission.user_id == user_id,
                 UserPermission.is_deleted.is_(False),
             )
         )
+
         for row in rows:
             key = (row.role_id, row.farm_id)
             if key in wanted:
@@ -131,6 +143,7 @@ class UserRepository:
             else:
                 row.is_deleted = True
                 row.updated_at = now
+
         for role_id, farm_id in wanted:
             self.session.add(
                 UserPermission(

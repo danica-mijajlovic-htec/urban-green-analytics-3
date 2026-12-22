@@ -16,10 +16,12 @@ NEW_USER = {
     "email": "new@example.com",
     "full_name": "New User",
     "password": "secret-pass-1",
-    "role": "operator",
-    "farm_ids": [1],
+    "assignments": [{"role": "operator", "farm_id": 1}],
 }
-RESTORE = {"password": "secret-pass-2", "role": "manager", "farm_ids": [2]}
+RESTORE = {
+    "password": "secret-pass-2",
+    "assignments": [{"role": "manager", "farm_id": 2}],
+}
 
 
 @pytest.fixture
@@ -38,7 +40,7 @@ def test_create_and_view_user(client, admin, authorization_db):
     assert created.status_code == 201, created.text
     user = created.json()
     assert user["email"] == "new@example.com"
-    assert (user["role"], user["farm_ids"]) == ("operator", [1])
+    assert user["assignments"] == [{"role": "operator", "farm_id": 1}]
     assert not {"password", "password_hash"} & user.keys()
     assert created.headers["Location"].endswith(f"/v1/users/{user['id']}")
     assert client.get(f"/v1/users/{user['id']}", headers=admin).json() == user
@@ -52,16 +54,77 @@ def test_create_and_view_user(client, admin, authorization_db):
     assert again.status_code == 409
 
 
+def test_user_can_have_different_roles_on_different_farms(
+    client, admin, authorization_db
+):
+    body = {
+        **NEW_USER,
+        "assignments": [
+            {"role": "manager", "farm_id": 1},
+            {"role": "operator", "farm_id": 2},
+        ],
+    }
+
+    created = client.post("/v1/users", json=body, headers=admin)
+    assert created.status_code == 201, created.text
+
+    user_id = created.json()["id"]
+    expected = [
+        {"role": "manager", "farm_id": 1},
+        {"role": "operator", "farm_id": 2},
+    ]
+    assert created.json()["assignments"] == expected
+
+    updated = client.patch(
+        f"/v1/users/{user_id}",
+        json={"assignments": list(reversed(expected))},
+        headers=admin,
+    )
+
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["assignments"] == expected
+
+    with Session(authorization_db) as session:
+        grants = session.scalars(
+            select(UserPermission).where(
+                UserPermission.user_id == user_id,
+                UserPermission.is_deleted.is_(False),
+            )
+        ).all()
+
+        assert {(grant.role_id, grant.farm_id) for grant in grants} == {
+            (2, 1),
+            (3, 2),
+        }
+
+
 @pytest.mark.parametrize(
     "change",
     [
-        {"role": "admin", "farm_ids": [1]},
-        {"role": "operator", "farm_ids": []},
-        {"role": "operator", "farm_ids": [1, 2]},
-        {"role": "manager", "farm_ids": []},
-        {"role": "manager", "farm_ids": [1, 1]},
-        {"role": "manager", "farm_ids": [999]},
-        {"role": "boss"},
+        {"assignments": [{"role": "admin", "farm_id": 1}]},
+        {
+            "assignments": [
+                {"role": "admin", "farm_id": None},
+                {"role": "manager", "farm_id": 1},
+            ]
+        },
+        {"assignments": []},
+        {
+            "assignments": [
+                {"role": "operator", "farm_id": 1},
+                {"role": "operator", "farm_id": 2},
+            ]
+        },
+        {
+            "assignments": [
+                {"role": "manager", "farm_id": 1},
+                {"role": "operator", "farm_id": 1},
+            ]
+        },
+        {"assignments": [{"role": "manager", "farm_id": None}]},
+        {"assignments": [{"role": "operator", "farm_id": None}]},
+        {"assignments": [{"role": "manager", "farm_id": 999}]},
+        {"assignments": [{"role": "boss", "farm_id": 1}]},
         {"password": "short"},
         {"email": "not-an-email"},
         {"is_deleted": True},
@@ -78,7 +141,10 @@ def test_invalid_user_is_rejected(client, admin, change):
 def test_deleted_farm_cannot_be_assigned(client, admin):
     assert client.delete("/v1/farms/2", headers=admin).status_code == 204
 
-    body = {**NEW_USER, "farm_ids": [2]}
+    body = {
+        **NEW_USER,
+        "assignments": [{"role": "operator", "farm_id": 2}],
+    }
 
     assert client.post("/v1/users", json=body, headers=admin).status_code == 422
 
@@ -103,7 +169,7 @@ def test_role_and_farm_changes_apply_to_next_request(client, admin, authorizatio
     operator = base.headers_for(client, "operator")
     assert client.get("/v1/sensors", headers=operator).status_code == 403
 
-    change = {"role": "manager", "farm_ids": [2]}
+    change = {"assignments": [{"role": "manager", "farm_id": 2}]}
     response = client.patch("/v1/users/3", json=change, headers=admin)
 
     assert response.status_code == 200, response.text
@@ -122,11 +188,15 @@ def test_role_and_farm_changes_apply_to_next_request(client, admin, authorizatio
 @pytest.mark.parametrize(
     ("user_id", "change", "status"),
     [
-        (3, {"role": "admin"}, 422),
-        (4, {"farm_ids": []}, 422),
-        (999, {"role": "admin"}, 404),
-        (1, {"role": "manager", "farm_ids": [1]}, 409),
-        (1, {"role": "admin"}, 200),
+        (3, {"assignments": [{"role": "admin", "farm_id": None}]}, 200),
+        (4, {"assignments": []}, 422),
+        (999, {"assignments": [{"role": "admin", "farm_id": None}]}, 404),
+        (
+            1,
+            {"assignments": [{"role": "manager", "farm_id": 1}]},
+            409,
+        ),
+        (1, {"assignments": [{"role": "admin", "farm_id": None}]}, 200),
     ],
 )
 def test_update_rules(client, admin, user_id, change, status):
@@ -151,7 +221,7 @@ def test_deactivate_and_restore(client, admin, authorization_db):
     ).json()
     deleted = next(user for user in page["items"] if user["id"] == 3)
     assert deleted["is_deleted"]
-    assert (deleted["role"], deleted["farm_ids"]) == (None, [])
+    assert deleted["assignments"] == []
 
     body = {**NEW_USER, "email": email}
     conflict = client.post("/v1/users", json=body, headers=admin)
@@ -160,7 +230,7 @@ def test_deactivate_and_restore(client, admin, authorization_db):
 
     restored = client.post("/v1/users/3/restore", json=RESTORE, headers=admin)
     assert restored.status_code == 200, restored.text
-    assert restored.json()["farm_ids"] == [2]
+    assert restored.json()["assignments"] == [{"role": "manager", "farm_id": 2}]
     assert login(client, email, base.PASSWORD).status_code == 401
     assert login(client, email, "secret-pass-2").status_code == 200
 
@@ -183,7 +253,11 @@ def test_admin_cannot_deactivate_themselves(client, admin):
         ("GET", "/v1/users", None),
         ("GET", "/v1/users/1", None),
         ("POST", "/v1/users", NEW_USER),
-        ("PATCH", "/v1/users/3", {"role": "admin", "farm_ids": []}),
+        (
+            "PATCH",
+            "/v1/users/3",
+            {"assignments": [{"role": "admin", "farm_id": None}]},
+        ),
         ("DELETE", "/v1/users/3", None),
         ("POST", "/v1/users/3/restore", RESTORE),
     ],
