@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import BeforeValidator, ConfigDict, Field, field_validator
 
 from api.schemas.common import Id, RequestSchema, ResponseSchema
 from api.schemas.pagination import PaginationParams
@@ -10,6 +10,19 @@ RoleName = Literal["admin", "manager", "operator"]
 # Something@something.something, without spaces. The real check is
 # that the person can log in with it.
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+def reject_outer_spaces(password: object) -> object:
+    # Runs before the request schema strips spaces. A stripped
+    # password would never match at login.
+    if isinstance(password, str) and password != password.strip():
+        raise ValueError("The password can't start or end with a space.")
+    return password
+
+
+Password = Annotated[
+    str, BeforeValidator(reject_outer_spaces), Field(min_length=15, max_length=128)
+]
 
 
 class Grant(RequestSchema):
@@ -45,7 +58,7 @@ class UserCreate(RequestSchema):
     )
 
     full_name: str = Field(min_length=1, max_length=150)
-    password: str = Field(min_length=15, max_length=128)
+    password: Password
     grants: list[Grant] = Field(min_length=1, description="Roles and farms.")
 
     @field_validator("email")
@@ -53,17 +66,17 @@ class UserCreate(RequestSchema):
     def lowercase_email(cls, email: str) -> str:
         return email.lower()
 
-    @field_validator("password", mode="before")
-    @classmethod
-    def reject_outer_spaces(cls, password: object) -> object:
-        if isinstance(password, str) and password != password.strip():
-            raise ValueError("The password can't start or end with a space.")
-        return password
-
 
 class GrantsUpdate(RequestSchema):
     """Replaces all of user's roles and farms."""
 
+    grants: list[Grant] = Field(min_length=1)
+
+
+class UserReactivate(RequestSchema):
+    """A new password and new roles for a returning user."""
+
+    password: Password
     grants: list[Grant] = Field(min_length=1)
 
 

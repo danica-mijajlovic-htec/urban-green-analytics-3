@@ -2,7 +2,13 @@ import pytest
 from pydantic import ValidationError
 
 from api.exceptions import ConflictError, NotFoundError, UnprocessableError
-from api.schemas.users import Grant, GrantsUpdate, UserCreate, UserFilters
+from api.schemas.users import (
+    Grant,
+    GrantsUpdate,
+    UserCreate,
+    UserFilters,
+    UserReactivate,
+)
 from api.services.passwords import password_hash
 from api.services.users import UserService, _grant_problems
 from api.tests.fake_user_admin_store import FakeUserAdminStore
@@ -43,6 +49,13 @@ def grants(*pairs):
 
 def roles(user):
     return [(grant.role, grant.farm_id) for grant in user.grants]
+
+
+def comeback(*pairs, password="a-new-long-password"):
+    return UserReactivate(
+        password=password,
+        grants=[{"role": r, "farm_id": f} for r, f in pairs],
+    )
 
 
 # The rules for roles and farms.
@@ -188,13 +201,15 @@ def test_an_admin_cannot_deactivate_themselves(service):
         service.deactivate_user(ADMIN_ID)
 
 
-def test_reactivates_with_new_roles(service):
-    user = service.reactivate_user(OLD_ID, grants(("operator", 1)))
+def test_reactivates_with_a_new_password_and_new_roles(service, store):
+    user = service.reactivate_user(OLD_ID, comeback(("operator", 1)))
 
     assert user.is_deleted is False
     assert roles(user) == [("operator", 1)]
+    stored = store.users[OLD_ID]
+    assert password_hash.verify("a-new-long-password", stored.password_hash)
 
 
 def test_an_active_user_cannot_be_reactivated(service):
     with pytest.raises(ConflictError, match="already active"):
-        service.reactivate_user(ANA_ID, grants(("operator", 1)))
+        service.reactivate_user(ANA_ID, comeback(("operator", 1)))

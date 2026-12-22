@@ -40,6 +40,10 @@ def one_grant(role, farm_id=None):
     return {"grants": [{"role": role, "farm_id": farm_id}]}
 
 
+def comeback(role, farm_id=None):
+    return {**one_grant(role, farm_id), "password": "a-new-long-password"}
+
+
 # Listing and viewing.
 
 
@@ -170,7 +174,7 @@ def test_an_admin_cannot_deactivate_themselves(client, users):
 
 def test_reactivates_a_user(client, users):
     response = client.post(
-        f"/v1/users/{OLD_ID}/reactivate", json=one_grant("operator", 2)
+        f"/v1/users/{OLD_ID}/reactivate", json=comeback("operator", 2)
     )
 
     assert response.status_code == 200
@@ -180,7 +184,7 @@ def test_reactivates_a_user(client, users):
 
 def test_an_active_user_cannot_be_reactivated(client, users):
     response = client.post(
-        f"/v1/users/{ANA_ID}/reactivate", json=one_grant("operator", 2)
+        f"/v1/users/{ANA_ID}/reactivate", json=comeback("operator", 2)
     )
 
     assert response.status_code == 409
@@ -194,7 +198,7 @@ ENDPOINTS = [
     ("get", f"/v1/users/{OTTO_ID}", None),
     ("put", f"/v1/users/{OTTO_ID}/grants", one_grant("manager", 1)),
     ("delete", f"/v1/users/{OTTO_ID}", None),
-    ("post", f"/v1/users/{OLD_ID}/reactivate", one_grant("manager", 1)),
+    ("post", f"/v1/users/{OLD_ID}/reactivate", comeback("manager", 1)),
 ]
 
 
@@ -207,3 +211,12 @@ def test_managers_and_operators_are_refused(client, users, user_id, method, path
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "forbidden"
+
+
+def test_reactivating_needs_a_new_password(client, users):
+    response = client.post(
+        f"/v1/users/{OLD_ID}/reactivate", json=one_grant("operator", 2)
+    )
+
+    assert response.status_code == 422
+    assert "body.password" in error_fields(response)

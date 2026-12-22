@@ -73,8 +73,9 @@ class FakeUserAdminStore:
         user.updated_at = now
         self.grants[user.id] = []
 
-    def reactivate_user(self, user, grants, now):
+    def reactivate_user(self, user, grants, password_hash, now):
         user.is_deleted = False
+        user.password_hash = password_hash
         user.updated_at = now
         self.grants[user.id] = list(grants)
 

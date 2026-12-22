@@ -268,12 +268,16 @@ def test_deactivating_hides_the_user_and_their_grants(repository):
     assert repository.list_permission_grants(3) == ()
 
 
-def test_reactivating_gives_only_the_new_grants(repository):
+def test_reactivating_gives_a_new_password_and_only_the_new_grants(repository):
     repository.deactivate_user(repository.find_any_user(3), now=2000)
 
-    repository.reactivate_user(repository.find_any_user(3), [(2, 1)], now=3000)
+    repository.reactivate_user(
+        repository.find_any_user(3), [(2, 1)], "new-hash", now=3000
+    )
 
-    assert repository.get_user(3).updated_at == 3000
+    user = repository.get_user(3)
+    assert user.updated_at == 3000
+    assert user.password_hash == "new-hash"
     assert repository.list_permission_grants(3) == (PermissionGrant("manager", 1),)
 
 

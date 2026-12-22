@@ -147,9 +147,14 @@ class UserRepository:
         self.session.commit()
 
     def reactivate_user(
-        self, user: User, grants: Sequence[RoleOnFarm], now: int
+        self,
+        user: User,
+        grants: Sequence[RoleOnFarm],
+        password_hash: str,
+        now: int,
     ) -> None:
         user.is_deleted = False
+        user.password_hash = password_hash
         user.updated_at = now
         self._add_grants(user.id, grants, now)
         self.session.commit()

@@ -8,7 +8,13 @@ from api.routers.authorization import requires
 from api.routers.params import ResourceId
 from api.schemas.errors import error_responses
 from api.schemas.pagination import Page
-from api.schemas.users import GrantsUpdate, UserCreate, UserFilters, UserRead
+from api.schemas.users import (
+    GrantsUpdate,
+    UserCreate,
+    UserFilters,
+    UserReactivate,
+    UserRead,
+)
 from api.services.authorization import Action, Resource
 from api.services.users import UserService
 
@@ -107,6 +113,9 @@ def deactivate_user(user_id: ResourceId, service: ServiceDep):
     responses=error_responses(404, 409, 422),
 )
 @requires(Resource.USERS, Action.WRITE)
-def reactivate_user(user_id: ResourceId, data: GrantsUpdate, service: ServiceDep):
-    """Give a deactivated account back, with new roles and farms."""
+def reactivate_user(user_id: ResourceId, data: UserReactivate, service: ServiceDep):
+    """Give a deactivated account back, with a new password and roles.
+
+    The old password stops working.
+    """
     return service.reactivate_user(user_id, data)

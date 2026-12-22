@@ -12,6 +12,7 @@ from api.schemas.users import (
     GrantsUpdate,
     UserCreate,
     UserFilters,
+    UserReactivate,
     UserRead,
 )
 from api.services.clock import now_epoch
@@ -50,7 +51,11 @@ class UserAdminStore(Protocol):
     def deactivate_user(self, user: Any, now: int) -> None: ...
 
     def reactivate_user(
-        self, user: Any, grants: Sequence[RoleOnFarm], now: int
+        self,
+        user: Any,
+        grants: Sequence[RoleOnFarm],
+        password_hash: str,
+        now: int,
     ) -> None: ...
 
 
@@ -112,12 +117,13 @@ class UserService:
             return  # already deactivated, nothing to do
         self.store.deactivate_user(user, self.clock())
 
-    def reactivate_user(self, user_id: int, data: GrantsUpdate) -> UserRead:
+    def reactivate_user(self, user_id: int, data: UserReactivate) -> UserRead:
         user = self._find(user_id)
         if not user.is_deleted:
             raise ConflictError("The account is already active.")
         grants = self._resolve_grants(data.grants)
-        self.store.reactivate_user(user, grants, self.clock())
+        password_hash = self.hasher.hash(data.password)
+        self.store.reactivate_user(user, grants, password_hash, self.clock())
         return self._read(user)
 
     def _find(self, user_id: int) -> Any:

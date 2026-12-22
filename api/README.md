@@ -146,7 +146,7 @@ Only admins manage users, through `/v1/users`. Managers and operators get `403`.
 | `GET /v1/users/{id}` | Shows a user, active or deactivated. |
 | `PUT /v1/users/{id}/grants` | Replaces all of the user's roles and farms. |
 | `DELETE /v1/users/{id}` | Deactivates the user. |
-| `POST /v1/users/{id}/reactivate` | Gives a deactivated user their account back, with new roles. |
+| `POST /v1/users/{id}/reactivate` | Gives a deactivated user their account back, with a new password and new roles. |
 
 A user holds one role per farm and can hold different roles on different farms, for example manager on one farm and operator on another. Roles are sent and returned as a list of `{"role", "farm_id"}`. The list is checked as a whole:
 
@@ -162,7 +162,7 @@ Decisions:
 - **Deactivating** sets `is_deleted` on the user and on their grants. The user can't log in, and a token they already hold stops working on the next request, because every request loads the user and their grants from the database.
 - **Changes to roles** take effect on the user's next request, for the same reason. The token never carries roles.
 - **An admin can't deactivate themselves or change their own roles** (`409`), so there is always at least one admin.
-- **A returning person gets their old account back** through `reactivate`. The email of a deactivated account stays reserved, so creating a new account with it answers `409` and names the account to reactivate. Removed grants stay deleted; the admin gives the roles again.
+- **A returning person gets their old account back** through `reactivate`, with a new password and new roles. The old password and the removed grants stay gone. The email of a deactivated account stays reserved, so creating a new account with it answers `409` and names the account to reactivate.
 - **A page of users loads the grants of the whole page in one query.**
 
 ## Authorization
