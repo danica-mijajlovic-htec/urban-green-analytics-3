@@ -74,7 +74,7 @@ services:
     container_name: kafka
     restart: unless-stopped
     ports:
-      - "9094:9094"
+      - "127.0.0.1:9094:9094"
     volumes:
       - kafka_data:/var/lib/kafka/data
       - ./services/kafka/server.properties:/mnt/shared/config/server.properties:ro
