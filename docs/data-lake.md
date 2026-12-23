@@ -61,7 +61,7 @@ reading's fields and a `payload` column with the original message.
 
 ### Partitioning
 
-We partition by the month of `recorded_at`, the time the reading was taken. Kafka's timestamp
+We partition by the day of `recorded_at`, the time the reading was taken. Kafka's timestamp
 is the send time, which would put late readings and the history in the wrong period.
 
 About 525 sensors report every 10 minutes: 75,600 readings, roughly 10 MB of JSON, per day.
