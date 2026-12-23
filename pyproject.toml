@@ -21,12 +21,19 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+etl = [
+    "pyspark==4.0.2",
+]
 
 
 [tool.ruff]
 target-version = "py313"
 line-length = 88
 indent-width = 4
+
+[tool.ruff.per-file-target-version]
+# The Spark cluster and Airflow run Python 3.10.
+"etl/**/*.py" = "py310"
 
 [tool.ruff.lint]
 select = [
