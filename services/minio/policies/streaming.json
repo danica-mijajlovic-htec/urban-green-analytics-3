@@ -3,7 +3,9 @@
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": ["s3:GetBucketLocation", "s3:ListBucket"],
+      "Action": [
+        "s3:GetBucketLocation"
+      ],
       "Resource": [
         "arn:aws:s3:::urban-green-lake",
         "arn:aws:s3:::urban-green-control"
@@ -11,7 +13,45 @@
     },
     {
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::urban-green-lake"
+      ],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "raw/kafka/sensor_readings/*",
+            "quarantine/kafka/sensor_readings/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::urban-green-control"
+      ],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "checkpoints/sensor_readings/*",
+            "staging/sensor_readings/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:AbortMultipartUpload"
+      ],
       "Resource": [
         "arn:aws:s3:::urban-green-lake/raw/kafka/sensor_readings/*",
         "arn:aws:s3:::urban-green-lake/quarantine/kafka/sensor_readings/*"

@@ -68,22 +68,22 @@ services:
       retries: 3
       start_period: 10s
 
-  minio:
+  minio-data-lake:
     # The data lake. See services/minio/README.md.
     build:
       context: ./services/minio
       dockerfile: Dockerfile
-    container_name: minio
+    container_name: minio-data-lake
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
-      - minio_data:/data
+      - minio-data-lake_data:/data
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -91,13 +91,13 @@ services:
       retries: 12
       start_period: 10s
 
-  minio-setup:
+  minio-data-lake-setup:
     # Creates the buckets, policies and users of the lake, then exits.
     # Every step can be repeated, so it runs on every `up`.
     build:
       context: ./services/minio
       dockerfile: Dockerfile
-    container_name: minio-setup
+    container_name: minio-data-lake-setup
     entrypoint: ["sh", "/setup/setup.sh"]
     restart: "no"
     environment:
@@ -108,9 +108,9 @@ services:
       AIRFLOW_LAKE_ACCESS_KEY: ${AIRFLOW_LAKE_ACCESS_KEY}
       AIRFLOW_LAKE_SECRET_KEY: ${AIRFLOW_LAKE_SECRET_KEY}
     depends_on:
-      minio:
+      minio-data-lake:
         condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
-  minio_data:
+  minio-data-lake_data:

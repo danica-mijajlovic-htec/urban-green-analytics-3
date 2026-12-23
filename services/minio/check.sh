@@ -3,7 +3,7 @@
 # Leaves nothing behind in the lake.
 set -eu
 
-URL=http://minio:9000
+URL=http://minio-data-lake:9000
 FAILED=0
 
 mc alias set root "$URL" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" > /dev/null
@@ -49,6 +49,9 @@ allowed mc cat "streaming/$READINGS"
 allowed mc cp /tmp/check.txt "streaming/$QUARANTINE"
 allowed mc cp /tmp/check.txt "streaming/$CHECKPOINT"
 allowed mc rm "streaming/$CHECKPOINT"
+allowed mc ls "streaming/$LAKE/raw/kafka/sensor_readings/"
+denied mc ls "streaming/$LAKE/raw/postgres/"
+denied mc ls "streaming/$CONTROL/watermarks/postgres/"
 denied mc rm "streaming/$READINGS"
 denied mc cp /tmp/check.txt "streaming/$TABLES"
 denied mc cp /tmp/check.txt "streaming/$WATERMARK"
@@ -59,6 +62,9 @@ allowed mc cp /tmp/check.txt "airflow/$ECONOMICS"
 allowed mc cp /tmp/check.txt "airflow/$WATERMARK"
 allowed mc cp /tmp/check.txt "airflow/$STAGING"
 allowed mc rm "airflow/$STAGING"
+allowed mc ls "airflow/$LAKE/raw/postgres/"
+denied mc ls "airflow/$LAKE/raw/kafka/sensor_readings/"
+denied mc ls "airflow/$CONTROL/checkpoints/sensor_readings/"
 denied mc rm "airflow/$TABLES"
 denied mc cat "airflow/$READINGS"
 denied mc cp /tmp/check.txt "airflow/$READINGS"

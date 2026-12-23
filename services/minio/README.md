@@ -29,8 +29,8 @@ Two services start:
 
 | Service | What it does |
 | --- | --- |
-| `minio` | The server. Its data is in the `minio_data` volume, so it survives `docker compose down`. |
-| `minio-setup` | Waits until `minio` is healthy, runs `setup.sh` and exits. |
+| `minio-data-lake` | The server. Its data is in the `minio-data-lake_data` volume, so it survives `docker compose down`. |
+| `minio-data-lake-setup` | Waits until `minio-data-lake` is healthy, runs `setup.sh` and exits. |
 
 `setup.sh` creates both buckets, and a policy and a user for each service. It runs on every
 `up`. The data in the lake stays as it is.
@@ -39,14 +39,16 @@ Two services start:
 
 | Port | What it is for |
 | --- | --- |
-| 9000 | The S3 API, which services use. Inside Docker the address is `http://minio:9000`. |
+| 9000 | The S3 API, which services use. Inside Docker the address is `http://minio-data-lake:9000`. |
 | 9001 | The web console, which people use. |
+
+Both ports are open only to your own machine, not to the network it is on.
 
 ## The keys
 
 | Key | Who uses it |
 | --- | --- |
-| `MINIO_ROOT_USER` | `minio-setup`, and you for administration. No other service may use it. |
+| `MINIO_ROOT_USER` | `minio-data-lake-setup`, and you for administration. No other service may use it. |
 | `STREAMING_LAKE_ACCESS_KEY` | The streaming job, which lands the sensor readings |
 | `AIRFLOW_LAKE_ACCESS_KEY` | Airflow, which lands the Postgres tables and economics files |
 
@@ -62,43 +64,44 @@ The root key can do everything. The other two can do only this:
 
 - Neither key can delete from the lake. A rerun writes over the same object, which needs no
   right to delete. Only temporary output and checkpoints are cleaned up.
-- Both keys can list the names of all files in the two buckets, but read only their own files.
+- Each key can list only the folders in the table above. It can't see the names of the files
+  of the other service.
 
 The policies are in `policies/`.
 
-To change a secret key, change it in `.env` and run `docker compose up -d minio-setup`. If you
+To change a secret key, change it in `.env` and run `docker compose up -d minio-data-lake-setup`. If you
 change the name of an access key, the old user stays until you remove it with
 `mc admin user remove`.
 
 To check that each key can do its own work and nothing else:
 
 ```
-docker compose run --rm --entrypoint sh minio-setup /setup/check.sh
+docker compose run --rm --entrypoint sh minio-data-lake-setup /setup/check.sh
 ```
 
 ## Looking at the lake with mc
 
-`mc` is already in the `minio` container. Sign in once after the container is created:
+`mc` is already in the `minio-data-lake` container. Sign in once after the container is created:
 
 ```
-docker compose exec minio sh -c \
+docker compose exec minio-data-lake sh -c \
   'mc alias set root http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"'
 ```
 
 Then:
 
 ```
-docker compose exec minio mc ls --recursive root/urban-green-lake
-docker compose exec minio mc admin user list root
-docker compose exec minio mc admin policy list root
+docker compose exec minio-data-lake mc ls --recursive root/urban-green-lake
+docker compose exec minio-data-lake mc admin user list root
+docker compose exec minio-data-lake mc admin policy list root
 ```
 
 Upload a file, download it and remove it:
 
 ```
-docker compose exec -T minio mc pipe root/urban-green-lake/test/readme.md < README.md
-docker compose exec -T minio mc cat root/urban-green-lake/test/readme.md > /tmp/readme.md
-docker compose exec minio mc rm root/urban-green-lake/test/readme.md
+docker compose exec -T minio-data-lake mc pipe root/urban-green-lake/test/readme.md < README.md
+docker compose exec -T minio-data-lake mc cat root/urban-green-lake/test/readme.md > /tmp/readme.md
+docker compose exec minio-data-lake mc rm root/urban-green-lake/test/readme.md
 ```
 
 ## Looking at the lake in the console
