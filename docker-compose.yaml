@@ -88,6 +88,20 @@ services:
       retries: 10
       start_period: 10s
 
+  minio-setup:
+    build: ./services/minio
+    container_name: minio-setup
+    entrypoint: ["sh", "/setup.sh"]
+    restart: "no"
+    environment: 
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./services/minio/setup.sh:/setup.sh:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+
 volumes:
   postgres-operational-db_data:
   minio_data:
