@@ -1,0 +1,433 @@
+# Data lake layout
+
+## Overview
+
+The data lake is the landing area for data used by the analytical part of the
+Urban Green Analytics Platform. It uses MinIO as S3-compatible object storage.
+
+Module 2 lands sensor readings from Kafka through Spark Structured Streaming,
+operational data from PostgreSQL through scheduled incremental extraction, and
+the economics CSV files through batch ingestion. Module 3 reads the lake with
+Spark to populate the ClickHouse warehouse.
+
+This document defines the layout, formats, partitioning and reprocessing
+contracts. Deployment and pipeline implementation are outside this ticket.
+
+## Buckets and zones
+
+| Bucket | Purpose |
+| --- | --- |
+| `urban-green-lake` | Raw business datasets and quarantined sensor messages |
+| `urban-green-control` | Streaming checkpoints, extraction progress, commit records and temporary output |
+
+The data bucket has two logical areas:
+
+- `raw/`: source data, preserving original business values, identifiers and
+  captured history. Encoding source records as Parquet is a physical format
+  change, not a business transformation.
+- `quarantine/`: sensor messages that cannot be parsed or assigned to a valid
+  event-time partition, including conflicting event identifiers.
+
+The raw area serves the purpose of the Bronze layer in a
+Medallion architecture.
+Silver and Gold lake zones are not introduced in Module 2: cleaning, enrichment
+and analytical modeling are performed by Module 3 and delivered to ClickHouse.
+Additional lake zones can be introduced when there is a concrete need.
+
+Technical state and incomplete output are kept in a separate bucket so they
+cannot be mistaken for business data by analytical readers. Both buckets are
+private. Writers own only their assigned dataset prefixes and technical state;
+analytical jobs read published data and the relevant commit records.
+
+## Naming conventions
+
+Business data uses the following key structure:
+
+```text
+s3://<bucket>/<area>/<source>/<dataset>/<partition-key=value>/<file>
+```
+
+The partition segment is omitted for unpartitioned datasets.
+
+- Bucket names use lowercase letters and hyphens.
+- Source, dataset and partition column names use lowercase snake_case.
+- PostgreSQL dataset names match source table names.
+- Dates use `YYYY-MM-DD`; months use `YYYY-MM`.
+- Timestamp-derived partition dates and months are calculated in UTC.
+- File extensions identify the storage format.
+- Dataset readers start at the dataset root or specify its base path when
+  selecting partitions directly.
+
+Object keys are case-sensitive, and slashes represent logical prefixes rather
+than physical folders.
+The `name=value` convention lets Spark discover partition columns
+automatically.
+No pipeline depends on a cheap directory rename.
+
+## Sensor readings
+
+### Format and schema
+
+Sensor readings are stored in Snappy-compressed Parquet. Parquet preserves
+structured types, supports column pruning and compression, and lets future
+readers avoid repeatedly parsing JSON.
+
+The simulator publishes JSON messages with
+these fields:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `event_id` | String | Deterministic identifier of a reading |
+| `serial_number` | String | Sensor serial number |
+| `recorded_at` | Int64 | Measurement time in UTC epoch seconds |
+| `value` | Double | Reported measurement |
+
+The lake also retains the original message value as binary `payload`, the
+`kafka_timestamp` as a UTC timestamp, the source `topic` as a string,
+`partition` as an integer and `offset` as Int64. These fields preserve the
+original message and its provenance. A source generation identifier can
+distinguish reused offsets if a topic is recreated; it must remain stable across
+ordinary producer and consumer restarts.
+
+The simulator sends no farm ID, sensor type or unit. Such information is joined
+from operational data in Module 3. Out-of-range numeric measurements remain in
+raw storage; business validation belongs to the transformation layer.
+
+### Volume and partitioning
+
+There are 525 sensors reporting every 10 minutes:
+
+| Period | Expected live readings |
+| --- | ---: |
+| Hour | 3,150 |
+| Day (525 x 144) | 75,600 |
+| 30-day month | 2,268,000 |
+| 365-day year | 27,594,000 |
+
+The initial backfill contains approximately 1.3 million readings, with one
+reading per sensor per historical day rather than one every 10 minutes.
+
+At an illustrative 120 bytes per JSON message, a live day contains about 9.1 MB
+of payload and a historical day about 63 KB. These are estimates before
+compression and additional metadata, not measured Parquet sizes.
+
+The required growth from 75 to 200 farms, with 50% more data per farm, gives
+an estimated fourfold increase to 302,400 live readings per day.
+
+The dataset is partitioned by the UTC calendar date derived from `recorded_at`:
+
+```text
+raw/kafka/sensor_readings/recorded_date=2026-10-01/readings.parquet
+```
+
+A reading taken on October 1 and sent on October 2 belongs to October 1.
+Historical readings belong to their original measurement dates. Kafka message
+time is retained for provenance but does not determine the raw partition.
+
+The following alternatives were considered:
+
+| Layout | Partitions/year | Live readings/partition | Trade-off |
+| --- | ---: | ---: | --- |
+| Monthly | 12 | About 2,268,000 | Fewer objects, but a day query reads a monthly partition |
+| Daily | 365 | 75,600 | Supports daily and time-range analytical reads |
+| Daily and hourly | 8,760 | 3,150 | More small partitions and object requests |
+| Daily and farm | 27,375 | About 1,008 | Too fine for the current workload |
+| Daily and sensor | 191,625 | 144 | Excessive number of small partitions |
+
+Counts assume all sensors are active and a non-leap year. The farm estimate
+assumes the current average of seven sensors per farm.
+
+Daily partitioning is chosen because warehouse jobs and daily reports need
+time-range reads, and individual days must be independently reprocessable.
+Historical daily objects are necessarily small; this is an accepted trade-off
+for one consistent event-time layout. Hourly and entity-level partitioning
+would make the small-files problem considerably worse.
+
+A streaming batch groups readings by affected date rather than writing a
+file for every reading. Each published date has one canonical Parquet object
+at the current workload. The micro-batch cadence must be tuned against
+warehouse freshness and the cost of rewriting affected daily objects.
+
+### Quarantine
+
+Messages that cannot be parsed, lack required fields or have no valid
+`recorded_at` are stored separately instead of stopping ingestion or being
+silently dropped. Invalid event identifiers or payload conflicts are also
+quarantined.
+
+Example:
+
+```text
+quarantine/kafka/sensor_readings/kafka_date=2026-10-01/messages.parquet
+```
+
+Quarantine data uses Parquet with the original binary payload, Kafka metadata,
+a stable source generation identifier and an error reason. Its partition date
+is derived from the Kafka timestamp, which is available even if event time is
+unusable. This does not change the event-time rule for regular readings.
+
+Quarantine is not part of the normal analytical input. Non-empty quarantine
+partitions are merged and replaced in the same way as raw sensor partitions,
+deduplicating on the source generation, topic, partition, offset and error
+reason. This identity remains stable for retries and distinguishes different
+messages when a topic is recreated.
+
+### Reprocessing and late arrivals
+
+The replacement unit is one `recorded_date` partition.
+
+For each affected date, the streaming job uses a controlled micro-batch
+operation (for example, Spark
+`foreachBatch`):
+
+1. Read existing published readings for that date, if present.
+2. Merge them with all incoming readings for that date.
+3. Deduplicate logical readings by `event_id`. An identical repeat retains
+   the already accepted reading and its provenance.
+4. Preserve conflicting incoming messages in quarantine rather than silently
+   choosing a different value for an already accepted identifier. If multiple
+   distinct readings with the same identifier arrive before any is accepted,
+   quarantine the conflicts for investigation.
+5. Materialize and publish the complete merged date using the publication
+   procedure below.
+
+The simulator can resend history and live readings can arrive up to two
+hours late. No valid reading is dropped merely because its event time is old.
+The affected dates are determined from incoming data, not the current date.
+
+The micro-batch may be retried after some objects have already been published.
+Returning successfully to Spark only after raw and quarantine outputs are
+published allows Spark to commit the batch progress. A retry merges with the
+existing objects; checkpointing alone does not provide deduplication.
+
+## PostgreSQL datasets
+
+### Scope, format and partitioning
+
+The operational entities and reference tables needed for analytics are
+extracted. The authentication and authorization tables `users`,
+`user_permissions` and `roles` are excluded: dashboard users are managed
+separately and API credentials do not belong in analytical storage.
+
+All included tables use Snappy-compressed Parquet. Their source identifiers,
+foreign keys, timestamp values, nulls, decimal precision and soft-delete
+flags are preserved according to the
+operational data model.
+
+The partition key is the UTC calendar month derived from `updated_at`
+(epoch seconds). The month of a captured version does not change when an
+extraction interval is retried on another date.
+
+All keys below are relative to `urban-green-lake`.
+
+| Dataset | Example key |
+| --- | --- |
+| `cities` | `raw/postgres/cities/updated_month=2026-10/changes.parquet` |
+| `farms` | `raw/postgres/farms/updated_month=2026-10/changes.parquet` |
+| `sensors` | `raw/postgres/sensors/updated_month=2026-10/changes.parquet` |
+| `sensor_types` | `raw/postgres/sensor_types/updated_month=2026-10/changes.parquet` |
+| `crops` | `raw/postgres/crops/updated_month=2026-10/changes.parquet` |
+| `crop_categories` | `raw/postgres/crop_categories/updated_month=2026-10/changes.parquet` |
+| `harvests` | `raw/postgres/harvests/updated_month=2026-10/changes.parquet` |
+| `quality_grades` | `raw/postgres/quality_grades/updated_month=2026-10/changes.parquet` |
+| `infrastructure_types` | `raw/postgres/infrastructure_types/updated_month=2026-10/changes.parquet` |
+| `growing_system_types` | `raw/postgres/growing_system_types/updated_month=2026-10/changes.parquet` |
+
+Most operational metadata and reference tables contain few rows and change
+infrequently. Even the harvest table starts with about 50,000 rows. Monthly
+change partitions avoid creating many files containing only a few changed
+records. No empty partitions are created.
+
+An unpartitioned history per table would become increasingly expensive to
+rewrite. Daily change partitions would offer more precise pruning but more
+small files. Unlike sensor readings, operational data does not justify
+daily partitions at the current change volume.
+
+For harvests, `harvested_at` remains the business event time and is preserved
+without modification. The partition key describes row-version changes, not
+when the harvest happened. Module 3 reconstructs current state and organizes
+the warehouse for business-time queries. Reconstructing current state may
+require older versions, so it cannot be limited to the most recent month.
+
+### Incremental extraction and captured history
+
+The initial load extracts all existing rows of the included tables. It
+records a source-clock boundary before reading; subsequent incremental runs
+start from that boundary so concurrent changes during the initial load can
+be captured again rather than skipped.
+
+Each later run queries rows changed within a fixed, half-open UTC interval
+(`updated_at >= lower_bound` and `updated_at < upper_bound`), starting from
+the last committed extraction watermark. Bounds are based on the source
+clock and recorded before processing so retries use the same logical interval.
+
+A bounded overlap of the previous interval handles second-level timestamp
+boundaries and late-visible updates within that overlap. The overlap is
+intentional, with duplicates removed during publication. The polling
+implementation must verify its overlap against the expected transaction
+lifetimes.
+
+Rows with `is_deleted = true` are included. A deletion is a new recorded
+version, not a request to remove earlier history from the lake.
+
+The replacement unit is one table and one `updated_month` partition:
+
+1. Read existing versions from the affected partition.
+2. Merge the changed source rows with the existing versions.
+3. Remove identical row versions, without deduplicating solely by primary key.
+4. Publish the merged result.
+
+The pair `(id, updated_at)` identifies a candidate version. Since timestamps
+have second-level precision, two observed versions with the same pair but
+different source-column values must be retained; identical full source rows
+are duplicates. This preserves observed changes without claiming an ordering
+that the source cannot provide.
+
+A rerun may not return a previously captured version because PostgreSQL has
+since overwritten it. The existing lake version is retained by the merge.
+An empty extraction must not delete existing partitions.
+
+Only after all affected outputs are published does the job advance the
+watermark. The amount of data extracted follows the number of changed rows
+rather than the total table size. Source query performance depends on the
+available indexes and execution plan. Destination merge cost follows the
+size of affected monthly partitions.
+
+### Source history limitation
+
+Incremental polling cannot recover intermediate changes overwritten before
+they were observed. An overlapping time window also cannot guarantee capture
+of transactions committed arbitrarily late after their `updated_at` value.
+
+The proposed extraction therefore preserves every *captured* version,
+including soft deletes. If the requirement means every database mutation,
+including multiple updates between polls, a durable change log or Change
+Data Capture is necessary. Its implementation is outside this ticket; the
+partition layout is compatible with retaining such change history.
+
+## Economics datasets
+
+The source economics files are small UTF-8 CSV files.
+Their exact bytes and headers are retained. Each dataset is unpartitioned.
+
+| Dataset | Records | Format | Example key |
+| --- | ---: | --- | --- |
+| Crop prices | 19 | CSV | `raw/economics/crop_prices/crop_prices.csv` |
+| Grade price multipliers | 5 | CSV | `raw/economics/grade_price_multipliers/grade_price_multipliers.csv` |
+| Energy tariffs | 96 | CSV | `raw/economics/energy_tariffs/energy_tariffs.csv` |
+| Water tariffs | 96 | CSV | `raw/economics/water_tariffs/water_tariffs.csv` |
+| Operating cost rates | 96 | CSV | `raw/economics/operating_cost_rates/operating_cost_rates.csv` |
+
+Crop prices and grade multipliers have no time column. The three tariff and
+cost datasets contain one row per month. Partitioning them would create
+individual-row objects, and converting these tiny original files to Parquet
+would offer little benefit.
+
+Module 3 reads each file in full and joins rates using the month or the
+applicable crop or quality-grade identifier.
+
+The replacement unit is one complete file delivery. A rerun uploads the same
+complete file to its stable key, replacing the previous object without
+appending or generating additional files. Corrected complete deliveries
+replace the corresponding dataset. Partial deliveries would require an
+explicit merge contract before being introduced.
+
+## Object publication and pipeline state
+
+Spark generates its own data file names. The design does not assume that
+Spark can directly write a chosen name such as `readings.parquet`.
+
+Each affected Parquet partition is published as follows:
+
+1. Read and merge the existing and incoming records as described above.
+2. Materialize the complete replacement in an isolated staging prefix using
+   a single output partition; verify that exactly one Parquet data object
+   was created and that the expected records are present.
+3. Use an explicit S3-compatible CopyObject operation to copy the generated
+   object to the stable destination key, replacing the existing object
+   without deleting it first.
+4. Clean up the temporary objects after successful publication.
+
+Example control prefixes:
+
+```text
+checkpoints/sensor_readings/
+watermarks/postgres/
+commits/sensor_readings/
+commits/postgres/
+commits/economics/
+staging/<pipeline>/<dataset>/<run_id>/<attempt_id>/
+```
+
+These prefixes belong to `urban-green-control`, not the data bucket.
+Streaming checkpoints and extraction watermarks are durable and never
+removed by staging cleanup.
+
+This is one explicit server-side object copy and staging cleanup per
+replacement, not a filesystem directory rename.
+It avoids reading and overwriting the same Spark path and avoids deleting
+committed data before a replacement is ready.
+
+Only one writer may modify a given replacement unit at a time. Normal
+processing, retries and backfills must obey that rule.
+
+A commit record identifies the logical run or streaming batch and its affected
+dataset partitions. It is published only after the corresponding business
+and quarantine outputs succeed. Retries use a stable logical run identity;
+a checkpoint reset or topic recreation must not reuse another source
+generation's batch namespace. Progress advances only after publication.
+
+The affected partition set is recorded durably in a pending run record before
+publication. Retries preserve previously recorded partitions and extend the
+set when additional partitions are affected. The final commit record includes
+all partitions published by that logical run, including earlier attempts.
+Analytical readers consume only finalized commit records, not pending ones.
+
+If publication succeeds for some partitions and the job fails before its
+commit, those objects may already be visible. The retry merges all affected
+partitions and completes the missing work. An object replacement is not a
+multi-object ACID transaction, and the commit record is a progress marker,
+not a globally consistent snapshot.
+
+The implementation must test replacement visibility with MinIO and Spark
+concurrent readers. Readers must verify a stable object version during each
+scan or coordinate access with the writer, and retry if a replacement is
+detected. A mutable object key is not an immutable snapshot across multiple
+requests.
+
+Writing one canonical object per replacement unit bounds the number of
+published objects at the current volume. Rewriting existing data costs
+additional read, merge, write and copy I/O. If measured throughput or object
+sizes make this unsuitable, a multi-file layout with committed manifests
+and compaction is a reasonable alternative; it is not introduced without
+a demonstrated need.
+
+## Analytical reading contract
+
+- Sensor processing selects the relevant UTC date prefixes directly, using
+  the dataset root as Spark's base path, or filters the `recorded_date`
+  partition column. It then applies the exact `recorded_at` interval. A
+  daily query need not list and read all the objects in a month.
+- Module 3 uses successful commit records to identify changed sensor dates
+  and operational partitions, including older dates affected by historical
+  backfill or late readings. Its first load enumerates existing partitions.
+  Processing must not assume that only the current day can change.
+- Operational partitions are selected by `updated_month` for change-history
+  reads, then filtered by the requested change interval. Current-state
+  reconstruction and business-time harvest queries are performed downstream.
+- Economics files are read in full and joined using their original keys.
+- Quarantine and control files are not part of business-data scans.
+
+## Design summary
+
+The design chooses daily event-time partitions for high-frequency telemetry,
+monthly change-time partitions for sparse operational history, and no
+partitions for small finance files. It uses typed Parquet for analytical
+datasets and retains original source CSV files and Kafka payloads.
+
+A full daily PostgreSQL snapshot, blind append, blind overwrite of a
+partition, per-sensor partitions, ingestion-time sensor partitioning and
+filesystem-style renaming were rejected for the reasons described above.
+The design preserves previously captured history, makes retries idempotent
+at the replacement-unit level and keeps raw inputs separate from validation
+and analytical modeling.
