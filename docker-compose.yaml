@@ -68,5 +68,50 @@ services:
       retries: 3
       start_period: 10s
 
+  kafka:
+    # Holds the sensor readings. See services/kafka/README.md.
+    image: apache/kafka:4.4.0
+    container_name: kafka
+    restart: unless-stopped
+    ports:
+      - "9094:9094"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+      - ./services/kafka/server.properties:/mnt/shared/config/server.properties:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+
+  kafka-setup:
+    # Creates the topic, then exits. It leaves an existing topic alone,
+    # so it runs on every `up`.
+    image: apache/kafka:4.4.0
+    container_name: kafka-setup
+    command: ["/bin/bash", "/setup/create-topics.sh"]
+    restart: "no"
+    volumes:
+      - ./services/kafka/create-topics.sh:/setup/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  simulator:
+    # Stands in for the sensors. See services/simulator/README.md.
+    build: services/simulator
+    container_name: simulator
+    env_file: .env
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres-operational-db_data:
+  kafka_data:
