@@ -92,7 +92,7 @@ services:
       start_period: 10s
 
   minio-setup:
-    # Creates the bucket, policies and users of the lake, then exits.
+    # Creates the buckets, policies and users of the lake, then exits.
     # Every step can be repeated, so it runs on every `up`.
     build:
       context: ./services/minio

@@ -3,7 +3,6 @@
 # Leaves nothing behind in the lake.
 set -eu
 
-BUCKET=urban-green-lake
 URL=http://minio:9000
 FAILED=0
 
@@ -35,23 +34,39 @@ denied() {
     fi
 }
 
-READING="$BUCKET/bronze/readings/_check/check.txt"
-HARVEST="$BUCKET/bronze/harvests/_check/check.txt"
+LAKE=urban-green-lake
+CONTROL=urban-green-control
+READINGS="$LAKE/raw/kafka/sensor_readings/_check/check.txt"
+QUARANTINE="$LAKE/quarantine/kafka/sensor_readings/_check/check.txt"
+CHECKPOINT="$CONTROL/checkpoints/sensor_readings/_check/check.txt"
+TABLES="$LAKE/raw/postgres/_check/check.txt"
+ECONOMICS="$LAKE/raw/economics/_check/check.txt"
+WATERMARK="$CONTROL/watermarks/postgres/_check/check.txt"
+STAGING="$CONTROL/staging/postgres/_check/check.txt"
 
-allowed mc cp /tmp/check.txt "streaming/$READING"
-allowed mc cat "streaming/$READING"
-denied mc cp /tmp/check.txt "streaming/$HARVEST"
-denied mc cp /tmp/check.txt "streaming/$BUCKET/gold/_check/check.txt"
+allowed mc cp /tmp/check.txt "streaming/$READINGS"
+allowed mc cat "streaming/$READINGS"
+allowed mc cp /tmp/check.txt "streaming/$QUARANTINE"
+allowed mc cp /tmp/check.txt "streaming/$CHECKPOINT"
+allowed mc rm "streaming/$CHECKPOINT"
+denied mc rm "streaming/$READINGS"
+denied mc cp /tmp/check.txt "streaming/$TABLES"
+denied mc cp /tmp/check.txt "streaming/$WATERMARK"
 
-allowed mc cp /tmp/check.txt "airflow/$HARVEST"
-allowed mc cat "airflow/$HARVEST"
-denied mc rm "airflow/$HARVEST"
-denied mc cat "airflow/$READING"
-denied mc cp /tmp/check.txt "airflow/$READING"
-denied mc cp /tmp/check.txt "airflow/$BUCKET/silver/_check/check.txt"
+allowed mc cp /tmp/check.txt "airflow/$TABLES"
+allowed mc cat "airflow/$TABLES"
+allowed mc cp /tmp/check.txt "airflow/$ECONOMICS"
+allowed mc cp /tmp/check.txt "airflow/$WATERMARK"
+allowed mc cp /tmp/check.txt "airflow/$STAGING"
+allowed mc rm "airflow/$STAGING"
+denied mc rm "airflow/$TABLES"
+denied mc cat "airflow/$READINGS"
+denied mc cp /tmp/check.txt "airflow/$READINGS"
+denied mc cp /tmp/check.txt "airflow/$CHECKPOINT"
 
-allowed mc rm "streaming/$READING"
-mc rm "root/$HARVEST" > /dev/null
+for file in "$READINGS" "$QUARANTINE" "$TABLES" "$ECONOMICS" "$WATERMARK"; do
+    mc rm "root/$file" > /dev/null
+done
 
 if [ "$FAILED" -eq 0 ]; then
     echo "Every key does its own work and nothing else."

@@ -3,14 +3,19 @@
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": ["s3:GetBucketLocation"],
-      "Resource": ["arn:aws:s3:::__BUCKET__"]
+      "Action": ["s3:GetBucketLocation", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::urban-green-lake",
+        "arn:aws:s3:::urban-green-control"
+      ]
     },
     {
       "Effect": "Allow",
-      "Action": ["s3:ListBucket"],
-      "Resource": ["arn:aws:s3:::__BUCKET__"],
-      "Condition": {"StringLike": {"s3:prefix": ["bronze/*"]}}
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+      "Resource": [
+        "arn:aws:s3:::urban-green-lake/raw/kafka/sensor_readings/*",
+        "arn:aws:s3:::urban-green-lake/quarantine/kafka/sensor_readings/*"
+      ]
     },
     {
       "Effect": "Allow",
@@ -21,8 +26,8 @@
         "s3:AbortMultipartUpload"
       ],
       "Resource": [
-        "arn:aws:s3:::__BUCKET__/bronze/readings/*",
-        "arn:aws:s3:::__BUCKET__/bronze/readings_rejected/*"
+        "arn:aws:s3:::urban-green-control/checkpoints/sensor_readings/*",
+        "arn:aws:s3:::urban-green-control/staging/sensor_readings/*"
       ]
     }
   ]

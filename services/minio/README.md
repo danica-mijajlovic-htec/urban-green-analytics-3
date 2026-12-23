@@ -1,8 +1,13 @@
 # MinIO, the data lake
 
 MinIO is an object store with the same API as Amazon S3. It holds the data lake: the sensor
-readings, the tables copied from Postgres and the finance files. The layout of the lake is
-described in `docs/data-lake.md`.
+readings, the tables extracted from Postgres and the economics files. The layout of the lake
+is described in `docs/data-lake.md`.
+
+| Bucket | What it holds |
+| --- | --- |
+| `urban-green-lake` | The data: `raw/` and `quarantine/` |
+| `urban-green-control` | Checkpoints, watermarks and temporary output of the pipelines |
 
 ## The image
 
@@ -27,8 +32,8 @@ Two services start:
 | `minio` | The server. Its data is in the `minio_data` volume, so it survives `docker compose down`. |
 | `minio-setup` | Waits until `minio` is healthy, runs `setup.sh` and exits. |
 
-`setup.sh` creates the bucket `urban-green-lake`, and a policy and a user for each service. It
-runs on every `up`. What already exists stays as it is.
+`setup.sh` creates both buckets, and a policy and a user for each service. It runs on every
+`up`. The data in the lake stays as it is.
 
 `docker compose down -v` deletes the volume and everything in the lake.
 
@@ -39,19 +44,27 @@ runs on every `up`. What already exists stays as it is.
 
 ## The keys
 
-| Key | Who uses it | What it may do |
+| Key | Who uses it |
+| --- | --- |
+| `MINIO_ROOT_USER` | `minio-setup`, and you for administration. No other service may use it. |
+| `STREAMING_LAKE_ACCESS_KEY` | The streaming job, which lands the sensor readings |
+| `AIRFLOW_LAKE_ACCESS_KEY` | Airflow, which lands the Postgres tables and economics files |
+
+The root key can do everything. The other two can do only this:
+
+| Key | Where | What |
 | --- | --- | --- |
-| `MINIO_ROOT_USER` | `minio-setup`, and you for administration | Everything. No other service may use it. |
-| `STREAMING_LAKE_ACCESS_KEY` | The streaming job | Read, write and delete in `bronze/readings/` and `bronze/readings_rejected/`. |
-| `AIRFLOW_LAKE_ACCESS_KEY` | Airflow | Read and write in the rest of `bronze/`. It can't delete. |
+| Streaming | lake: `raw/kafka/sensor_readings/`, `quarantine/kafka/sensor_readings/` | read, write |
+| Streaming | control: `checkpoints/sensor_readings/`, `staging/sensor_readings/` | read, write, delete |
+| Airflow | lake: `raw/postgres/`, `raw/economics/` | read, write |
+| Airflow | control: `watermarks/postgres/` | read, write |
+| Airflow | control: `staging/postgres/` | read, write, delete |
 
-- The streaming job may delete because a rerun replaces the folder of a batch. Airflow writes
-  over the same file, which needs no right to delete.
-- Both keys can list the names of all files in `bronze/`, but read only their own files.
-- Neither key can reach `silver/` or `gold/`.
+- Neither key can delete from the lake. A rerun writes over the same object, which needs no
+  right to delete. Only temporary output and checkpoints are cleaned up.
+- Both keys can list the names of all files in the two buckets, but read only their own files.
 
-The policies are in `policies/`. `setup.sh` puts the name of the bucket in place of
-`__BUCKET__`.
+The policies are in `policies/`.
 
 To change a secret key, change it in `.env` and run `docker compose up -d minio-setup`. If you
 change the name of an access key, the old user stays until you remove it with
