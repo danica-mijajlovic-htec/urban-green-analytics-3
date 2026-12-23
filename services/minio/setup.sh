@@ -2,12 +2,10 @@
 # Creates the data lake described in docs/data-lake.md. Safe to run repeatedly.
 set -eu
 
-mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+mc alias set local http://minio-data-lake-storage:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 
 mc mb --ignore-existing local/urban-green-lake
 mc mb --ignore-existing local/urban-green-control
-
-echo "MinIO setup complete"
 
 add_service() {  # $1 = policy, $2 = access key, $3 = secret key
   mc admin user add local "$2" "$3"
@@ -21,3 +19,5 @@ add_service() {  # $1 = policy, $2 = access key, $3 = secret key
 
 add_service streaming "$STREAMING_MINIO_ACCESS_KEY" "$STREAMING_MINIO_SECRET_KEY"
 add_service airflow "$AIRFLOW_MINIO_ACCESS_KEY" "$AIRFLOW_MINIO_SECRET_KEY"
+
+echo "MinIO setup complete"
