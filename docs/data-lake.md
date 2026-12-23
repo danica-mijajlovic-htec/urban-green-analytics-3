@@ -18,7 +18,7 @@ contracts. Deployment and pipeline implementation are outside this ticket.
 | Bucket | Purpose |
 | --- | --- |
 | `urban-green-lake` | Raw business datasets and quarantined sensor messages |
-| `urban-green-control` | Streaming checkpoints, extraction progress, commit records and temporary output |
+| `urban-green-control` | Streaming checkpoints, extraction watermarks and temporary output |
 
 The data bucket has two logical areas:
 
@@ -37,7 +37,7 @@ Additional lake zones can be introduced when there is a concrete need.
 Technical state and incomplete output are kept in a separate bucket so they
 cannot be mistaken for business data by analytical readers. Both buckets are
 private. Writers own only their assigned dataset prefixes and technical state;
-analytical jobs read published data and the relevant commit records.
+analytical jobs read published data directly from the data bucket.
 
 ## Naming conventions
 
@@ -85,9 +85,7 @@ these fields:
 The lake also retains the original message value as binary `payload`, the
 `kafka_timestamp` as a UTC timestamp, the source `topic` as a string,
 `partition` as an integer and `offset` as Int64. These fields preserve the
-original message and its provenance. A source generation identifier can
-distinguish reused offsets if a topic is recreated; it must remain stable across
-ordinary producer and consumer restarts.
+original message and its provenance.
 
 The simulator sends no farm ID, sensor type or unit. Such information is joined
 from operational data in Module 3. Out-of-range numeric measurements remain in
@@ -161,16 +159,16 @@ Example:
 quarantine/kafka/sensor_readings/kafka_date=2026-10-01/messages.parquet
 ```
 
-Quarantine data uses Parquet with the original binary payload, Kafka metadata,
-a stable source generation identifier and an error reason. Its partition date
-is derived from the Kafka timestamp, which is available even if event time is
+Quarantine data uses Parquet with the original binary payload, Kafka metadata
+and an error reason. Its partition date is derived from the Kafka timestamp, which is available even if event time is
 unusable. This does not change the event-time rule for regular readings.
 
 Quarantine is not part of the normal analytical input. Non-empty quarantine
 partitions are merged and replaced in the same way as raw sensor partitions,
-deduplicating on the source generation, topic, partition, offset and error
-reason. This identity remains stable for retries and distinguishes different
-messages when a topic is recreated.
+deduplicating identical source messages using topic, partition, offset,
+Kafka timestamp and original payload. Including the timestamp and payload
+avoids treating different messages as duplicates solely because offsets
+are reused after a topic recreation.
 
 ### Reprocessing and late arrivals
 
@@ -307,123 +305,141 @@ partition layout is compatible with retaining such change history.
 
 ## Economics datasets
 
-The source economics files are small UTF-8 CSV files.
-Their exact bytes and headers are retained. Each dataset is unpartitioned.
+The source economics files are small UTF-8 CSV files. Each delivery is kept
+in its original format, including its exact bytes and header.
 
-| Dataset | Records | Format | Example key |
+The dataset is partitioned by the UTC date of delivery, not by individual
+rows or by the month for which a tariff applies. Each file is a complete
+snapshot of the corresponding dataset.
+
+| Dataset | Records in seed file | Format | Example key |
 | --- | ---: | --- | --- |
-| Crop prices | 19 | CSV | `raw/economics/crop_prices/crop_prices.csv` |
-| Grade price multipliers | 5 | CSV | `raw/economics/grade_price_multipliers/grade_price_multipliers.csv` |
-| Energy tariffs | 96 | CSV | `raw/economics/energy_tariffs/energy_tariffs.csv` |
-| Water tariffs | 96 | CSV | `raw/economics/water_tariffs/water_tariffs.csv` |
-| Operating cost rates | 96 | CSV | `raw/economics/operating_cost_rates/operating_cost_rates.csv` |
+| Crop prices | 19 | CSV | `raw/economics/crop_prices/delivery_date=2026-10-01/090000-crop_prices.csv` |
+| Grade price multipliers | 5 | CSV | `raw/economics/grade_price_multipliers/delivery_date=2026-10-01/090000-grade_price_multipliers.csv` |
+| Energy tariffs | 96 | CSV | `raw/economics/energy_tariffs/delivery_date=2026-10-01/090000-energy_tariffs.csv` |
+| Water tariffs | 96 | CSV | `raw/economics/water_tariffs/delivery_date=2026-10-01/090000-water_tariffs.csv` |
+| Operating cost rates | 96 | CSV | `raw/economics/operating_cost_rates/delivery_date=2026-10-01/090000-operating_cost_rates.csv` |
 
-Crop prices and grade multipliers have no time column. The three tariff and
-cost datasets contain one row per month. Partitioning them would create
-individual-row objects, and converting these tiny original files to Parquet
-would offer little benefit.
+Crop prices and grade multipliers have no time column. Preserving the
+delivery date and time makes it possible to determine when a new price
+list was received. It does not establish the actual business effective
+date unless the finance team supplies that information.
 
-Module 3 reads each file in full and joins rates using the month or the
-applicable crop or quality-grade identifier.
+The three tariff and cost datasets contain one row per month. The
+original `month` column is preserved. Partitioning these CSV rows by
+their business month would create individual-row objects and converting
+these small files to Parquet would provide little benefit. Keeping
+complete dated snapshots also preserves earlier versions when historical
+tariff or cost values are corrected.
 
-The replacement unit is one complete file delivery. A rerun uploads the same
-complete file to its stable key, replacing the previous object without
-appending or generating additional files. Corrected complete deliveries
-replace the corresponding dataset. Partial deliveries would require an
-explicit merge contract before being introduced.
+### Reprocessing and changed deliveries
+
+The replacement unit is one complete delivery of one economics file.
+The batch job uses the delivery's logical ingestion timestamp in UTC, not
+the current time of an individual retry. The date and time form the object
+key, as in the examples above. Each new logical delivery has its own
+timestamp; retries use the original timestamp and input.
+
+- An identical retry of a delivery uses the same key and does not create
+  an additional snapshot.
+- A new changed delivery uses a new timestamp and key; earlier deliveries
+  are never overwritten or deleted.
+- A new delivery with content identical to the latest snapshot need not
+  create another snapshot. Existing keys are checked before this comparison.
+- If the same delivery key already contains different bytes, the existing
+  file is not overwritten. The changed file must be ingested as a new
+  logical delivery, rather than assigning a new timestamp during a retry.
+
+For example, if crop prices change on November 1:
+
+```text
+raw/economics/crop_prices/delivery_date=2026-10-01/090000-crop_prices.csv
+raw/economics/crop_prices/delivery_date=2026-11-01/090000-crop_prices.csv
+```
+
+Both snapshots remain available. A rerun of either delivery does not
+remove the other.
+
+Module 3 selects one complete snapshot as of its requested delivery-time
+cutoff (the latest snapshot not later than that cutoff), rather than
+combining every version as distinct business rows. It then joins rates using the original
+month, crop or quality-grade identifier. For undated price lists, the
+delivery time is the observed change time, not a guaranteed effective date.
+
+The design assumes that finance files are delivered in full. Partial
+deliveries would require a separate ingestion contract.
 
 ## Object publication and pipeline state
 
 Spark generates its own data file names. The design does not assume that
 Spark can directly write a chosen name such as `readings.parquet`.
 
-Each affected Parquet partition is published as follows:
+Each affected Parquet partition is replaced independently:
 
 1. Read and merge the existing and incoming records as described above.
-2. Materialize the complete replacement in an isolated staging prefix using
-   a single output partition; verify that exactly one Parquet data object
-   was created and that the expected records are present.
-3. Use an explicit S3-compatible CopyObject operation to copy the generated
-   object to the stable destination key, replacing the existing object
-   without deleting it first.
-4. Clean up the temporary objects after successful publication.
+2. Write the complete replacement to a temporary prefix, using one output
+   partition, and identify the single generated Parquet data object.
+3. Copy that object directly to the stable destination key using the
+   S3-compatible CopyObject operation. Do not delete the old object first.
+4. Delete temporary output after successful replacement.
 
 Example control prefixes:
 
 ```text
 checkpoints/sensor_readings/
 watermarks/postgres/
-commits/sensor_readings/
-commits/postgres/
-commits/economics/
 staging/<pipeline>/<dataset>/<run_id>/<attempt_id>/
 ```
 
 These prefixes belong to `urban-green-control`, not the data bucket.
-Streaming checkpoints and extraction watermarks are durable and never
-removed by staging cleanup.
+The temporary prefix is only a working location for Spark output. It
+avoids reading and overwriting the same path. It is not renamed: the job
+explicitly copies the generated file and removes its temporary copy.
 
-This is one explicit server-side object copy and staging cleanup per
-replacement, not a filesystem directory rename.
-It avoids reading and overwriting the same Spark path and avoids deleting
-committed data before a replacement is ready.
+Only one writer may modify a given replacement unit at a time.
+The job advances its streaming checkpoint or extraction watermark only
+after the required output is successfully written. On failure, a retry
+merges with the already published partitions and replaces its own output
+without removing earlier records.
 
-Only one writer may modify a given replacement unit at a time. Normal
-processing, retries and backfills must obey that rule.
+The current module needs checkpoints, extraction watermarks and
+independent per-object replacement. It does not introduce a separate
+commit-record protocol, pending-run records, version manifests or a
+multi-object transaction mechanism. Readers use the published dataset
+prefixes directly. More advanced publication mechanisms can be considered
+if later modules require consistent snapshots across multiple objects.
 
-A commit record identifies the logical run or streaming batch and its affected
-dataset partitions. It is published only after the corresponding business
-and quarantine outputs succeed. Retries use a stable logical run identity;
-a checkpoint reset or topic recreation must not reuse another source
-generation's batch namespace. Progress advances only after publication.
-
-The affected partition set is recorded durably in a pending run record before
-publication. Retries preserve previously recorded partitions and extend the
-set when additional partitions are affected. The final commit record includes
-all partitions published by that logical run, including earlier attempts.
-Analytical readers consume only finalized commit records, not pending ones.
-
-If publication succeeds for some partitions and the job fails before its
-commit, those objects may already be visible. The retry merges all affected
-partitions and completes the missing work. An object replacement is not a
-multi-object ACID transaction, and the commit record is a progress marker,
-not a globally consistent snapshot.
-
-The implementation must test replacement visibility with MinIO and Spark
-concurrent readers. Readers must verify a stable object version during each
-scan or coordinate access with the writer, and retry if a replacement is
-detected. A mutable object key is not an immutable snapshot across multiple
-requests.
-
-Writing one canonical object per replacement unit bounds the number of
-published objects at the current volume. Rewriting existing data costs
-additional read, merge, write and copy I/O. If measured throughput or object
-sizes make this unsuitable, a multi-file layout with committed manifests
-and compaction is a reasonable alternative; it is not introduced without
-a demonstrated need.
+The single-object replacement keeps object counts low at the current
+volume but requires rewriting the affected partition. Its cost and
+concurrent-read behavior must be tested during implementation. If the
+volume justifies multiple files per partition, compaction and a more
+advanced publication mechanism can be considered later.
 
 ## Analytical reading contract
 
 - Sensor processing selects the relevant UTC date prefixes directly, using
   the dataset root as Spark's base path, or filters the `recorded_date`
-  partition column. It then applies the exact `recorded_at` interval. A
-  daily query need not list and read all the objects in a month.
-- Module 3 uses successful commit records to identify changed sensor dates
-  and operational partitions, including older dates affected by historical
-  backfill or late readings. Its first load enumerates existing partitions.
-  Processing must not assume that only the current day can change.
+  partition column. It then applies the exact `recorded_at` interval.
+- Scheduled sensor transformations include a lookback for the expected
+  two-hour arrival delay, including the previous UTC day when necessary.
+  Initial historical data and explicit historical backfills are processed
+  using their affected recorded-date ranges, not the arrival date.
+  The exact transformation schedule is defined in Module 3.
 - Operational partitions are selected by `updated_month` for change-history
   reads, then filtered by the requested change interval. Current-state
   reconstruction and business-time harvest queries are performed downstream.
-- Economics files are read in full and joined using their original keys.
+- Economics readers select the required delivery snapshot for each dataset,
+  read it in full and join the original business keys without combining
+  different snapshot versions.
 - Quarantine and control files are not part of business-data scans.
 
 ## Design summary
 
 The design chooses daily event-time partitions for high-frequency telemetry,
-monthly change-time partitions for sparse operational history, and no
-partitions for small finance files. It uses typed Parquet for analytical
-datasets and retains original source CSV files and Kafka payloads.
+monthly change-time partitions for sparse operational history, and dated
+delivery snapshots for small finance files. It uses typed Parquet for
+analytical datasets and retains original source CSV files, prior economics
+deliveries and Kafka payloads.
 
 A full daily PostgreSQL snapshot, blind append, blind overwrite of a
 partition, per-sensor partitions, ingestion-time sensor partitioning and
