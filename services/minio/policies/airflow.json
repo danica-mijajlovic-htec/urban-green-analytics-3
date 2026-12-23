@@ -28,11 +28,13 @@
         },
         {
             "Effect": "Allow",
+            "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+            "Resource": ["arn:aws:s3:::urban-green-control/watermarks/postgres/*"]
+        },
+        {
+            "Effect": "Allow",
             "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
-            "Resource": [
-                "arn:aws:s3:::urban-green-control/watermarks/postgres/*",
-                "arn:aws:s3:::urban-green-control/staging/airflow/*"
-            ]
+            "Resource": ["arn:aws:s3:::urban-green-control/staging/airflow/*"]
         }
     ]
 }

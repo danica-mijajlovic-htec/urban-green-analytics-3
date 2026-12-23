@@ -47,11 +47,12 @@ Data is kept in the `minio-data-lake_data` volume. It survives `docker compose d
 | Key | Variables | Reads and writes | Reads, writes and deletes |
 |---|---|---|---|
 | Streaming job | `STREAMING_LAKE_*` | `raw/kafka/`, `quarantine/kafka/` | `checkpoints/sensor_readings/`, `staging/streaming/` |
-| Airflow | `AIRFLOW_LAKE_*` | `raw/postgres/`, `raw/economics/` | `watermarks/postgres/`, `staging/airflow/` |
+| Airflow | `AIRFLOW_LAKE_*` | `raw/postgres/`, `raw/economics/`, `watermarks/postgres/` | `staging/airflow/` |
 | Root | `MINIO_ROOT_*` | everything | everything |
 
-The first folders are in `urban-green-lake`, the second in `urban-green-control`. No service can delete
-data from the lake. The root user is only for administering MinIO, and no service uses it.
+`raw/` and `quarantine/` are in `urban-green-lake`, the other folders are in `urban-green-control`.
+No service can delete files from `urban-green-lake`, but it can replace files in its own folders. The
+root user is only for administering MinIO, and no service uses it.
 
 To give a new service a key, add a policy file, its two variables in `.env.example` and
 `docker-compose.yaml`, and an `add_key` line in `setup.sh`.
@@ -62,20 +63,25 @@ To give a new service a key, add a policy file, its two variables in `.env.examp
 `MINIO_ROOT_PASSWORD`. The console only shows buckets and files. Users and policies are managed with
 `mc`.
 
-**With `mc`:** open a shell that has it, and connect as root:
+**With `mc`:** open a shell that has it:
 
 ```bash
 docker compose run --rm --entrypoint sh minio-data-lake-setup
-mc alias set lake http://minio-data-lake:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 ```
 
-Then:
+In that shell, connect as root and try it out:
 
 ```bash
-mc ls --recursive lake                               # list everything
-mc cp file.txt lake/urban-green-lake/raw/kafka/      # upload
-mc cp lake/urban-green-lake/raw/kafka/file.txt .     # download
-mc admin user list lake                              # list the keys
+mc alias set lake http://minio-data-lake:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+mc ls --recursive lake                                    # list everything
+
+echo hello > test.txt
+mc cp test.txt lake/urban-green-lake/raw/kafka/test.txt   # upload
+mc cp lake/urban-green-lake/raw/kafka/test.txt copy.txt   # download
+mc rm lake/urban-green-lake/raw/kafka/test.txt            # clean up
+
+mc admin user list lake                                   # list the keys
+exit
 ```
 
 ## If something fails
@@ -84,5 +90,6 @@ mc admin user list lake                              # list the keys
 docker compose logs minio-data-lake-setup
 ```
 
-- `variable is not set`: a variable from `.env.example` is missing in `.env`.
+- `variable is not set`, shown by `docker compose up`: a variable from `.env.example` is missing in
+  `.env`.
 - `Access Denied`: the key's policy doesn't allow that path. See the table above.
