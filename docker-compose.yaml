@@ -68,9 +68,9 @@ services:
       retries: 3
       start_period: 10s
 
-  minio:
+  minio-data-lake:
     build: ./services/minio
-    container_name: minio
+    container_name: minio-data-lake
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment: 
@@ -80,7 +80,7 @@ services:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     volumes: 
-      - minio_data:/data
+      - minio-data-lake_data:/data
     healthcheck:
       test: ["CMD", "mc", "ready", "local"]
       interval: 5s
@@ -88,9 +88,9 @@ services:
       retries: 10
       start_period: 10s
 
-  minio-setup:
+  minio-data-lake-setup:
     build: ./services/minio
-    container_name: minio-setup
+    container_name: minio-data-lake-setup
     entrypoint: ["sh", "/setup.sh"]
     restart: "no"
     environment: 
@@ -104,9 +104,9 @@ services:
       - ./services/minio/setup.sh:/setup.sh:ro
       - ./services/minio/policies:/policies:ro
     depends_on:
-      minio:
+      minio-data-lake:
         condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
-  minio_data:
+  minio-data-lake_data:

@@ -21,18 +21,18 @@ the repository root:
 
 ```bash
 docker compose up -d --build
-docker compose ps -a minio minio-setup
+docker compose ps -a minio-data-lake minio-data-lake-setup
 ```
 
-`minio` should be `healthy` and `minio-setup` should be `Exited (0)`. `minio-setup` waits for MinIO,
+`minio-data-lake` should be `healthy` and `minio-data-lake-setup` should be `Exited (0)`. `minio-data-lake-setup` waits for MinIO,
 does its work and stops. It runs on every `up`, and running it again leaves the same result.
 
 | Address | What it is |
 |---|---|
-| `http://localhost:9000` | S3 API, for programs. Inside Docker it is `http://minio:9000`. |
+| `http://localhost:9000` | S3 API, for programs. Inside Docker it is `http://minio-data-lake:9000`. |
 | `http://localhost:9001` | Web console, for people |
 
-Data is kept in the `minio_data` volume. It survives `docker compose down`, but
+Data is kept in the `minio-data-lake_data` volume. It survives `docker compose down`, but
 `docker compose down -v` deletes it, together with the Postgres data.
 
 ## Buckets
@@ -65,8 +65,8 @@ To give a new service a key, add a policy file, its two variables in `.env.examp
 **With `mc`:** open a shell that has it, and connect as root:
 
 ```bash
-docker compose run --rm --entrypoint sh minio-setup
-mc alias set lake http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+docker compose run --rm --entrypoint sh minio-data-lake-setup
+mc alias set lake http://minio-data-lake:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
 ```
 
 Then:
@@ -81,7 +81,7 @@ mc admin user list lake                              # list the keys
 ## If something fails
 
 ```bash
-docker compose logs minio-setup
+docker compose logs minio-data-lake-setup
 ```
 
 - `variable is not set`: a variable from `.env.example` is missing in `.env`.
