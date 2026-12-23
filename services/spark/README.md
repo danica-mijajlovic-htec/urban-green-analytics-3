@@ -49,6 +49,9 @@ has one stage with 4 tasks. The job has 2 cores, so two tasks run first and the 
 them. There is no shuffle, because each task writes its own piece. That is why there are 4
 Parquet files in the lake.
 
+The small job with 1 task under the same name writes nothing. It is Spark looking up the
+columns of the files when `spark.read` is called.
+
 **2. Count the readings of each sensor.** The files are read in 2 tasks. Then comes a shuffle,
 because the readings of a sensor are in more than one file, and a new stage adds them up. The
 shuffle is small, about 30 KB. Each task first counts its own readings, so it sends one number
