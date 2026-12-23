@@ -45,9 +45,7 @@ All paths are under `s3://urban-green-raw/`. The example period is 2026-10-01.
 | crops | `postgres/crops/extract_date=2026-10-01/part-00000.parquet` |
 | sensors | `postgres/sensors/extract_date=2026-10-01/part-00000.parquet` |
 | harvests | `postgres/harvests/extract_date=2026-10-01/part-00000.parquet` |
-| users | `postgres/users/extract_date=2026-10-01/part-00000.parquet` |
 | roles | `postgres/roles/extract_date=2026-10-01/part-00000.parquet` |
-| user_permissions | `postgres/user_permissions/extract_date=2026-10-01/part-00000.parquet` |
 | Crop prices | `economics/crop_prices/extract_date=2026-10-01/crop_prices.csv` |
 | Grade price multipliers | `economics/grade_price_multipliers/extract_date=2026-10-01/grade_price_multipliers.csv` |
 | Energy tariffs | `economics/energy_tariffs/extract_date=2026-10-01/energy_tariffs.csv` |
@@ -57,7 +55,7 @@ All paths are under `s3://urban-green-raw/`. The example period is 2026-10-01.
 The clean zone follows the same convention, for example
 `s3://urban-green-clean/sensors/readings/recorded_date=2026-10-01/part-00000.parquet`.
 
-`users.password_hash` is not extracted. No analysis needs it, and the lake would keep it forever.
+The `users` and `user_permissions` tables are excluded from the Data Lake because they contain application credentials and access-control information that is not needed for analytical workloads. Dashboards manage their own users.
 
 ## File formats
 
@@ -70,9 +68,16 @@ The clean zone follows the same convention, for example
 `payload` is `binary`: the Kafka message value exactly as received, never cast or
 re-serialized.
 
-Sensor readings have the columns `payload`, `recorded_at`, `kafka_timestamp`, `topic`,
-`partition` and `offset`. The message format is not defined yet; this design only assumes
-that a reading identifies its sensor and carries `recorded_at`.
+Each sensor reading is a JSON Kafka message with four fields: `event_id`, `serial_number`, `recorded_at` and `value`. The Kafka message key is `serial_number`, which keeps readings from the same sensor ordered in one partition. `recorded_at` is the reading time in UTC, expressed as Unix epoch seconds. Kafka's message timestamp represents the send time and must not be used to determine the reading date.
+
+The message does not contain a farm ID, sensor ID, unit or sensor type. These attributes
+must be resolved from the operational data using `serial_number`.
+
+A message with a missing, invalid or unusable `recorded_at` cannot be assigned to a
+`recorded_date` partition. Such messages are stored under
+`sensors/quarantine/ingestion_date=YYYY-MM-DD/`, preserving the original message and
+recording the rejection reason. They are excluded from the clean zone until they can be
+corrected or investigated.
 
 ## Partitioning
 
@@ -108,10 +113,7 @@ overhead, because each one has to be listed and opened.
 The period is always a parameter of the run, never "today".
 
 - **Economics files:** the same delivery writes the same key and overwrites it.
-- **Postgres tables:** the run reads the existing partition, adds the new extract,
-  deduplicates on `(id, updated_at)` and overwrites the file. A plain overwrite would lose
-  versions that the database no longer has. Spark must not overwrite a path it is still
-  reading, so the merged result is first written to a temporary prefix.
+- **Postgres tables:** the run reads the existing partition, adds the new extract and deduplicates on `(id, updated_at)`. A plain overwrite would lose versions that the database no longer has. Since Spark must not overwrite a path it is still reading, the merged result is first written to a temporary prefix. After the write succeeds, the files are copied from the temporary prefix to the final partition path, and the temporary files are deleted. The final partition is therefore replaced only after the merged result has been successfully written.
 - **Sensor readings:** each micro-batch owns `recorded_date=*/batch_id=N/` and overwrites it
   on retry (`foreachBatch` with dynamic partition overwrite). The checkpoint must be
   persisted: if it is lost, batch ids restart and would overwrite older data.
