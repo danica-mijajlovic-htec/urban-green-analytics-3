@@ -24,8 +24,10 @@ Each folder holds one file with a fixed name. All dates are in UTC.
 | `urban-green-state` | The streaming job's own state, such as checkpoints. |
 
 In the raw zone we don't correct values or remove rows. If a later job has a bug, its output can be
-rebuilt from raw. The only exception is `users.password_hash`, which is never copied to the lake,
-because no analysis needs it.
+rebuilt from raw.
+
+`users` and `user_permissions` are not copied to the lake. They hold credentials and personal data,
+and the dashboards have their own users, so no analysis needs them.
 
 ## Path naming convention
 
@@ -57,8 +59,6 @@ s3://urban-green-raw/operational/farms/updated_month=2026-10-01/farms.parquet
 s3://urban-green-raw/operational/crops/updated_month=2026-10-01/crops.parquet
 s3://urban-green-raw/operational/sensors/updated_month=2026-10-01/sensors.parquet
 s3://urban-green-raw/operational/harvests/updated_month=2026-10-01/harvests.parquet
-s3://urban-green-raw/operational/users/updated_month=2026-10-01/users.parquet
-s3://urban-green-raw/operational/user_permissions/updated_month=2026-10-01/user_permissions.parquet
 
 s3://urban-green-raw/economics/crop_prices/received_date=2026-10-01/version=1/crop_prices.csv
 s3://urban-green-raw/economics/grade_price_multipliers/received_date=2026-10-01/version=1/grade_price_multipliers.csv
@@ -103,6 +103,13 @@ was sent. It doesn't stop the stream and it isn't lost.
 because the tables are small. The largest, `harvests`, has about 50,000 rows over several years, so
 daily partitions would create thousands of files with about 20 rows each.
 
+**Reading one day.** A reader filters on two columns: `updated_month`, so Spark opens only that
+month's folder, and `updated_at`, to keep only the rows of that day. The folder always holds one
+file, however often the job runs, because new rows are merged into it. For `harvests` that is about
+600 rows a month today, so reading the whole file costs almost nothing. Rows are sorted by
+`updated_at`, so if a file grows large, Parquet can skip the parts outside the requested day. If a
+table reaches about 100 MB a month, we would move it to daily folders.
+
 **Every version the job extracts is kept, deleted rows included.** Postgres only remembers the
 current state, so a version that is replaced before the next run never reaches the lake. If a farm
 goes from 10 to 12 growing beds on different days, the lake keeps both rows, so we can still
@@ -128,6 +135,13 @@ For sensor readings and Postgres tables, the pipeline:
 
 Running it once or five times gives the same result.
 
+**The job writes the file itself.** Spark chooses its own file names, so its built-in writer can't
+replace a file under a fixed name. For every batch, Spark reads the new messages from Kafka and passes
+them to our own code (`foreachBatch`). For each day in the batch, that code reads the day's file,
+merges the new readings by `event_id`, and uploads the result as one object named `readings.parquet`.
+A full day is 75,600 rows, about 4.5 MB, so it fits in memory. The Postgres job writes its files the
+same way.
+
 - **Sensor readings:** the key is `event_id`, which is the same every time a reading is sent. The job
   saves its position in Kafka only after the upload. If it fails before that, it reads the same
   messages again and finds that they are already there. Kafka offsets wouldn't work as the key,
@@ -140,7 +154,9 @@ Running it once or five times gives the same result.
 
 **Why we don't delete the old file and write a new one.** Say a farm changes on 5 October and again
 on 20 October. If the job for October runs again, Postgres returns only the version from the 20th.
-Overwriting the file would lose the first version for good.
+Overwriting the file would lose the first version for good. Because the job merges, a rerun never
+removes a version the file already holds, even if Postgres no longer has it. A day that already
+succeeded can be run again safely.
 
 Only one job writes to a dataset at a time, because two jobs could overwrite each other's changes.
 
@@ -164,7 +180,6 @@ Only one job writes to a dataset at a time, because two jobs could overwrite eac
   Postgres.
 - If a run changes several files and fails halfway, some are new and some are old until it runs
   again.
-- `users` contains names and email addresses, so access to it should be limited.
 - The history has one reading per sensor per day, so it becomes about 2,500 small files of 525 rows.
   We accept this to keep one layout for all readings. It is loaded in large batches, and the curated
   zone can combine these files.
