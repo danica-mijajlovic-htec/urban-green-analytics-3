@@ -132,6 +132,19 @@ services:
       retries: 10
       start_period: 20s
 
+  kafka-broker-setup:
+    # Create the sensor-readings topic, then exits. It leaves an
+    # existing topic alone, so it runs on every `up`.
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker-setup
+    entrypoint: ["sh", "/setup.sh"]
+    restart: "no"
+    volumes:
+      - ./services/kafka/setup.sh:/setup.sh:ro
+    depends_on:
+      kafka-broker:
+        condition: service_healthy
+
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
