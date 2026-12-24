@@ -150,10 +150,11 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-setup:
+        condition: service_completed_successfully
     restart: unless-stopped
 
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka_data:
-  
