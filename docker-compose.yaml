@@ -112,7 +112,7 @@ services:
         condition: service_healthy
 
   kafka-broker:
-  # Holds the sensor readings until they are read. See services/kafka/README.md.
+    # Holds the sensor readings until they are read. See services/kafka/README.md.
     image: apache/kafka:4.4.0
     container_name: kafka-broker
     restart: unless-stopped
@@ -144,6 +144,22 @@ services:
     depends_on:
       kafka-broker:
         condition: service_healthy
+
+  sensor-simulator:
+    # Stands in for the sensors: sends the history once, then a reading
+    # from every sensor every 10 minutes. See services/simulator/README.md.
+    build: services/simulator
+    container_name: sensor-simulator
+    env_file: .env
+    volumes: 
+      - ./data:/data:ro
+    depends_on: 
+      kafka-broker:
+        condition: service_healthy
+      kafka-broker-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 
 volumes:
   postgres-operational-db_data:
