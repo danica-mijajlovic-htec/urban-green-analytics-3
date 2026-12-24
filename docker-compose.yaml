@@ -111,6 +111,28 @@ services:
       minio-data-lake:
         condition: service_healthy
 
+  kafka-broker:
+  # Holds the sensor readings until they are read. See services/kafka/README.md.
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker
+    restart: unless-stopped
+    networks:
+      default: 
+        aliases:
+          - kafka
+    ports:
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - ./services/kafka/server.properties:/mnt/shared/config/server.properties:ro
+      - kafka-broker_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
+  kafka-broker_data:
