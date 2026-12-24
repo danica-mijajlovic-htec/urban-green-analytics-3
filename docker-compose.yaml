@@ -68,6 +68,49 @@ services:
       retries: 3
       start_period: 10s
 
+  minio-data-lake:
+    # The data lake. See services/minio/README.md.
+    build:
+      context: ./services/minio
+      dockerfile: Dockerfile
+    container_name: minio-data-lake
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data-lake_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio-data-lake-setup:
+    # Creates the buckets, policies and users of the lake, then exits.
+    # Every step can be repeated, so it runs on every `up`.
+    build:
+      context: ./services/minio
+      dockerfile: Dockerfile
+    container_name: minio-data-lake-setup
+    entrypoint: ["sh", "/setup/setup.sh"]
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      STREAMING_LAKE_ACCESS_KEY: ${STREAMING_LAKE_ACCESS_KEY}
+      STREAMING_LAKE_SECRET_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      AIRFLOW_LAKE_ACCESS_KEY: ${AIRFLOW_LAKE_ACCESS_KEY}
+      AIRFLOW_LAKE_SECRET_KEY: ${AIRFLOW_LAKE_SECRET_KEY}
+    depends_on:
+      minio-data-lake:
+        condition: service_healthy
+
   kafka:
     # Holds the sensor readings. See services/kafka/README.md.
     image: apache/kafka:4.4.0
@@ -114,4 +157,5 @@ services:
 
 volumes:
   postgres-operational-db_data:
+  minio-data-lake_data:
   kafka_data:
