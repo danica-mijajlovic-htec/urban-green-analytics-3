@@ -111,6 +111,75 @@ services:
       minio-data-lake:
         condition: service_healthy
 
+  kafka-event-broker:
+    # Stores sensor readings for the streaming pipeline.
+    build:
+      context: ./services/kafka
+      dockerfile: Dockerfile
+    container_name: kafka-event-broker
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: 9LlBUohxTva0LgHT1nF-Rg
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      KAFKA_LISTENERS: "INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:9092,EXTERNAL://localhost:${KAFKA_EXTERNAL_PORT:-29092}"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /opt/kafka/data
+    ports:
+      - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-29092}:29092"
+    volumes:
+      - kafka_data:/opt/kafka/data
+    networks:
+      default:
+        aliases:
+          - kafka
+    healthcheck:
+      test:
+        - CMD
+        - /opt/kafka/bin/kafka-broker-api-versions.sh
+        - --bootstrap-server
+        - kafka:9092
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  kafka-topic-setup:
+    # Creates the sensor readings topic if it does not exist, then exits.
+    build:
+      context: ./services/kafka
+      dockerfile: Dockerfile
+    container_name: kafka-topic-setup
+    entrypoint: ["sh", "/setup/setup.sh"]
+    restart: "no"
+    depends_on:
+      kafka-event-broker:
+        condition: service_healthy
+
+  simulator:
+    build: services/simulator
+    env_file: .env
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      kafka-event-broker:
+        condition: service_healthy
+      kafka-topic-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
+  kafka_data:
