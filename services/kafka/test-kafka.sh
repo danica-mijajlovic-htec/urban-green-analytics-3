@@ -12,7 +12,7 @@ MESSAGE="kafka-integration-check-$$"
 kafka_cli() {
     tool=$1
     shift
-    docker compose exec -T kafka "$KAFKA_BIN/$tool" \
+    docker compose exec -T kafka-streaming-broker "$KAFKA_BIN/$tool" \
         --bootstrap-server "$BOOTSTRAP" "$@"
 }
 
@@ -56,7 +56,7 @@ kafka_cli kafka-topics.sh \
     --replication-factor 1 \
     >/dev/null
 
-printf '%s\n' "$MESSAGE" | docker compose exec -T kafka \
+printf '%s\n' "$MESSAGE" | docker compose exec -T kafka-streaming-broker \
     "$KAFKA_BIN/kafka-console-producer.sh" \
     --bootstrap-server "$BOOTSTRAP" \
     --topic "$TEST_TOPIC" \

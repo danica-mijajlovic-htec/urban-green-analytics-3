@@ -52,7 +52,7 @@ The history (about 1.45 million messages, 525 sensors) used 95 MB. The topic gro
 Run these from the repository root.
 
 ```bash
-docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+docker compose exec kafka-streaming-broker /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server kafka:9092 --topic sensor-readings \
   --from-beginning --max-messages 5 \
   --formatter-property print.partition=true \
@@ -60,18 +60,18 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --formatter-property print.key=true
 
 # End offset of each partition
-docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh \
+docker compose exec kafka-streaming-broker /opt/kafka/bin/kafka-get-offsets.sh \
   --bootstrap-server kafka:9092 --topic sensor-readings
 
 # Disk usage
-docker compose exec kafka sh -c 'du -shc /var/lib/kafka/data/sensor-readings-*'
+docker compose exec kafka-streaming-broker sh -c 'du -shc /var/lib/kafka/data/sensor-readings-*'
 ```
 
 ## Starting again from an empty topic
 
 ```bash
 docker compose stop simulator
-docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
+docker compose exec kafka-streaming-broker /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka:9092 --delete --topic sensor-readings
 docker compose up kafka-setup
 docker compose start simulator
