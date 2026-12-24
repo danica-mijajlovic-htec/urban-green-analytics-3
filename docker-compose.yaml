@@ -111,6 +111,49 @@ services:
       minio-data-lake:
         condition: service_healthy
 
+  kafka:
+    # Single broker in KRaft mode. Settings are in services/kafka/kafka.env.
+    image: apache/kafka:4.4.0
+    container_name: kafka
+    restart: unless-stopped
+    env_file: ./services/kafka/kafka.env
+    ports:
+      # Listener for tools on the host machine
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  kafka-setup:
+    # Creates the topics, then exits. See services/kafka/README.md.
+    image: apache/kafka:4.4.0
+    container_name: kafka-setup
+    entrypoint: ["sh", "/setup/create-topics.sh"]
+    restart: "no"
+    volumes:
+      - ./services/kafka/create-topics.sh:/setup/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  simulator:
+    # Stands in for the farm sensors. See services/simulator/README.md.
+    build: services/simulator
+    env_file: .env
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
+  kafka_data:
+  
