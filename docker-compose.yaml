@@ -111,15 +111,20 @@ services:
       minio-data-lake:
         condition: service_healthy
 
-  kafka:
+  kafka-message-broker:
     # Holds the sensor readings. See services/kafka/README.md.
     image: apache/kafka:4.4.0
-    container_name: kafka
+    container_name: kafka-message-broker
+    networks:
+      default:
+        aliases:
+          # The address other services use: kafka:9092.
+          - kafka
     restart: unless-stopped
     ports:
       - "127.0.0.1:9094:9094"
     volumes:
-      - kafka_data:/var/lib/kafka/data
+      - kafka-message-broker_data:/var/lib/kafka/data
       - ./services/kafka/server.properties:/mnt/shared/config/server.properties:ro
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list > /dev/null"]
@@ -128,17 +133,17 @@ services:
       retries: 6
       start_period: 30s
 
-  kafka-setup:
+  kafka-message-broker-setup:
     # Creates the topic, then exits. It leaves an existing topic alone,
     # so it runs on every `up`.
     image: apache/kafka:4.4.0
-    container_name: kafka-setup
+    container_name: kafka-message-broker-setup
     command: ["/bin/bash", "/setup/create-topics.sh"]
     restart: "no"
     volumes:
       - ./services/kafka/create-topics.sh:/setup/create-topics.sh:ro
     depends_on:
-      kafka:
+      kafka-message-broker:
         condition: service_healthy
 
   simulator:
@@ -149,13 +154,13 @@ services:
     volumes:
       - ./data:/data:ro
     depends_on:
-      kafka:
+      kafka-message-broker:
         condition: service_healthy
-      kafka-setup:
+      kafka-message-broker-setup:
         condition: service_completed_successfully
     restart: unless-stopped
 
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
-  kafka_data:
+  kafka-message-broker_data:

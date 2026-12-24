@@ -52,8 +52,8 @@ docker compose up -d
 
 | Service | What it does |
 | --- | --- |
-| `kafka` | The server, with the settings from `server.properties`. Its messages are in the `kafka_data` volume, so they survive `docker compose down`. |
-| `kafka-setup` | Waits until Kafka is healthy, runs `create-topics.sh` and exits. It leaves an existing topic alone. |
+| `kafka-message-broker` | The server, with the settings from `server.properties`. Its messages are in the `kafka-message-broker_data` volume, so they survive `docker compose down`. |
+| `kafka-message-broker-setup` | Waits until Kafka is healthy, runs `create-topics.sh` and exits. It leaves an existing topic alone. |
 | `simulator` | Sends the history and then live readings. See `services/simulator/README.md`. |
 
 `docker compose down -v` deletes the volume and all messages.
@@ -69,6 +69,9 @@ There are two because a client uses its first connection only to ask Kafka for a
 then connects to the address it gets. `kafka` means nothing on your machine, and `localhost`
 inside a container is the container itself. If Kafka gives out the wrong address, the client
 connects and then hangs. The addresses are in `advertised.listeners`.
+
+The service is called `kafka-message-broker`. `kafka` is a second name for it on the
+network of Compose, a network alias, so that the address stays short.
 
 Port 9093 is used by Kafka itself and is not published.
 
@@ -106,7 +109,7 @@ deleted, so it keeps growing with every live reading.
 The first five messages, with their partition, offset and key:
 
 ```
-docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+docker compose exec kafka-message-broker /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server kafka:9092 --topic sensor-readings \
   --from-beginning --max-messages 5 \
   --formatter-property print.partition=true \
@@ -117,21 +120,21 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 New messages as they arrive, until you press Ctrl+C. Live readings come every 10 minutes:
 
 ```
-docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
+docker compose exec kafka-message-broker /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server kafka:9092 --topic sensor-readings
 ```
 
 The next offset of each partition, which here is also the number of messages in it:
 
 ```
-docker compose exec kafka /opt/kafka/bin/kafka-get-offsets.sh \
+docker compose exec kafka-message-broker /opt/kafka/bin/kafka-get-offsets.sh \
   --bootstrap-server kafka:9092 --topic sensor-readings
 ```
 
 The settings of the topic:
 
 ```
-docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
+docker compose exec kafka-message-broker /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka:9092 --describe --topic sensor-readings
 ```
 
@@ -141,9 +144,9 @@ This deletes every message. The simulator then sends the whole history again.
 
 ```
 docker compose stop simulator
-docker compose exec kafka /opt/kafka/bin/kafka-topics.sh \
+docker compose exec kafka-message-broker /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server kafka:9092 --delete --topic sensor-readings
-docker compose up -d kafka-setup
+docker compose up -d kafka-message-broker-setup
 docker compose up -d simulator
 ```
 
