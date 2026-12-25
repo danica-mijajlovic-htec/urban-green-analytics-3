@@ -21,6 +21,9 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
+etl = [
+    "pyspark==4.0.2",
+]
 
 
 [tool.ruff]
@@ -63,3 +66,6 @@ omit = [
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
+
+[tool.ruff.per-file-target-version]
+"etl/**/*.py" = "py310"

@@ -160,6 +160,44 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  spark-master:
+    build: ./services/spark
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+      --host spark-master
+    environment:
+      SPARK_PUBLIC_DNS: localhost
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    volumes:
+      - ./etl:/opt/spark/etl:ro
+    ports:
+      - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8081}:8080"
+      - "127.0.0.1:4040:4040"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/spark-master/7077"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  spark-worker:
+    build: ./services/spark
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
+      --cores ${SPARK_WORKER_CORES:-2}
+      --memory ${SPARK_WORKER_MEMORY:-2g}
+      --webui-port ${SPARK_WORKER_UI_PORT:-8082}
+      --work-dir /opt/spark/work-dir
+      spark://spark-master:7077
+    environment:
+      SPARK_PUBLIC_DNS: localhost
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    ports:
+      - "127.0.0.1:${SPARK_WORKER_UI_PORT:-8082}:${SPARK_WORKER_UI_PORT:-8082}"
+    depends_on:
+      spark-master:
+        condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
