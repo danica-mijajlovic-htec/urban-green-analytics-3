@@ -3,7 +3,7 @@
 Makes one day of readings, writes them as Parquet, reads them back and
 compares the two. Exits with 1 if they differ. Run it with:
 
-    docker compose run --rm spark-submit etl/check_lake.py
+    docker compose run --rm spark-job-submit etl/check_lake.py
 """
 
 import sys

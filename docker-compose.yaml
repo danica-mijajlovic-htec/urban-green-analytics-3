@@ -68,6 +68,98 @@ services:
       retries: 3
       start_period: 10s
 
+  minio-data-lake:
+    # The data lake. See services/minio/README.md.
+    build:
+      context: ./services/minio
+      dockerfile: Dockerfile
+    container_name: minio-data-lake
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data-lake_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio-data-lake-setup:
+    # Creates the buckets, policies and users of the lake, then exits.
+    # Every step can be repeated, so it runs on every `up`.
+    build:
+      context: ./services/minio
+      dockerfile: Dockerfile
+    container_name: minio-data-lake-setup
+    entrypoint: ["sh", "/setup/setup.sh"]
+    restart: "no"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      STREAMING_LAKE_ACCESS_KEY: ${STREAMING_LAKE_ACCESS_KEY}
+      STREAMING_LAKE_SECRET_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      AIRFLOW_LAKE_ACCESS_KEY: ${AIRFLOW_LAKE_ACCESS_KEY}
+      AIRFLOW_LAKE_SECRET_KEY: ${AIRFLOW_LAKE_SECRET_KEY}
+    depends_on:
+      minio-data-lake:
+        condition: service_healthy
+
+  kafka-broker:
+    # Holds the sensor readings until they are read. See services/kafka/README.md.
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker
+    restart: unless-stopped
+    networks:
+      default: 
+        aliases:
+          - kafka
+    ports:
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - ./services/kafka/server.properties:/mnt/shared/config/server.properties:ro
+      - kafka-broker_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  kafka-broker-setup:
+    # Create the sensor-readings topic, then exits. It leaves an
+    # existing topic alone, so it runs on every `up`.
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker-setup
+    entrypoint: ["sh", "/setup.sh"]
+    restart: "no"
+    volumes:
+      - ./services/kafka/setup.sh:/setup.sh:ro
+    depends_on:
+      kafka-broker:
+        condition: service_healthy
+
+  sensor-simulator:
+    # Stands in for the sensors: sends the history once, then a reading
+    # from every sensor every 10 minutes. See services/simulator/README.md.
+    build: services/simulator
+    container_name: sensor-simulator
+    env_file: .env
+    volumes: 
+      - ./data:/data:ro
+    depends_on: 
+      kafka-broker:
+        condition: service_healthy
+      kafka-broker-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   spark-master:
     # Hands out the worker's cores to jobs. See services/spark/README.md.
     build:
@@ -124,12 +216,12 @@ services:
       retries: 12
       start_period: 10s
 
-  spark-history:
+  spark-history-server:
     # Keeps the web pages of finished jobs.
     build:
       context: ./services/spark
       dockerfile: Dockerfile
-    container_name: spark-history
+    container_name: spark-history-server
     restart: unless-stopped
     command:
       - /opt/spark/bin/spark-class
@@ -139,7 +231,7 @@ services:
     ports:
       - "127.0.0.1:${SPARK_HISTORY_UI_PORT:-8092}:18080"
     volumes:
-      - spark-history_data:/opt/spark/events
+      - spark-history-server_data:/opt/spark/events
     depends_on:
       spark-master:
         condition: service_healthy
@@ -150,7 +242,7 @@ services:
       retries: 12
       start_period: 10s
 
-  spark-submit:
+  spark-job-submit:
     # Sends one job to the cluster and goes away. The profile keeps it
     # from starting on `docker compose up`.
     build:
@@ -163,11 +255,13 @@ services:
       AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
     volumes:
       - ./etl:/opt/spark/etl:ro
-      - spark-history_data:/opt/spark/events
+      - spark-history-server_data:/opt/spark/events
     depends_on:
       spark-worker:
         condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
-  spark-history_data:
+  minio-data-lake_data:
+  kafka-broker_data:
+  spark-history-server_data:

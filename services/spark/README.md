@@ -77,8 +77,8 @@ docker compose up -d
 | --- | --- | --- |
 | `spark-master` | Gives cores and memory to jobs | http://localhost:8090 |
 | `spark-worker` | Runs the executors | http://localhost:8091 |
-| `spark-history` | Keeps the pages of finished jobs | http://localhost:8092 |
-| `spark-submit` | Sends one job and goes away. It does not start on `up`. | |
+| `spark-history-server` | Keeps the pages of finished jobs | http://localhost:8092 |
+| `spark-job-submit` | Sends one job and goes away. It does not start on `up`. | |
 
 The worker may use 4 cores and 4 GB. Change it with `SPARK_WORKER_CORES` and
 `SPARK_WORKER_MEMORY` in `.env`. One job takes 2 cores and an executor of 1.5 GB, so two jobs
@@ -106,7 +106,7 @@ They are added when the image is built, so a job never downloads anything.
 
 Spark reaches MinIO at `http://minio-data-lake:9000`, with the bucket in the path and not in the
 host name. It uses the key of the streaming job, `STREAMING_LAKE_ACCESS_KEY` and
-`STREAMING_LAKE_SECRET_KEY`. Only `spark-submit` gets the key from `.env`. The driver passes it
+`STREAMING_LAKE_SECRET_KEY`. Only `spark-job-submit` gets the key from `.env`. The driver passes it
 to the executors while the job runs.
 
 **Committer.** Spark normally writes to a temporary folder and renames it at the end. In an
@@ -121,7 +121,7 @@ first.
 Every job is started the same way, from the root of the repository:
 
 ```
-docker compose run --rm spark-submit etl/check_lake.py
+docker compose run --rm spark-job-submit etl/check_lake.py
 ```
 
 The folder `etl/` is visible in the container, so a changed job does not need a new image. We
