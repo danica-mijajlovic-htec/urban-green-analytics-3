@@ -14,3 +14,5 @@ ADD --chmod=644 --checksum=sha256:62638f33045690c6bc5e496b54b0b2e89a9ad38cbedacd
     https://repo1.maven.org/maven2/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.jar /opt/spark/jars/
 ADD --chmod=644 --checksum=sha256:c5d41a2fabf5d74b0b1082f7e7c22f1dd0e180126db507c2be5916224b4fe247 \
     https://repo1.maven.org/maven2/org/apache/spark/spark-hadoop-cloud_2.13/4.0.2/spark-hadoop-cloud_2.13-4.0.2.jar /opt/spark/jars/
+
+COPY spark-defaults.conf /opt/spark/conf/
