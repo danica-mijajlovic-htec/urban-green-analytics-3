@@ -162,4 +162,3 @@ volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-streaming-broker_data:
-    name: urban-green_kafka_data
