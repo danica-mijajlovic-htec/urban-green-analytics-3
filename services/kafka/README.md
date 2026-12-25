@@ -259,7 +259,7 @@ docker compose exec kafka-event-broker \
 ## Persistence and restart verification
 
 Kafka stores partition logs and metadata in the named Docker volume
-`kafka_data`, mounted at `/opt/kafka/data`.
+`kafka-event-broker_data`, mounted at `/opt/kafka/data`.
 
 A normal `docker compose down` removes containers but preserves
 named volumes.

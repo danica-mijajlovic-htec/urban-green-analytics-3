@@ -139,7 +139,7 @@ services:
     ports:
       - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-29092}:29092"
     volumes:
-      - kafka_data:/opt/kafka/data
+      - kafka-event-broker_data:/opt/kafka/data
     networks:
       default:
         aliases:
@@ -182,4 +182,4 @@ services:
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
-  kafka_data:
+  kafka-event-broker_data:
