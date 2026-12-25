@@ -160,8 +160,108 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  spark-master:
+    # Hands out the worker's cores to jobs. See services/spark/README.md.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    container_name: spark-master
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    environment:
+      SPARK_DAEMON_MEMORY: 512m
+    ports:
+      - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8090}:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/spark-master/7077 && : > /dev/tcp/localhost/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  spark-worker:
+    # Runs the executors, which do the work of the jobs.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    container_name: spark-worker
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    environment:
+      SPARK_DAEMON_MEMORY: 512m
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-4}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-4g}
+    ports:
+      - "127.0.0.1:${SPARK_WORKER_UI_PORT:-8091}:8081"
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/localhost/8081"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  spark-history-server:
+    # Keeps the web pages of finished jobs.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    container_name: spark-history-server
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.history.HistoryServer
+    environment:
+      SPARK_DAEMON_MEMORY: 512m
+    ports:
+      - "127.0.0.1:${SPARK_HISTORY_UI_PORT:-8092}:18080"
+    volumes:
+      - spark-history-server_data:/opt/spark/events
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/localhost/18080"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  spark-job-submit:
+    # Sends one job to the cluster and goes away. The profile keeps it
+    # from starting on `docker compose up`.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    profiles: ["jobs"]
+    entrypoint: ["/opt/spark/bin/spark-submit"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    volumes:
+      - ./etl:/opt/spark/etl:ro
+      - spark-history-server_data:/opt/spark/events
+    depends_on:
+      spark-worker:
+        condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-broker_data:
+  spark-history-server_data:
