@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "httpx>=0.29.0",
     "pre-commit>=4.7.0",
+    "pyspark==4.0.2",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
@@ -40,6 +41,9 @@ select = [
     "N",     # Naming conventions
     "UP",    # Modern Python syntax
 ]
+
+[tool.ruff.per-file-target-version]
+"etl/**/*.py" = "py310"
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 72
