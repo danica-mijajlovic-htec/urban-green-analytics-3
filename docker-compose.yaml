@@ -172,7 +172,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
     volumes:
       - ./etl:/opt/etl:ro
-      - spark-cluster_events:/opt/spark/events
+      - spark-cluster-history_data:/opt/spark/events
     ports:
       - "127.0.0.1:8090:8080"
     healthcheck:
@@ -206,7 +206,7 @@ services:
     ports:
       - "127.0.0.1:18080:18080"
     volumes:
-      - spark-cluster_events:/opt/spark/events
+      - spark-cluster-history_data:/opt/spark/events
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/18080"]
       interval: 5s
@@ -218,4 +218,4 @@ volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-broker_data:
-  spark-cluster_events:
+  spark-cluster-history_data:
