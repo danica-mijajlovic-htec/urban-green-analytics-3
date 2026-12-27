@@ -12,5 +12,5 @@ ADD --chmod=644 ${MAVEN}/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.ja
 
 # Settings that every job gets. The folder is created first, so that it gets
 # normal permissions and not those of the file.
-RUN mkdir -p /opt/spark/conf
+RUN mkdir -p /opt/spark/conf /opt/spark/events
 COPY --chmod=644 spark-defaults.conf /opt/spark/conf/spark-defaults.conf
