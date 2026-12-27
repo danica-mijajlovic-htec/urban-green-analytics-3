@@ -161,10 +161,16 @@ services:
     restart: unless-stopped
 
   spark-cluster-master:
-    build: services/spark
+    build: ./services/spark
     container_name: spark-cluster-master
     restart: unless-stopped
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-cluster-master", "--port", "7077", "--webui-port", "8080"]
+    environment:
+      # Jobs are submitted from this container with the streaming job's key.
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    volumes:
+      - ./etl:/opt/etl:ro
     ports:
       - "127.0.0.1:8090:8080"
     healthcheck:
@@ -178,7 +184,7 @@ services:
     build: ./services/spark
     container_name: spark-cluster-worker
     restart: unless-stopped
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "2", "--memory", "2g", "--webui-port", "8081", "spark://spark-cluster-master:7077"]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "4", "--memory", "4g", "--webui-port", "8081", "spark://spark-cluster-master:7077"]
     ports:
       - "127.0.0.1:8091:8081"
     depends_on:
