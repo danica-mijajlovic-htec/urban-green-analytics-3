@@ -188,9 +188,11 @@ services:
     build: ./services/spark
     container_name: spark-cluster-worker
     restart: unless-stopped
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "4", "--memory", "4g", "--webui-port", "8081", "spark://spark-cluster-master:7077"]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "4", "--memory", "4g", "--webui-port", "8091", "spark://spark-cluster-master:7077"]
+    environment:
+      SPARK_PUBLIC_DNS: localhost # So that the links to the logs open in the browser.
     ports:
-      - "127.0.0.1:8091:8081"
+      - "127.0.0.1:8091:8091"
     depends_on:
       spark-cluster-master:
         condition: service_healthy
