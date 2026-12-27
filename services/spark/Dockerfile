@@ -9,6 +9,8 @@ ADD --chmod=644 ${MAVEN}/org/apache/commons/commons-pool2/2.12.1/commons-pool2-2
 
 ADD --chmod=644 ${MAVEN}/org/apache/hadoop/hadoop-aws/3.4.1/hadoop-aws-3.4.1.jar /opt/spark/jars/
 ADD --chmod=644 ${MAVEN}/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.jar /opt/spark/jars/
+# Lets Spark use the S3A committers, which don't rename files.
+ADD --chmod=644 ${MAVEN}/org/apache/spark/spark-hadoop-cloud_2.13/4.0.2/spark-hadoop-cloud_2.13-4.0.2.jar /opt/spark/jars/
 
 # Settings that every job gets. The folder is created first, so that it gets
 # normal permissions and not those of the file.

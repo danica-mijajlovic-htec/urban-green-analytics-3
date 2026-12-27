@@ -52,6 +52,7 @@ run at the same time and the rest of the platform keeps its share of the machine
 | `spark-token-provider-kafka-0-10`, `kafka-clients`, `commons-pool2` | Needed by the Kafka connector |
 | `hadoop-aws` | S3A, which reads and writes the lake |
 | `bundle` (AWS SDK v2) | Needed by S3A |
+| `spark-hadoop-cloud` | Lets Spark use the S3A committers |
 
 They are added when the image is built, so a job never downloads anything. Their versions have to
 match Spark 4.0.2, Scala 2.13 and Hadoop 3.4.1.
@@ -62,10 +63,9 @@ Jobs use the streaming job's key, `STREAMING_LAKE_ACCESS_KEY` and `STREAMING_LAK
 `.env`. Compose passes them to the master's container as `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY`, the names the S3 library looks for.
 
-Spark first writes to a temporary folder and then renames the files. On an object store a rename is a
-copy and a delete, so this is slow for large data and needs the right to delete. That's why the check
-writes to `staging/`, where the key may delete. The S3A committers avoid the renames, but they need the
-`spark-hadoop-cloud` jar, which we don't have.
+Jobs use the S3A "magic" committer. Files are uploaded straight to their final place, but appear only
+when the job ends. Spark's default committer renames files instead, which on an object store is slow
+and can leave only part of them after a failure.
 
 ## Start it
 
@@ -90,7 +90,7 @@ docker compose exec spark-cluster-master /opt/spark/bin/spark-submit /opt/etl/<p
 docker compose exec spark-cluster-master /opt/spark/bin/spark-submit /opt/etl/ingestion/lake_check.py
 ```
 
-It ends with `OK: the same 10,000 rows were read back.`
+Near the end it prints `OK: the same 10,000 rows were read back.`
 
 ## Logs
 
