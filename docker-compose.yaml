@@ -160,6 +160,78 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  spark-master:
+    # Manages the resources of the standalone Spark cluster.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    image: urban-green-spark:4.0.2
+    container_name: spark-master
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:4040:4040"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    volumes:
+      - ./services/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ./etl:/opt/etl:ro
+
+  spark-worker:
+    # Provides CPU and memory resources to Spark applications.
+    build:
+      context: ./services/spark
+      dockerfile: Dockerfile
+    image: urban-green-spark:4.0.2
+    container_name: spark-worker
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker
+      - --cores
+      - "2"
+      - --memory
+      - "4g"
+      - --work-dir
+      - /opt/spark/work-dir
+      - --webui-port
+      - "8081"
+      - spark://spark-master:7077
+    ports:
+      - "127.0.0.1:8083:8081"
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8081/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+    volumes:
+      - ./services/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+
 
 volumes:
   postgres-operational-db_data:
