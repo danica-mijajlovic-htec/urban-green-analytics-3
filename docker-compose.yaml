@@ -26,40 +26,6 @@ services:
       timeout: 3s
       retries: 12
       start_period: 120s
-  spark-master:
-    build: ./services/spark
-    container_name: spark-master
-    restart: unless-stopped
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master",
-              "--host", "spark-master"]
-    ports:
-      - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8081}:8080"
-      - "127.0.0.1:4040:4040"   # Application (driver) UI
-    volumes:
-      - ./etl:/opt/etl:ro
-    environment:
-      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
-      SPARK_PUBLIC_DNS: localhost
-    depends_on:
-      minio-data-lake-setup:
-        condition: service_completed_successfully
-
-  spark-worker:
-    build: ./services/spark
-    container_name: spark-worker
-    restart: unless-stopped
-    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker",
-              "--cores", "${SPARK_WORKER_CORES:-2}",
-              "--memory", "${SPARK_WORKER_MEMORY:-2g}",
-              "--webui-port", "8082",
-              "spark://spark-master:7077"]
-    ports:
-      - "127.0.0.1:8082:8082"
-    volumes:
-      - ./etl:/opt/etl:ro
-    depends_on:
-      - spark-master
   
   api-seed:
     # Loads the users from data/users_export.csv, then exits. It skips
@@ -193,6 +159,58 @@ services:
       kafka-broker-setup:
         condition: service_completed_successfully
     restart: unless-stopped
+
+  spark-master:
+    # The Spark cluster. See services/spark/README.md.
+    build: ./services/spark
+    container_name: spark-master
+    restart: unless-stopped
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master",
+              "--host", "spark-master"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      SPARK_PUBLIC_DNS: localhost
+    ports:
+      - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8081}:8080"
+      - "127.0.0.1:4040:4040"   # Application (driver) UI
+    volumes:
+      - ./etl:/opt/etl:ro
+    depends_on:
+      minio-data-lake-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/spark-master/7077"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  spark-worker:
+    build: ./services/spark
+    container_name: spark-worker
+    restart: unless-stopped
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker",
+              "--cores", "${SPARK_WORKER_CORES:-2}",
+              "--memory", "${SPARK_WORKER_MEMORY:-2g}",
+              "--webui-port", "8082",
+              "spark://spark-master:7077"]
+    environment:
+      SPARK_PUBLIC_DNS: localhost
+    ports:
+      - "127.0.0.1:8082:8082"
+    volumes:
+      - ./etl:/opt/etl:ro
+    depends_on:
+      spark-master:
+        condition: service_healthy
+    healthcheck:
+      # Healthy once the master lists a live worker.
+      test: ["CMD", "python3", "-c", "import json, sys, urllib.request as u; s = json.load(u.urlopen('http://spark-master:8080/json', timeout=3)); sys.exit(0 if s['aliveworkers'] else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
 
 
 volumes:
