@@ -191,8 +191,6 @@ services:
       spark://spark-master:7077
     environment:
       SPARK_PUBLIC_DNS: localhost
-      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
     ports:
       - "127.0.0.1:${SPARK_WORKER_UI_PORT:-8082}:${SPARK_WORKER_UI_PORT:-8082}"
     depends_on:
