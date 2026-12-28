@@ -119,6 +119,9 @@ committed. It needs no shared file system.
 All are downloaded from Maven Central when the image is built, so a
 job downloads nothing when it starts.
 
+The image also has `boto3`. The streaming job in `etl/ingestion/` uses it
+to copy finished files inside the lake.
+
 ## Submitting a job
 
 Every job is submitted from the `spark-master` container:

@@ -13,4 +13,10 @@ ADD --chmod=644 ${MAVEN}/org/apache/hadoop/hadoop-aws/3.4.1/hadoop-aws-3.4.1.jar
 ADD --chmod=644 ${MAVEN}/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.jar /opt/spark/jars/
 
 ADD --chmod=644 ${MAVEN}/org/apache/spark/spark-hadoop-cloud_2.13/4.0.2/spark-hadoop-cloud_2.13-4.0.2.jar /opt/spark/jars/
+
+# The streaming job uses it to copy finished files inside the lake.
+USER root
+RUN pip install --no-cache-dir boto3==1.45.8
+USER spark
+
 COPY spark-defaults.conf /opt/spark/conf/spark-defaults.conf

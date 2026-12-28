@@ -212,6 +212,31 @@ services:
       retries: 6
       start_period: 10s
 
+  spark-readings-ingestion:
+    # Streams the readings from Kafka into the lake, all the time. See
+    # etl/ingestion/README.md.
+    build: ./services/spark
+    container_name: spark-readings-ingestion
+    restart: unless-stopped
+    # One of the two cores, because a stream never gives its cores back.
+    command: ["/opt/spark/bin/spark-submit",
+              "--conf", "spark.cores.max=1",
+              "/opt/etl/ingestion/stream_readings.py"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      SPARK_PUBLIC_DNS: localhost
+    ports:
+      - "127.0.0.1:4041:4040"   # Web UI of the stream
+    volumes:
+      - ./etl:/opt/etl:ro
+    depends_on:
+      kafka-broker-setup:
+        condition: service_completed_successfully
+      minio-data-lake-setup:
+        condition: service_completed_successfully
+      spark-worker:
+        condition: service_healthy
 
 volumes:
   postgres-operational-db_data:
