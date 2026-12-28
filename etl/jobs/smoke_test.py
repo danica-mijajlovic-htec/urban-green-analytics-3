@@ -19,6 +19,6 @@ assert df.exceptAll(back).isEmpty()
 back.groupBy("sensor_id").count().show(5)  # shuffle
 
 if "--wait" in sys.argv:
-    input("UI je na http://localhost:4040, Enter za kraj ")
+    input("UI is at http://localhost:4040, press Enter to exit ")
 
 spark.stop()
