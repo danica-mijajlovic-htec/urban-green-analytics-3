@@ -162,6 +162,8 @@ services:
 
   spark-master:
     build: ./services/spark
+    container_name: spark-master
+    restart: unless-stopped
     command: >
       /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
       --host spark-master
@@ -182,6 +184,8 @@ services:
 
   spark-worker:
     build: ./services/spark
+    container_name: spark-worker
+    restart: unless-stopped
     command: >
       /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
       --cores ${SPARK_WORKER_CORES:-2}
