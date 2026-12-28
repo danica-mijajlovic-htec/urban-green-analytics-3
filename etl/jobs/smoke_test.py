@@ -13,8 +13,12 @@ df = spark.range(0, 100_000, numPartitions=4).withColumn(
 df.write.mode("overwrite").parquet(PATH)
 
 back = spark.read.parquet(PATH)
-assert back.count() == df.count()
-assert df.exceptAll(back).isEmpty()
+read = back.count()
+written = df.count()
+if read != written or not df.exceptAll(back).isEmpty():
+    spark.stop()
+    sys.exit(f"Smoke test failed: wrote {written} rows, read back {read}")
+print(f"Smoke test passed: {read} rows written and read back unchanged")
 
 back.groupBy("sensor_id").count().show(5)  # shuffle
 
