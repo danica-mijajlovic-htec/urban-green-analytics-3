@@ -176,17 +176,18 @@ services:
       - --port
       - "7077"
       - --webui-port
-      - "8080"
+      - "8082"
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8082:8082"
       - "127.0.0.1:4040:4040"
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/"]
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8082/"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 15s
     environment:
+      SPARK_PUBLIC_DNS: localhost
       AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
     volumes:
@@ -213,19 +214,21 @@ services:
       - --work-dir
       - /opt/spark/work-dir
       - --webui-port
-      - "8081"
+      - "8083"
       - spark://spark-master:7077
     ports:
-      - "127.0.0.1:8083:8081"
+      - "127.0.0.1:8083:8083"
     depends_on:
       spark-master:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8081/"]
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8083/"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 15s
+    environment:
+      SPARK_PUBLIC_DNS: localhost
     volumes:
       - ./services/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
 

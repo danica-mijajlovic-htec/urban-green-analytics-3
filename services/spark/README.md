@@ -305,3 +305,8 @@ Driver logs are printed by `spark-submit`.
 Executor stdout and stderr logs are written to application
 directories under `/opt/spark/work-dir` in the worker container.
 They are also accessible through the worker Web UI.
+
+Both the master and the worker use `SPARK_PUBLIC_DNS=localhost`
+to generate browser-accessible Web UI and executor log links.
+Their internal Web UI ports match the published ports so that
+the generated links remain valid outside the Docker network.
