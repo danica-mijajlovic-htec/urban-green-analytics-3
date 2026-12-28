@@ -226,9 +226,6 @@ services:
       timeout: 3s
       retries: 12
       start_period: 15s
-    environment:
-      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
     volumes:
       - ./services/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
 

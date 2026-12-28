@@ -69,8 +69,16 @@ The streaming credentials are read from `.env`:
 - `STREAMING_LAKE_SECRET_KEY`
 
 Docker Compose maps them to `AWS_ACCESS_KEY_ID` and
-`AWS_SECRET_ACCESS_KEY`. The AWS SDK environment credentials
-provider reads these variables.
+`AWS_SECRET_ACCESS_KEY` only in the `spark-master` container,
+where applications are submitted.
+
+Spark reads the credentials from the driver's environment
+and passes them through the application's Hadoop configuration
+to the executors. S3A uses `SimpleAWSCredentialsProvider`
+to obtain these credentials.
+
+The worker does not need its own credential environment
+variables.
 
 No credentials are stored in the Spark configuration or the
 Docker image. The MinIO root credentials are not used by Spark.
@@ -213,16 +221,58 @@ This demonstrates the dependency between the two stages.
 ### Object storage committers
 
 Object stores do not provide filesystem-style atomic renames.
-Renaming an object generally requires copying it to a new key
-and deleting the original object.
+The default Parquet output committer uses rename operations,
+which on S3 require copying and deleting objects.
 
-The small smoke test uses the default Parquet output committer
-inside the permitted staging prefix.
+The streaming user cannot delete objects from
+`urban-green-lake`. Therefore, the default committer must not
+be used for direct writes to the final lake prefixes.
 
-S3A committers provide alternatives that use multipart uploads
-to avoid expensive output renames. Their suitability and
-permission requirements should be evaluated for the actual
-data processing workloads.
+However, the data lake design already defines a staged
+publication procedure:
+
+1. Spark writes the complete replacement dataset to a
+   temporary prefix in `urban-green-control`, using one
+   output partition.
+2. The pipeline identifies the generated Parquet data object.
+3. The pipeline publishes it to the stable destination key
+   using S3 CopyObject, without deleting the existing object.
+4. Temporary output is deleted from the control bucket
+   after successful publication.
+
+The streaming user already has read, write and delete
+permissions within its assigned staging prefix.
+
+S3A committers, such as the Magic and Staging committers,
+use multipart uploads to avoid expensive output renames.
+They can reduce the cost of committing large datasets,
+but do not replace the publication and merge procedure
+defined by the data lake design.
+
+For the current workload and staged publication strategy,
+the default committer is retained for temporary Spark output.
+This accepts the additional copy and delete cost within
+the staging area without requiring delete permissions in
+the data bucket.
+
+The pipeline must use the explicit publication procedure
+rather than relying on filesystem-style renames or Spark's
+overwrite mode against the final lake prefixes.
+
+The smoke test verifies distributed Parquet writes and reads
+within the staging area. The full publication procedure
+will be implemented and tested with the streaming pipeline.
+
+The cost of staging and publishing affected partitions
+should be measured during pipeline implementation. S3A
+committers can be reconsidered if this cost becomes
+significant as data volumes grow.
+
+See:
+
+- [Data lake design](../../docs/data-lake.md)
+- [MinIO permissions](../minio/README.md)
+- [Hadoop S3A committers](https://hadoop.apache.org/docs/r3.4.1/hadoop-aws/tools/hadoop-aws/committers.html)
 
 ## Monitoring and logs
 
