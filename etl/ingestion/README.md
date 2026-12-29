@@ -17,8 +17,10 @@ the data lake, following `docs/data-lake.md`.
 | Quarantine | `urban-green-lake/quarantine/kafka/sensor_readings/` |
 | Checkpoint | `urban-green-control/checkpoints/sensor_readings/stream/` |
 
-It triggers every 5 minutes, reads at most 200,000 messages per batch and uses
-one core of the cluster.
+During initial catch-up, it processes available messages without waiting for
+the trigger interval. After catching up, it processes new messages every
+5 minutes. It reads at most 200,000 messages per batch and uses one core
+of the cluster.
 
 ## Quarantine
 
@@ -49,11 +51,7 @@ docker compose logs -f spark-streaming
 
 A batch prints `batch N: ... dates` and then `batch N: done`.
 
-Open http://localhost:4041 and the Structured Streaming tab. A batch should
-take less than the 5 minute trigger interval, and the processing rate should
-not stay below the input rate. Batches start at most once every 5 minutes,
-also during the backfill, unless a batch takes longer than that.
-
+Open [http://localhost:4041](http://localhost:4041) and the Structured Streaming tab. During the initial catch-up, Spark processes all currently available Kafka messages without waiting for the 5-minute trigger interval. After catching up, the streaming query continues processing new messages at 5-minute intervals. A batch should take less than the trigger interval, and the processing rate should not stay below the input rate.
 ## Limitations
 
 - Duplicates are found only within the same `recorded_date`.
