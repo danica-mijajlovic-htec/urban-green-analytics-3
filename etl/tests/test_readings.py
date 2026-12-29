@@ -2,7 +2,12 @@ import json
 from datetime import date, datetime, timezone
 
 import pytest
-from readings import parse_messages, rejected_messages, valid_readings
+from readings import (
+    parse_messages,
+    recorded_date,
+    rejected_messages,
+    valid_readings,
+)
 
 GOOD = {
     "event_id": "e6f934c3-9ed3-5df7-bda2-1d220284c680",
@@ -31,13 +36,12 @@ def test_good_message_becomes_a_reading(spark):
     assert {name: row[name] for name in GOOD} == GOOD
     assert (row["topic"], row["partition"], row["offset"]) == ("sensor-readings", 2, 0)
     assert bytes(row["payload"]) == text.encode()
-    assert row["recorded_date"] == date(2020, 1, 2)
 
 
 def test_day_is_taken_in_utc(spark):
     late = GOOD | {"recorded_at": 1577921400}  # 2020-01-01 23:30 UTC
-    row = valid_readings(parse(spark, json.dumps(late))).first()
-    assert row["recorded_date"] == date(2020, 1, 1)
+    readings = valid_readings(parse(spark, json.dumps(late)))
+    assert readings.select(recorded_date()).first()[0] == date(2020, 1, 1)
 
 
 def test_out_of_range_value_is_kept(spark):
@@ -66,5 +70,4 @@ def test_bad_message_is_rejected_with_a_reason(spark, text, error):
     row = rejected_messages(parsed).collect()
     assert [r["error"] for r in row] == [error]
     assert bytes(row[0]["payload"]) == text.encode()
-    assert row[0]["kafka_date"] == date(2026, 10, 2)
     assert valid_readings(parsed).count() == 1
