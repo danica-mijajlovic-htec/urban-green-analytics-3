@@ -90,13 +90,18 @@ def main() -> None:
         .load()
     )
 
-    query = (
-        messages.writeStream.foreachBatch(handle_batch)
-        .option("checkpointLocation", f"{CONTROL}/checkpoints/sensor_readings/stream")
-        .trigger(processingTime="5 minutes")
-        .start()
-    )
-    query.awaitTermination()
+    # First catch up without waiting, then look for new messages every
+    # 5 minutes. Both use the same checkpoint.
+    for trigger in ({"availableNow": True}, {"processingTime": "5 minutes"}):
+        query = (
+            messages.writeStream.foreachBatch(handle_batch)
+            .option(
+                "checkpointLocation", f"{CONTROL}/checkpoints/sensor_readings/stream"
+            )
+            .trigger(**trigger)
+            .start()
+        )
+        query.awaitTermination()
 
 
 if __name__ == "__main__":

@@ -5,7 +5,8 @@ on the cluster described in `services/spark/README.md`.
 
 ## What it does
 
-Every 5 minutes the job asks Kafka for new messages and handles them as one batch:
+When it starts, the job first reads everything that is waiting in Kafka, without a pause. After that it
+looks for new messages every 5 minutes. For each batch of messages:
 
 1. It parses each message against a fixed schema.
 2. It joins the good readings with those already in the lake for the same days, each `event_id` once.
@@ -52,7 +53,7 @@ changes nothing, because each `event_id` is stored once.
 
 | Setting | Value | Why |
 |---|---|---|
-| Trigger | 5 minutes | Sensors report every 10 minutes, so more often would only rewrite files |
+| Trigger | None while catching up, then 5 minutes | Sensors report every 10 minutes, so more often would only rewrite files |
 | `maxOffsetsPerTrigger` | 200,000 | The history is read in parts and not all at once |
 | `startingOffsets` | `earliest` | The first start reads the whole topic. Later the checkpoint decides |
 | `spark.cores.max` | 1 | The other core stays free for other jobs |
@@ -65,8 +66,8 @@ docker compose stop spark-sensor-stream
 docker compose start spark-sensor-stream
 ```
 
-After a stop it carries on from the checkpoint. The first start reads the history, which takes about
-half an hour.
+After a stop it carries on from the checkpoint. The first start reads the whole history without
+waiting between batches, which takes about 5 minutes.
 
 ## Is it keeping up?
 
