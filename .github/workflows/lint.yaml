@@ -49,6 +49,12 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+        # Spark 4.0 doesn't run on the newest Java. The Spark image has 17 too.
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
       
       - name: Run tests with coverage
         run: uv run --locked pytest
