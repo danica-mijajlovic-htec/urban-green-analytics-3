@@ -54,7 +54,8 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests"]
+testpaths = ["api/tests", "etl/tests"]
+pythonpath = ["etl/ingestion"]
 addopts = "--cov=api --cov-report=term-missing"
 
 [tool.coverage.run]
