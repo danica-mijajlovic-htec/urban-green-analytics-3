@@ -52,7 +52,7 @@ def store_batch(messages: DataFrame, lake: str = LAKE, control: str = CONTROL) -
 
     summary = (
         f"{parsed.count()} messages, {bad.count()} to quarantine, "
-        f"{len(days)} days written."
+        f"{len(days)} days written"
     )
 
     bad.unpersist()
