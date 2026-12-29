@@ -54,14 +54,16 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests"]
-addopts = "--cov=api --cov-report=term-missing"
+testpaths = ["api/tests", "etl/tests"]
+pythonpath = ["etl/ingestion"]
+addopts = "--cov=api --cov=etl/ingestion --cov-report=term-missing"
 
 [tool.coverage.run]
 omit = [
     "api/data_access/*",
     "api/db.py",
     "api/tests/*",
+    "etl/ingestion/stream.py",
 ]
 
 [tool.coverage.report]
