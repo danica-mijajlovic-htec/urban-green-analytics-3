@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timezone
 
 import pytest
+from pyspark.sql import functions as sf
 from stream_readings import store_batch
 
 ARRIVED = datetime(2026, 10, 2, 8, 0, tzinfo=timezone.utc)
@@ -81,6 +82,30 @@ def test_each_day_has_one_file(lake):
         f"{root}/recorded_date=2020-01-02/readings.parquet",
         f"{root}/recorded_date=2020-01-03/readings.parquet",
     ]
+
+
+def test_stored_reading_has_the_columns_of_the_lake_design(lake):
+    text = reading(1)
+    lake.store(lake.send(text))
+
+    root = lake.folder / "lake/raw/kafka/sensor_readings"
+    stored = lake.spark.read.parquet(str(root))
+    assert dict(stored.dtypes) == {
+        "event_id": "string",
+        "serial_number": "string",
+        "recorded_at": "bigint",
+        "value": "double",
+        "payload": "binary",
+        "kafka_timestamp": "timestamp",
+        "topic": "string",
+        "partition": "int",
+        "offset": "bigint",
+        "recorded_date": "date",
+    }
+    row = stored.withColumn("sent", sf.unix_timestamp("kafka_timestamp")).first()
+    assert row["sent"] == ARRIVED.timestamp()
+    assert (row["topic"], row["partition"], row["offset"]) == ("sensor-readings", 0, 0)
+    assert bytes(row["payload"]) == text.encode()
 
 
 def test_late_reading_joins_its_own_day(lake):
