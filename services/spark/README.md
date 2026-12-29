@@ -119,6 +119,9 @@ committed. It needs no shared file system.
 All are downloaded from Maven Central when the image is built, so a
 job downloads nothing when it starts.
 
+The image also installs `boto3` 1.40.0, which the streaming job uses to copy
+objects into the lake.
+
 ## Submitting a job
 
 Every job is submitted from the `spark-master` container:

@@ -14,3 +14,7 @@ ADD --chmod=644 ${MAVEN}/software/amazon/awssdk/bundle/2.29.52/bundle-2.29.52.ja
 
 ADD --chmod=644 ${MAVEN}/org/apache/spark/spark-hadoop-cloud_2.13/4.0.2/spark-hadoop-cloud_2.13-4.0.2.jar /opt/spark/jars/
 COPY spark-defaults.conf /opt/spark/conf/spark-defaults.conf
+
+USER root
+RUN pip3 install --no-cache-dir boto3==1.40.0
+USER spark
