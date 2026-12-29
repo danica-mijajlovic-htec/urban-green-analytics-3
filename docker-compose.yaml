@@ -2,7 +2,7 @@ name: urban-green
 
 services:
   postgres-operational-db:
-    build: 
+    build:
       context: ./services/postgres
       dockerfile: Dockerfile
     container_name: postgres-operational-db
@@ -26,7 +26,7 @@ services:
       timeout: 3s
       retries: 12
       start_period: 120s
-  
+
   api-seed:
     # Loads the users from data/users_export.csv, then exits. It skips
     # users that already exist, so it runs on every `up`.
@@ -117,7 +117,7 @@ services:
     container_name: kafka-broker
     restart: unless-stopped
     networks:
-      default: 
+      default:
         aliases:
           - kafka
     ports:
@@ -151,9 +151,9 @@ services:
     build: services/simulator
     container_name: sensor-simulator
     env_file: .env
-    volumes: 
+    volumes:
       - ./data:/data:ro
-    depends_on: 
+    depends_on:
       kafka-broker:
         condition: service_healthy
       kafka-broker-setup:
@@ -163,6 +163,7 @@ services:
   spark-master:
     # The Spark cluster. See services/spark/README.md.
     build: ./services/spark
+    image: urban-green-spark:4.0.2
     container_name: spark-master
     restart: unless-stopped
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master",
@@ -188,6 +189,7 @@ services:
 
   spark-worker:
     build: ./services/spark
+    image: urban-green-spark:4.0.2
     container_name: spark-worker
     restart: unless-stopped
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker",
@@ -212,6 +214,55 @@ services:
       retries: 6
       start_period: 10s
 
+  sensor-readings-ingestion:
+    # Streams sensor readings from Kafka into the data lake.
+    build: ./services/spark
+    image: urban-green-spark:4.0.2
+    container_name: sensor-readings-ingestion
+    restart: unless-stopped
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - --deploy-mode
+      - client
+      - --conf
+      - "spark.driver.host=sensor-readings-ingestion"
+      - --conf
+      - "spark.driver.bindAddress=0.0.0.0"
+      - --conf
+      - "spark.cores.max=${STREAMING_SPARK_CORES:-1}"
+      - --conf
+      - "spark.executor.cores=1"
+      - --conf
+      - "spark.executor.memory=${STREAMING_EXECUTOR_MEMORY:-1g}"
+      - --conf
+      - "spark.executorEnv.PYTHONPATH=/opt"
+      - --conf
+      - "spark.sql.shuffle.partitions=8"
+      - /opt/etl/ingestion/sensor_readings.py
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      STREAMING_KAFKA_BOOTSTRAP_SERVERS: ${STREAMING_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      STREAMING_KAFKA_TOPIC: ${STREAMING_KAFKA_TOPIC:-sensor-readings}
+      STREAMING_MAX_OFFSETS_PER_TRIGGER: ${STREAMING_MAX_OFFSETS_PER_TRIGGER:-100000}
+      STREAMING_TRIGGER_INTERVAL: ${STREAMING_TRIGGER_INTERVAL:-5 minutes}
+      PYTHONPATH: /opt
+    ports:
+      - "127.0.0.1:${STREAMING_UI_PORT:-4041}:4040"
+    volumes:
+      - ./etl:/opt/etl:ro
+    depends_on:
+      kafka-broker-setup:
+        condition: service_completed_successfully
+      minio-data-lake-setup:
+        condition: service_completed_successfully
+      spark-master:
+        condition: service_healthy
+      spark-worker:
+        condition: service_healthy
+    stop_grace_period: 120s
 
 volumes:
   postgres-operational-db_data:

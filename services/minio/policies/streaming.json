@@ -22,7 +22,9 @@
       "Condition": {
         "StringLike": {
           "s3:prefix": [
+            "raw/kafka/sensor_readings",
             "raw/kafka/sensor_readings/*",
+            "quarantine/kafka/sensor_readings",
             "quarantine/kafka/sensor_readings/*"
           ]
         }
@@ -39,6 +41,7 @@
       "Condition": {
         "StringLike": {
           "s3:prefix": [
+            "checkpoints/sensor_readings",
             "checkpoints/sensor_readings/*",
             "staging/sensor_readings/*"
           ]
@@ -68,6 +71,17 @@
       "Resource": [
         "arn:aws:s3:::urban-green-control/checkpoints/sensor_readings/*",
         "arn:aws:s3:::urban-green-control/staging/sensor_readings/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::urban-green-control/checkpoints/sensor_readings",
+        "arn:aws:s3:::urban-green-lake/raw/kafka/sensor_readings",
+        "arn:aws:s3:::urban-green-lake/quarantine/kafka/sensor_readings"
       ]
     }
   ]
