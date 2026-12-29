@@ -15,6 +15,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "boto3==1.40.0",
     "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pyspark==4.0.2",
@@ -54,7 +55,8 @@ indent-style = "space"
 line-ending = "lf"
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests"]
+testpaths = ["api/tests", "etl/ingestion/tests"]
+pythonpath = [".", "etl/ingestion"]
 addopts = "--cov=api --cov-report=term-missing"
 
 [tool.coverage.run]
