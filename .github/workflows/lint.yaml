@@ -52,3 +52,12 @@ jobs:
       
       - name: Run tests with coverage
         run: uv run --locked pytest
+
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Run ingestion tests
+        run: uv run --locked python -m pytest etl/ingestion/tests/ -o addopts=""
