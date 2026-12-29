@@ -181,7 +181,7 @@ operation (for example, Spark
 2. Merge them with all incoming readings for that date.
 3. Deduplicate messages by topic, partition, offset, Kafka timestamp and
    payload, so a retried batch adds nothing.
-4. Keep a reading that reaches the topic twice, even with a different value. Module 3 removes duplicates.
+4. Keep a reading that reaches the topic twice, even with a different value. Module 3 keeps one row per `event_id`: the earliest by `kafka_timestamp`,then `partition` and `offset`.
 5. Materialize and publish the complete merged date using the publication
    procedure below.
 
