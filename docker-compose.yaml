@@ -212,6 +212,32 @@ services:
       retries: 6
       start_period: 10s
 
+  spark-sensor-stream:
+    # Moves the sensor readings from Kafka to the lake, all the time.
+    build: ./services/spark
+    container_name: spark-sensor-stream
+    restart: unless-stopped
+    # One core, so that other jobs can use the rest of the cluster.
+    command: ["/opt/spark/bin/spark-submit",
+              "--conf", "spark.cores.max=1",
+              "--conf", "spark.ui.port=4041",
+              "/opt/etl/ingestion/stream_readings.py"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
+      SPARK_PUBLIC_DNS: localhost
+    ports: 
+      - "127.0.0.1:4041:4041"
+    volumes:
+      - ./etl:/opt/etl:ro
+    depends_on:
+      kafka-broker-setup:
+        condition: service_completed_successfully
+      minio-data-lake-setup:
+        condition: service_completed_successfully
+      spark-worker:
+        condition: service_healthy
+
 
 volumes:
   postgres-operational-db_data:
