@@ -17,6 +17,21 @@ def list_keys(bucket: str, prefix: str) -> list[str]:
     return [item["Key"] for page in pages for item in page.get("Contents", [])]
 
 
+def clear_staging() -> None:
+    """Remove leftover sensor-reading staging objects."""
+    prefix = "staging/sensor_readings/"
+    keys = list_keys(CONTROL, prefix)
+
+    for start in range(0, len(keys), 1000):
+        s3.delete_objects(
+            Bucket=CONTROL,
+            Delete={
+                "Objects": [{"Key": key} for key in keys[start : start + 1000]],
+                "Quiet": True,
+            },
+        )
+
+
 def read_existing(
     spark: SparkSession, root: str, column: str, values: list, filename: str
 ) -> DataFrame | None:

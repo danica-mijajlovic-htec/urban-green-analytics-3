@@ -1,7 +1,7 @@
 """Stream sensor readings from Kafka into the data lake."""
 
 from merge import merge_quarantine, merge_readings
-from publish import CONTROL, publish, read_existing
+from publish import CONTROL, clear_staging, publish, read_existing
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from transforms import parse, quarantined_messages, valid_readings
@@ -76,6 +76,10 @@ def main() -> None:
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("WARN")
+
+    # Remove leftover temporary files from previous failed runs.
+    clear_staging()
+
     messages = (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", "kafka:9092")
@@ -84,6 +88,17 @@ def main() -> None:
         .option("maxOffsetsPerTrigger", 200_000)
         .load()
     )
+
+    # Catch up on available Kafka messages without waiting.
+    (
+        messages.writeStream.foreachBatch(process_batch)
+        .option("checkpointLocation", CHECKPOINT)
+        .trigger(availableNow=True)
+        .start()
+        .awaitTermination()
+    )
+
+    # Continue processing new messages every five minutes.
     (
         messages.writeStream.foreachBatch(process_batch)
         .option("checkpointLocation", CHECKPOINT)
