@@ -26,7 +26,7 @@ The data bucket has two logical areas:
   captured history. Encoding source records as Parquet is a physical format
   change, not a business transformation.
 - `quarantine/`: sensor messages that cannot be parsed or assigned to a valid
-  event-time partition, including conflicting event identifiers.
+  event-time partition.
 
 The raw area serves the purpose of the Bronze layer in a
 Medallion architecture.
@@ -150,7 +150,7 @@ warehouse freshness and the cost of rewriting affected daily objects.
 
 Messages that cannot be parsed, lack required fields or have no valid
 `recorded_at` are stored separately instead of stopping ingestion or being
-silently dropped. Invalid event identifiers or payload conflicts are also
+silently dropped. Messages with an invalid event identifier are also
 quarantined.
 
 Example:
@@ -180,12 +180,11 @@ operation (for example, Spark
 
 1. Read existing published readings for that date, if present.
 2. Merge them with all incoming readings for that date.
-3. Deduplicate logical readings by `event_id`. An identical repeat retains
-   the already accepted reading and its provenance.
-4. Preserve conflicting incoming messages in quarantine rather than silently
-   choosing a different value for an already accepted identifier. If multiple
-   distinct readings with the same identifier arrive before any is accepted,
-   quarantine the conflicts for investigation.
+3. Keep every Kafka message once. A message is identified by its topic,
+   partition, offset, Kafka timestamp and original payload, so a repeated
+   batch adds nothing.
+4. Keep a reading that was sent twice as two rows with the same `event_id`.
+   The lake holds what arrived, and Module 3 removes the duplicate.
 5. Materialize and publish the complete merged date using the publication
    procedure below.
 

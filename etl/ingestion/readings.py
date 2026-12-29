@@ -4,7 +4,7 @@ Nothing here reads Kafka or writes to the lake, so every step can be
 tried on a few messages made by hand.
 """
 
-from pyspark.sql import Column, DataFrame, Window
+from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as sf
 from pyspark.sql.types import (
     DoubleType,
@@ -95,36 +95,11 @@ def rejected_messages(parsed: DataFrame) -> DataFrame:
     )
 
 
-def merge_readings(stored: DataFrame, incoming: DataFrame) -> DataFrame:
-    """Joins the new readings with the ones already in the lake.
+def merge_messages(stored: DataFrame, incoming: DataFrame) -> DataFrame:
+    """Joins new rows with the stored ones and keeps each message once.
 
-    Keeps one row for each event_id, and a stored one always wins. A
-    row gets an error when its event_id already belongs to a different
-    reading. If two different readings arrive together, neither is
-    stored, because we can't know which one is right.
+    A message is known by its place in Kafka, so a repeated batch adds
+    nothing. A reading that was sent twice is two messages and stays
+    twice, the warehouse removes the second one.
     """
-    rows = stored.withColumn("stored", sf.lit(True)).unionByName(
-        incoming.withColumn("stored", sf.lit(False))
-    )
-    same_event = Window.partitionBy("event_id")
-    content = sf.struct("serial_number", "recorded_at", "value")
-    stored_content = sf.max(sf.when(sf.col("stored"), content)).over(same_event)
-    differs = sf.when(stored_content.isNotNull(), content != stored_content).otherwise(
-        sf.min(content).over(same_event) != sf.max(content).over(same_event)
-    )
-    error = sf.when(differs, "event_id belongs to a different reading")
-
-    first = Window.partitionBy("event_id", "error").orderBy(
-        sf.desc("stored"), "kafka_timestamp", "partition", "offset"
-    )
-    return (
-        rows.withColumn("error", error)
-        .withColumn("copy", sf.row_number().over(first))
-        .where((sf.col("copy") == 1) | sf.col("error").isNotNull())
-        .drop("stored", "copy")
-    )
-
-
-def merge_rejected(stored: DataFrame, incoming: DataFrame) -> DataFrame:
-    """Joins quarantined messages and keeps each message once."""
     return stored.unionByName(incoming).dropDuplicates(SOURCE_COLUMNS)

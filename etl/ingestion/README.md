@@ -13,8 +13,8 @@ messages from the topic `sensor-readings` and does this:
 2. **Reads** the days that the new readings belong to, if they are already in
    the lake. The day comes from `recorded_at` in UTC, so a late reading goes to
    the day it was taken.
-3. **Merges** old and new readings by `event_id`. A reading that arrives twice
-   is stored once, and the first copy stays.
+3. **Merges** the old rows with the new ones. A message is known by its place in
+   Kafka, so a repeated batch adds nothing.
 4. **Replaces** the file of each of those days. Spark writes the new file to a
    temporary place, and then it is copied over the old one. The old file is
    never deleted first, so a day is always readable.
@@ -39,15 +39,20 @@ A message goes to quarantine, with the reason in the column `error`, when:
 - `event_id` isn't a UUID, or `serial_number` is empty
 - `recorded_at` can't be a time in seconds, for example because it is in
   milliseconds
-- its `event_id` already belongs to a different reading
 
 A strange value is not an error. A temperature of 900 degrees is stored as it
 came, and the warehouse decides what to do with it.
 
+### A reading that was sent twice
+
+If the same reading reaches Kafka twice, it is two messages and two rows in the
+lake, with the same `event_id` and different offsets. The lake keeps what
+arrived, and the warehouse removes the duplicate.
+
 ### If the job is interrupted
 
 Spark repeats the batch that wasn't finished. Some of its days may already be in
-the lake, but the merge recognizes those readings, so nothing is lost or stored
+the lake, but the merge recognizes those messages, so nothing is lost or stored
 twice.
 
 ## Files
@@ -83,11 +88,11 @@ docker compose logs --tail 200 spark-readings-ingestion | grep "INFO ingestion"
 There should be a line for every 5 minutes in which something arrived:
 
 ```text
-INFO ingestion batch 18: 528 messages, 1 days of readings, 2 messages to quarantine
+INFO ingestion batch 18: 526 readings, 2 messages to quarantine
 ```
 
-The job is falling behind when many batches in a row have 100,000 messages, the
-most that one batch takes, or when a batch needs more than 5 minutes. Normally
+The job is falling behind when many batches in a row have about 100,000
+readings, the most that one batch takes, or when a batch needs more than 5 minutes. Normally
 it needs a few seconds. The tab Structured Streaming on http://localhost:4041
 shows the input rate and the duration of every batch.
 
@@ -115,10 +120,11 @@ an error.
    `checkpoints/sensor_readings/stream` in `urban-green-control`.
 3. `docker compose up -d spark-readings-ingestion`
 
-The files in the lake can stay. Readings that are already there are recognized.
+The new topic has new messages, so the same readings would be stored again, next
+to the old ones. To avoid that, in step 2 also delete the folders
+`raw/kafka/sensor_readings` and `quarantine/kafka/sensor_readings` in
+`urban-green-lake`.
 
 ## Limits
 
-- Only one copy of the job may run. Two would overwrite each other's files.
-- A conflict of `event_id` is found only among the days of the batch. Looking
-  for it in the whole lake would mean reading everything every 5 minutes.
+Only one copy of the job may run. Two would overwrite each other's files.

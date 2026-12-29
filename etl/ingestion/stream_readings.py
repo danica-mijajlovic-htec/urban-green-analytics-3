@@ -11,8 +11,7 @@ from botocore.config import Config
 from lake import CONTROL, QUARANTINE, READINGS, Dataset, Lake
 from pyspark.sql import DataFrame, SparkSession
 from readings import (
-    merge_readings,
-    merge_rejected,
+    merge_messages,
     parse_messages,
     rejected_messages,
     valid_readings,
@@ -49,30 +48,25 @@ def publish_batch(lake: Lake, messages: DataFrame, batch_id: int) -> None:
     """Writes one batch to the lake.
 
     Spark repeats a batch that was interrupted. That is safe, because
-    readings that are already in the lake are recognized and kept once.
+    messages that are already in the lake are recognized.
     """
     parsed = parse_messages(messages).persist()
-    incoming = valid_readings(parsed)
-    days = days_of(incoming, READINGS)
-    merged = merge_readings(lake.read_days(READINGS, days), incoming).persist()
-    rejected = rejected_messages(parsed).unionByName(rejected_messages(merged))
-    rejected_days = days_of(rejected, QUARANTINE)
-
-    if rejected_days:
-        stored = lake.read_days(QUARANTINE, rejected_days)
-        lake.replace_days(QUARANTINE, merge_rejected(stored, rejected), batch_id)
-    if days:
-        accepted = merged.where("error IS NULL").drop("error")
-        lake.replace_days(READINGS, accepted, batch_id)
-
+    counts = {}
+    for dataset, rows in (
+        (QUARANTINE, rejected_messages(parsed)),
+        (READINGS, valid_readings(parsed)),
+    ):
+        counts[dataset] = rows.count()
+        days = days_of(rows, dataset)
+        if days:
+            merged = merge_messages(lake.read_days(dataset, days), rows)
+            lake.replace_days(dataset, merged, batch_id)
     log.info(
-        "batch %d: %d messages, %d days of readings, %d messages to quarantine",
+        "batch %d: %d readings, %d messages to quarantine",
         batch_id,
-        parsed.count(),
-        len(days),
-        rejected.count() if rejected_days else 0,
+        counts[READINGS],
+        counts[QUARANTINE],
     )
-    merged.unpersist()
     parsed.unpersist()
 
 
