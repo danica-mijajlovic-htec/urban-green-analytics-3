@@ -1,21 +1,8 @@
 from datetime import datetime
 
-import pytest
-from pyspark.sql import SparkSession
 from transforms import parse, quarantined_messages, valid_readings
 
 EVENT_ID = "5c1f7a0e-3b52-4d1c-9a57-6f0e2b8c4d19"
-
-
-@pytest.fixture(scope="module")
-def spark():
-    session = (
-        SparkSession.builder.master("local[1]")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    yield session
-    session.stop()
 
 
 def message(recorded_at, value="-999"):
