@@ -386,7 +386,7 @@ Each affected Parquet partition is replaced independently:
 Example control prefixes:
 
 ```text
-checkpoints/sensor_readings/
+checkpoints/sensor_readings/stream/
 watermarks/postgres/
 staging/<pipeline>/<dataset>/<run_id>/<attempt_id>/
 ```
