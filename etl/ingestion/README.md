@@ -61,3 +61,25 @@ lake are not added twice.
 
 Run only one copy of the job. Two copies would replace each other's day files,
 and one starting up would clear the other's staging folder.
+
+## Check that nothing is lost
+
+```bash
+docker compose exec spark-master \
+  /opt/spark/bin/spark-submit /opt/etl/ingestion/check_lake.py
+```
+
+It compares the topic with the lake, message by message, up to the last batch
+that is done. The last line is `OK` or `FAILED`.
+
+To break the platform on purpose and run the same check after it:
+
+```bash
+bash etl/ingestion/break_stream.sh kill spark-worker
+bash etl/ingestion/break_stream.sh
+```
+
+The second one stops and kills every service in turn and takes about an hour. It
+deletes the readings, the quarantine and the checkpoint in your local lake, and
+the stream fills them again from the topic. What the stream survives and why is
+in [streaming-guarantees.md](../../docs/streaming-guarantees.md).
