@@ -66,6 +66,12 @@ The root key can do everything. The other two can do only this:
   right to delete. Only temporary output and checkpoints are cleaned up.
 - Each key can list only the folders in the table above. It can't see the names of the files
   of the other service.
+- The streaming key can also list the exact root prefixes
+  `raw/kafka/sensor_readings`, `quarantine/kafka/sensor_readings` and
+  `checkpoints/sensor_readings`, and has `s3:GetObject` permission on those exact
+  object keys. Spark's S3A connector requires this access to check path status
+  and discover partitions and checkpoints. This does not grant access to unrelated
+  dataset prefixes or permission to delete published lake objects.
 
 The policies are in `policies/`.
 
