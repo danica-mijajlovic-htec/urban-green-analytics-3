@@ -147,3 +147,14 @@ features.
   the worker container.
 - **Application UI**: http://localhost:4040, only while the job is
   running.
+
+## If the master restarts
+
+The master writes the workers and applications it knows to the volume
+`spark-master_data` (`spark.deploy.recoveryMode=FILESYSTEM`). Without it,
+a job that is running when the master restarts loses its executors and
+waits for new ones forever, without an error.
+
+After a restart of the whole cluster the master is `RECOVERING` for up to
+a minute. It waits for the old applications to answer, and starts new
+ones after that.

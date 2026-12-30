@@ -168,6 +168,11 @@ services:
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master",
               "--host", "spark-master"]
     environment:
+      # Remember the applications, or a job that is running
+      # when the master restarts never gets its cores back.
+      SPARK_DAEMON_JAVA_OPTS: >-
+        -Dspark.deploy.recoveryMode=FILESYSTEM
+        -Dspark.deploy.recoveryDirectory=/opt/spark/recovery
       AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
       SPARK_PUBLIC_DNS: localhost
@@ -176,6 +181,7 @@ services:
       - "127.0.0.1:4040:4040"   # Application (driver) UI
     volumes:
       - ./etl:/opt/etl:ro
+      - spark-master_data:/opt/spark/recovery
     depends_on:
       minio-data-lake-setup:
         condition: service_completed_successfully
@@ -240,3 +246,4 @@ volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-broker_data:
+  spark-master_data:
