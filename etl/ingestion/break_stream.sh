@@ -8,6 +8,7 @@
 # Every round starts with an empty lake, so a lost message can't hide
 # behind an older copy. It DELETES the sensor readings, the quarantine
 # and the checkpoint in your local lake. They come back from the topic.
+# It asks before the first round.
 set -uo pipefail
 
 STREAM=spark-sensor-stream
@@ -116,6 +117,15 @@ run() { # stop or kill, service
         >> "$RESULTS/summary.md"
 }
 
+confirm() {
+    echo "Before every round this DELETES from your local lake:"
+    echo "$FOLDERS" | sed 's/^/  /'
+    echo "The stream fills them again from the topic."
+    read -r -p "Type yes to continue: " answer
+    [ "$answer" = yes ] || { echo "Stopped, nothing was deleted."; exit 1; }
+}
+
+confirm
 FAILED=0
 mkdir -p "$RESULTS"
 {

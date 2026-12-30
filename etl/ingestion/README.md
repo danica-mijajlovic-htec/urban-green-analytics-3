@@ -79,7 +79,8 @@ bash etl/ingestion/break_stream.sh kill spark-worker
 bash etl/ingestion/break_stream.sh
 ```
 
-The second one stops and kills every service in turn and takes about an hour. It
-deletes the readings, the quarantine and the checkpoint in your local lake, and
-the stream fills them again from the topic. What the stream survives and why is
-in [streaming-guarantees.md](../../docs/streaming-guarantees.md).
+The second one stops and kills every service in turn and takes about an hour.
+Both delete the readings, the quarantine and the checkpoint in your local lake,
+and ask before they start. The stream fills them again from the topic. What the
+stream survives and why is in
+[streaming-guarantees.md](../../docs/streaming-guarantees.md).
