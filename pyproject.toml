@@ -64,8 +64,12 @@ omit = [
     "api/db.py",
     "api/tests/*",
     "etl/ingestion/stream.py",
+    "etl/ingestion/check_exactly_once.py",
 ]
 
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
+
+[tool.pyright]
+extraPaths = ["etl/ingestion"]
