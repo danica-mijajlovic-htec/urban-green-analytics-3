@@ -12,7 +12,7 @@ from etl.ingestion.parsing import (
     shape_readings,
 )
 
-NAMESPACE = uuid.UUID("5c1f7a0e-3b52-4d1c-9a57-6f0e2b8c4d19")
+EVENT_ID = "550e8400-e29b-41d4-a716-446655440000"
 
 RECORDED_AT = int(datetime(2026, 12, 28, 23, 30, tzinfo=timezone.utc).timestamp())
 
@@ -29,7 +29,7 @@ def reading_payload(
     value: float = 24.5,
 ) -> dict:
     return {
-        "event_id": str(uuid.uuid5(NAMESPACE, f"{serial_number}:{recorded_at}")),
+        "event_id": EVENT_ID,
         "serial_number": serial_number,
         "recorded_at": recorded_at,
         "value": value,
@@ -190,19 +190,11 @@ def test_invalid_recorded_at_is_quarantined(
     assert row.error_reason == "invalid_recorded_at"
 
 
-def test_event_identifier_is_deterministic() -> None:
-    reading = reading_payload()
+def test_event_identifier_is_valid_uuid() -> None:
+    assert is_valid_event_id(EVENT_ID)
 
-    assert is_valid_event_id(
-        reading["event_id"],
-        reading["serial_number"],
-        reading["recorded_at"],
-    )
+    assert is_valid_event_id(str(uuid.uuid5(uuid.NAMESPACE_DNS, "another-producer")))
 
-    assert not is_valid_event_id(
-        reading["event_id"],
-        reading["serial_number"],
-        reading["recorded_at"] + 1,
-    )
-
-    assert not is_valid_event_id(None, "SENSOR-001", RECORDED_AT)
+    assert not is_valid_event_id("invalid-uuid")
+    assert not is_valid_event_id("")
+    assert not is_valid_event_id(None)

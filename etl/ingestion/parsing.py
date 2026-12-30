@@ -6,27 +6,21 @@ from pyspark.sql.types import BooleanType
 
 from etl.ingestion.schemas import READING_SCHEMA
 
-EVENT_ID_NAMESPACE = uuid.UUID("5c1f7a0e-3b52-4d1c-9a57-6f0e2b8c4d19")
-
 MIN_RECORDED_AT = -62_135_596_800
 MAX_RECORDED_AT = 253_402_300_799
 
 
-def is_valid_event_id(
-    event_id: str | None,
-    serial_number: str | None,
-    recorded_at: int | None,
-) -> bool:
-    """Check the deterministic identifier defined by the simulator."""
-    if event_id is None or serial_number is None or recorded_at is None:
+def is_valid_event_id(event_id: str | None) -> bool:
+    """Check whether the event identifier is a valid UUID."""
+    if event_id is None:
         return False
 
-    expected = uuid.uuid5(
-        EVENT_ID_NAMESPACE,
-        f"{serial_number}:{recorded_at}",
-    )
+    try:
+        uuid.UUID(event_id)
+    except ValueError:
+        return False
 
-    return event_id == str(expected)
+    return True
 
 
 def parse_readings(messages: DataFrame) -> DataFrame:
@@ -94,11 +88,7 @@ def classify_readings(parsed: DataFrame) -> DataFrame:
             "missing_or_invalid_value",
         )
         .when(
-            ~valid_event_id(
-                sf.col("reading.event_id"),
-                serial_number,
-                recorded_at,
-            ),
+            ~valid_event_id(sf.col("reading.event_id")),
             "invalid_event_id",
         )
     )

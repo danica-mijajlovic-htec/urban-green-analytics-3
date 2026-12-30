@@ -68,7 +68,7 @@ derived from the Kafka timestamp in UTC.
 | `missing_or_invalid_recorded_at` | The recording timestamp is missing, null or could not be parsed as an integer. |
 | `invalid_recorded_at` | The recording timestamp is outside the supported UTC date range (years 0001–9999). |
 | `missing_or_invalid_value` | The measurement is missing, null or could not be parsed as a numeric value. |
-| `invalid_event_id` | The event identifier is missing or does not match the expected deterministic UUID. |
+| `invalid_event_id` | The event identifier is missing or is not a valid UUID. |
 | `conflicting_event_id` | Messages with the same event identifier contain different reading data. |
 
 Parsing and classification checks are evaluated in the order shown
