@@ -18,4 +18,5 @@ COPY spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 # boto3 does the server-side copy when publishing.
 USER root
 RUN pip3 install --no-cache-dir boto3==1.45.9
+RUN mkdir -p /opt/spark/recovery && chown spark:spark /opt/spark/recovery
 USER spark

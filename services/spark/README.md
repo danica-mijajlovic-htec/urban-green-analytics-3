@@ -88,6 +88,10 @@ UI port is set by `SPARK_MASTER_UI_PORT`.
 
 Settings shared by all jobs are in `spark-defaults.conf`.
 
+The master runs with `spark.deploy.recoveryMode=FILESYSTEM` and keeps its
+state in the `spark-master_recovery` volume, so a running application
+reconnects after the master restarts. See `docs/streaming-recovery.md`.
+
 ### Access to the lake
 
 Spark uses S3A with path-style access against MinIO. The driver gets
