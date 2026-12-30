@@ -66,7 +66,6 @@ What `check_lake.py` printed after each test. The topic grows, because every tes
 | kill `spark-master`, after the fix | 2,727,320 | 2,726,979 | 341 | 0 | 0 | 0 |
 | kill `kafka-broker` | 2,827,506 | 2,827,503 | 3 | 0 | 0 | 0 |
 | Most of the history sent again | 4,228,281 | 4,228,281 | 0 | 0 | 0 | 0 |
-| stop, then kill `sensor-simulator` | 4,228,808 | 4,228,808 | 0 | 0 | 0 | 0 |
 | stop `sensor-simulator` | 4,229,855 | 4,229,855 | 0 | 0 | 0 | 0 |
 | kill `sensor-simulator` | 4,230,377 | 4,230,377 | 0 | 0 | 0 | 0 |
 
@@ -74,8 +73,9 @@ What `check_lake.py` printed after each test. The topic grows, because every tes
 rows with 0 waiting cover those messages too.
 
 The first check after killing `kafka-broker` ran during a batch and showed 1 lost message. The numbers above
-are from the next check, a few minutes later. The master and the worker were tested one at a time, not both
-at once.
+are from the next check, a few minutes later. The check then compared up to the newest message in the lake. It
+now compares up to the last finished batch, so this can't happen. The master and the worker were tested one at a
+time, not both at once.
 
 Other cases:
 
@@ -103,12 +103,13 @@ docker compose exec -T spark-master /opt/spark/bin/spark-submit \
   /opt/etl/ingestion/check_lake.py 2>/dev/null
 ```
 
-- `waiting`: newer than anything in the lake. The next batch takes them.
+- `waiting`: newer than the last finished batch, even if a batch is writing it now. The next check covers it.
 - `lost`: skipped. This must be 0.
 - `more than once`: stored twice. This must be 0.
 
-Run it between batches. During a batch some days are already replaced and others aren't, so a message can look
-lost for a moment. If it does, run it again.
+It reads from the checkpoint where the last finished batch ends, and compares only up to there. So it can run at
+any time, and a 0 can be trusted. If a batch replaces a file while the check is reading it, the check may stop
+with an error instead of a result. Then run it again.
 
 ### Repeated and late readings
 
@@ -205,12 +206,55 @@ docker compose start spark-worker
 
 Then run the check above.
 
+### Reset before another run
+
+Every repeat leaves 100,000 more messages on the topic and in the lake. These steps go back to a clean state.
+They permanently delete the sensor topic, its data in the lake and the checkpoint. Other topics and datasets
+stay.
+
+Stop the simulator and the stream, and delete the topic:
+
+```bash
+docker compose stop sensor-simulator spark-sensor-stream
+docker compose exec -T kafka-broker /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server localhost:9092 --delete --topic sensor-readings
+```
+
+Delete the data and the checkpoint together. This needs the MinIO root key, because the stream's own key can't
+delete data in the lake:
+
+```bash
+docker compose exec -T minio-data-lake sh -c '
+  mc alias set lake http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+  for folder in urban-green-lake/raw/kafka/sensor_readings \
+                urban-green-lake/quarantine/kafka/sensor_readings \
+                urban-green-control/checkpoints/sensor_readings \
+                urban-green-control/staging/sensor_readings; do
+    mc rm --recursive --force "lake/$folder/" >/dev/null
+    echo "$folder: $(mc ls --recursive "lake/$folder/" | wc -l) files left"
+  done'
+```
+
+Every folder must have 0 files left. Then start again, the simulator first:
+
+```bash
+# This creates the topic again and sends the history.
+docker compose up -d sensor-simulator
+# Repeat this until the numbers stop growing, at about 1.5 million in total.
+docker compose exec -T kafka-broker /opt/kafka/bin/kafka-get-offsets.sh \
+  --bootstrap-server localhost:9092 --topic sensor-readings
+# Best only now, or the stream reads part of the history in small steps, 5 minutes apart.
+docker compose up -d spark-sensor-stream
+```
+
+Then run the check above.
+
 ## What would still break it
 
 | What | What happens |
 | --- | --- |
 | Kafka deletes messages before they are read | They are gone. The job stops with an error and doesn't skip them silently |
-| The topic is deleted and created again | Its offsets start from 0 and no longer match the checkpoint |
+| The topic is deleted and created again | Its offsets start from 0 and no longer match the checkpoint. Follow the reset above |
 | Files in the lake are deleted, but the checkpoint isn't | The job doesn't read those messages again. Delete both or neither |
 | The checkpoint is deleted, but the files aren't | The whole topic is read again. This job recognises the messages it has, but one that only adds files would store everything twice |
 | A column is renamed while old files remain | The batch fails and repeats until it's fixed. This happened with a quarantine file from an older version. Nothing was lost |
