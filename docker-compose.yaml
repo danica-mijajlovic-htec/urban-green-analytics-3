@@ -171,11 +171,16 @@ services:
       AWS_ACCESS_KEY_ID: ${STREAMING_LAKE_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${STREAMING_LAKE_SECRET_KEY}
       SPARK_PUBLIC_DNS: localhost
+      # Remember the running jobs, so that they carry on after a restart.
+      SPARK_DAEMON_JAVA_OPTS: >-
+        -Dspark.deploy.recoveryMode=FILESYSTEM
+        -Dspark.deploy.recoveryDirectory=/opt/spark/recovery
     ports:
       - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8081}:8080"
       - "127.0.0.1:4040:4040"   # Application (driver) UI
     volumes:
       - ./etl:/opt/etl:ro
+      - spark-master_data:/opt/spark/recovery
     depends_on:
       minio-data-lake-setup:
         condition: service_completed_successfully
@@ -240,3 +245,4 @@ volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-broker_data:
+  spark-master_data:

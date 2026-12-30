@@ -19,3 +19,6 @@ COPY spark-defaults.conf /opt/spark/conf/spark-defaults.conf
 USER root
 RUN pip3 install --no-cache-dir boto3==1.45.9
 USER spark
+
+# The master's notes. Made here, so that the spark user may write to it.
+RUN mkdir -p /opt/spark/recovery
