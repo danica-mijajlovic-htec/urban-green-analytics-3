@@ -385,12 +385,14 @@ Each affected Parquet partition is replaced independently:
 Example control prefixes:
 
 ```text
-checkpoints/sensor_readings/
+checkpoints/sensor_readings/stream/
 watermarks/postgres/
 staging/<pipeline>/<dataset>/<run_id>/<attempt_id>/
 ```
 
 These prefixes belong to `urban-green-control`, not the data bucket.
+The checkpoint is a folder inside `checkpoints/sensor_readings/`, because
+the key of the streaming job has no rights on the prefix itself.
 The temporary prefix is only a working location for Spark output. It
 avoids reading and overwriting the same path. It is not renamed: the job
 explicitly copies the generated file and removes its temporary copy.
