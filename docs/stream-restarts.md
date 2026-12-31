@@ -170,7 +170,7 @@ Readings in the lake recorded from 10:00 UTC, by how long they took to reach Kaf
 | 150 | 1 | 160.4 |
 
 The simulator delays readings by at most 120 minutes. The large counts and the rows above 120 most likely also include rounds it sent after pauses.
-```
+
 
 ## What would break it
 
