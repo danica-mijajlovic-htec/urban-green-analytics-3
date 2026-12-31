@@ -40,12 +40,136 @@ Each was stopped with `docker compose stop` and with `kill`.
 
 The master saves its running applications on the `spark-master_data` volume. Without this, a restarted master forgets the job, which then waits forever while its container looks healthy.
 
-Each case was checked with `etl/jobs/check_lake.py`, which compares every message up to the last finished batch with the lake.
+## How it was shown
 
-To run it:
+`etl/jobs/check_lake.py` compares every message on the topic, up to the last finished batch, with the lake. The results below are from 2026-12-30.
+
+### Results
+
+Except for the simulator, each run started with an empty lake and checkpoint, so it was also a first start with the whole history at once. The service was broken a few batches in, with batch 4 started and batch 3 the last finished one. That can't be read while MinIO is down.
+
+| Stopped | Method | Messages checked | Missing | Twice |
+|---|---|---|---|---|
+| Streaming job | kill / stop | 1,747,169 / 1,747,689 | 0 | 0 |
+| Spark master and worker | kill / stop | 1,748,734 / 1,749,258 | 0 | 0 |
+| Kafka | kill / stop | 1,750,295 / 1,750,821 | 0 | 0 |
+| Spark worker | kill / stop | 1,751,346 / 1,752,396 | 0 | 0 |
+| MinIO | kill / stop | 1,753,449 / 1,753,977 | 0 | 0 |
+| Simulator | kill / stop | 1,744,553 / 1,745,606 | 0 | 0 |
+
+No message was changed or filed under the wrong day in the first five rows. The simulator runs kept the lake and used an earlier version of the check, which counted only missing and twice.
+
+Before the master saved its applications, killing Spark left the job stuck at batch 3 with 1,337,717 messages missing.
+
+### Restarts
+
+These commands delete the lake and the checkpoint on your machine.
 
 ```bash
-docker compose run --rm -T --no-deps -e PYTHONPATH=/opt/etl/ingestion spark-sensor-stream /opt/spark/bin/spark-submit --conf spark.cores.max=1 /opt/etl/jobs/check_lake.py
+MC='mc alias set admin http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null'
+BASE=admin/urban-green-control/checkpoints/sensor_readings/stream
+LAKE=admin/urban-green-lake
+last() { docker compose exec -T minio-data-lake sh -c "$MC; mc ls $BASE/$1/" | awk '{print $NF}' | sort -n | tail -1; }
+check() { docker compose run --rm -T --no-deps -e PYTHONPATH=/opt/etl/ingestion spark-sensor-stream /opt/spark/bin/spark-submit --conf spark.cores.max=1 /opt/etl/jobs/check_lake.py; }
+reset() { docker compose stop spark-sensor-stream; docker compose exec -T minio-data-lake sh -c "$MC; mc rm --recursive --force $BASE/ $LAKE/raw/kafka/sensor_readings/ $LAKE/quarantine/kafka/sensor_readings/" >/dev/null; docker compose start spark-sensor-stream; until [ "$(last commits)" -ge 3 ] 2>/dev/null; do sleep 2; done; }
+caughtup() { prev=-1; while n=$(last commits); [ "$n" != "$prev" ]; do prev=$n; sleep 60; done; }
+```
+
+Job, Spark, Kafka and MinIO:
+
+```bash
+for target in spark-sensor-stream "spark-master spark-worker" kafka-broker spark-worker minio-data-lake; do
+  for action in kill stop; do
+    reset
+    docker compose $action $target
+    echo "offsets: $(last offsets)  commits: $(last commits)"
+    sleep 180
+    docker compose start $target
+    sleep 120
+    caughtup
+    check
+  done
+done
+```
+
+Simulator:
+
+```bash
+for action in kill stop; do
+  docker compose $action sensor-simulator
+  sleep 180
+  docker compose start sensor-simulator
+  sleep 960
+  check
+done
+```
+
+A recreated master, after which the job also continued:
+
+```bash
+reset
+docker compose up -d --no-deps --force-recreate spark-master
+sleep 120
+caughtup
+check
+```
+
+### The same reading sent twice
+
+```bash
+LINE=$(docker compose exec -T kafka-broker /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic sensor-readings --partition 0 --offset 0 --max-messages 1 --property print.key=true 2>/dev/null | tail -n 1)
+echo "$LINE" | docker compose exec -T kafka-broker /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic sensor-readings --property parse.key=true
+```
+
+After the next batch:
+
+```bash
+query() { docker compose run --rm -T --no-deps spark-sensor-stream sh -c 'cat > /tmp/q.py && /opt/spark/bin/spark-submit /tmp/q.py 2>/dev/null'; }
+
+query <<'EOF'
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.config("spark.cores.max", "1").getOrCreate()
+rows = spark.read.parquet("s3a://urban-green-lake/raw/kafka/sensor_readings/recorded_date=2020-01-02/readings.parquet")
+rows.where(rows.event_id == "e6f934c3-9ed3-5df7-bda2-1d220284c680").select("event_id", "partition", "offset", "kafka_timestamp").show(truncate=False)
+EOF
+```
+
+Both messages were in the lake:
+
+| event_id | partition | offset | kafka_timestamp (UTC) |
+|---|---|---|---|
+| e6f934c3-9ed3-5df7-bda2-1d220284c680 | 0 | 0 | 2026-12-25 13:16:11 |
+| e6f934c3-9ed3-5df7-bda2-1d220284c680 | 2 | 608777 | 2026-12-30 17:19:57 |
+
+### Late readings
+
+```bash
+query <<'EOF'
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as sf
+
+spark = SparkSession.builder.config("spark.cores.max", "1").getOrCreate()
+rows = spark.read.parquet("s3a://urban-green-lake/raw/kafka/sensor_readings/recorded_date=2026-12-30/readings.parquet")
+rows = rows.where(sf.col("recorded_at") >= sf.unix_timestamp(sf.lit("2026-12-30 10:00:00")))
+late = (sf.unix_timestamp("kafka_timestamp") - sf.col("recorded_at")) / 60
+minutes = sf.floor(late / 30) * 30
+rows.where(late > 1).groupBy(minutes.alias("late_from_minutes")).agg(sf.count("*").alias("readings"), sf.round(sf.max(late), 1).alias("latest")).orderBy("late_from_minutes").show()
+EOF
+```
+
+Readings in the lake recorded from 10:00 UTC, by how long they took to reach Kafka:
+
+| Minutes late, from | Readings | Latest |
+|---|---|---|
+| 0 | 1627 | 29.0 |
+| 30 | 1081 | 59.0 |
+| 60 | 39 | 89.0 |
+| 90 | 38 | 119.1 |
+| 120 | 12 | 130.4 |
+| 150 | 1 | 160.4 |
+
+The simulator delays readings by at most 120 minutes. The large counts and the rows above 120 most likely also include rounds it sent after pauses.
 ```
 
 ## What would break it
