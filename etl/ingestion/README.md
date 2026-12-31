@@ -61,3 +61,7 @@ lake are not added twice.
 
 Run only one copy of the job. Two copies would replace each other's day files,
 and one starting up would clear the other's staging folder.
+
+## Restarts
+
+What the job survives and what would break it: [stream-restarts.md](../../docs/stream-restarts.md).
