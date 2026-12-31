@@ -72,20 +72,22 @@ offsets 4, commits 3. The driver process did not exit, so Docker had no reason
 to restart it.
 
 The master now uses `spark.deploy.recoveryMode=FILESYSTEM` and keeps its state
-in the `spark-master_recovery` volume. After a restart it reconnects to the
+in the `spark-master_data` volume. After a restart it reconnects to the
 running driver. It waits about 60 seconds for the workers it remembers before
 it starts a new executor.
 
 ## How it was checked
 
-`etl/ingestion/check_exactly_once.py` reads the whole topic and every published
-file and compares them:
+`etl/ingestion/check_exactly_once.py` compares the topic with every published
+file:
 
 ```bash
-docker compose stop sensor-simulator   # then wait for the next batch
 docker compose exec spark-master \
   /opt/spark/bin/spark-submit /opt/etl/ingestion/check_exactly_once.py
 ```
+
+The check compares only up to the offsets of the last committed batch, so
+the stream and the simulator can keep running.
 
 For the stream, Spark and Kafka tests the lake and the checkpoint were deleted
 first, so the job rebuilt everything from the topic (19 batches). A message

@@ -1,4 +1,4 @@
-from check_exactly_once import MESSAGE, compare
+from check_exactly_once import MESSAGE, compare, up_to
 
 
 def messages(spark, *offsets):
@@ -20,3 +20,8 @@ def test_row_not_on_topic(spark):
 
 def test_offset_written_twice(spark):
     assert compare(messages(spark, 1), messages(spark, 1, 1)) == (0, 0, 1)
+
+
+def test_rows_past_the_end_offset_are_left_out(spark):
+    rows = up_to(messages(spark, 1, 2, 3), '{"sensor-readings":{"0":2}}')
+    assert [row.offset for row in rows.collect()] == [1]

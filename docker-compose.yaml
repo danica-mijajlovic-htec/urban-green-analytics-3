@@ -179,7 +179,7 @@ services:
       - "127.0.0.1:4040:4040"   # Application (driver) UI
     volumes:
       - ./etl:/opt/etl:ro
-      - spark-master_recovery:/opt/spark/recovery
+      - spark-master_data:/opt/spark/recovery
     depends_on:
       minio-data-lake-setup:
         condition: service_completed_successfully
@@ -244,4 +244,4 @@ volumes:
   postgres-operational-db_data:
   minio-data-lake_data:
   kafka-broker_data:
-  spark-master_recovery:
+  spark-master_data:
