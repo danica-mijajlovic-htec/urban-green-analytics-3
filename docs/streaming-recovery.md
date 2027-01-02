@@ -87,7 +87,7 @@ The master now uses filesystem-based recovery:
 
 ```text
 spark.deploy.recoveryMode=FILESYSTEM
-spark.deploy.recoveryDirectory=/opt/spark/work-dir/recovery
+spark.deploy.recoveryDirectory=/opt/spark/recovery
 ```
 
 The recovery directory is stored in the `spark-master_data` Docker volume.

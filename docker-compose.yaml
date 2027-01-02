@@ -173,13 +173,13 @@ services:
       SPARK_PUBLIC_DNS: localhost
       SPARK_DAEMON_JAVA_OPTS: >-
         -Dspark.deploy.recoveryMode=FILESYSTEM
-        -Dspark.deploy.recoveryDirectory=/opt/spark/work-dir/recovery
+        -Dspark.deploy.recoveryDirectory=/opt/spark/recovery
     ports:
       - "127.0.0.1:${SPARK_MASTER_UI_PORT:-8081}:8080"
       - "127.0.0.1:4040:4040"   # Application (driver) UI
     volumes:
       - ./etl:/opt/etl:ro
-      - spark-master_data:/opt/spark/work-dir
+      - spark-master_data:/opt/spark/recovery
     depends_on:
       minio-data-lake-setup:
         condition: service_completed_successfully
